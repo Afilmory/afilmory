@@ -13,6 +13,7 @@ import { authClient } from '~/modules/auth/auth-client'
 import type { BillingPlanSummary } from '~/modules/billing'
 import { useTenantPlanQuery } from '~/modules/billing'
 import { buildCheckoutSuccessUrl } from '~/modules/billing/creem-utils'
+import { formatBytes } from '~/modules/photos/components/library/photo-upload/utils'
 
 const planI18nKeys = {
   pageTitle: 'plan.page.title',
@@ -28,6 +29,7 @@ const planI18nKeys = {
   badgeInternal: 'plan.badge.internal',
   badgeCurrent: 'plan.badge.current',
   quotaUnlimited: 'plan.quotas.unlimited',
+  quotaStorage: 'plan.quotas.label.storage',
   checkoutLoading: 'plan.checkout.loading',
   checkoutUpgrade: 'plan.checkout.upgrade',
   checkoutComingSoon: 'plan.checkout.coming-soon',
@@ -47,6 +49,7 @@ const planI18nKeys = {
   | 'badgeInternal'
   | 'badgeCurrent'
   | 'quotaUnlimited'
+  | 'quotaStorage'
   | 'checkoutLoading'
   | 'checkoutUpgrade'
   | 'checkoutComingSoon'
@@ -286,6 +289,14 @@ function PlanCard({
       </div>
 
       <ul className="mt-6 space-y-2">
+        {plan.storageBytes !== undefined && (
+          <li className="flex items-center justify-between text-sm">
+            <span className="text-text-tertiary">{t(planI18nKeys.quotaStorage)}</span>
+            <span className="text-text font-medium">
+              {plan.storageBytes === null ? t(planI18nKeys.quotaUnlimited) : formatBytes(plan.storageBytes)}
+            </span>
+          </li>
+        )}
         {Object.entries(plan.quotas).map(([key, value]) => (
           <li key={key} className="flex items-center justify-between text-sm">
             <span className="text-text-tertiary">{t(QUOTA_LABEL_KEYS[key] ?? key)}</span>

@@ -18,6 +18,7 @@ export interface PhotoSyncAction {
   applied: boolean
   resolution?: PhotoSyncResolution
   reason?: string
+  quotaReason?: string
   conflictId?: string | null
   conflictPayload?: PhotoSyncConflictPayload | null
   snapshots?: {
@@ -103,49 +104,40 @@ export interface PhotoSyncLogPayload {
   details?: Record<string, unknown> | null
 }
 
-export type PhotoSyncProgressEvent =
-  | {
-      type: 'start'
-      payload: {
-        summary: PhotoSyncResultSummary
-        totals: PhotoSyncStageTotals
-        options: { dryRun: boolean }
-      }
-    }
-  | {
-      type: 'stage'
-      payload: {
-        stage: PhotoSyncProgressStage
-        status: 'start' | 'complete'
-        processed: number
-        total: number
-        summary: PhotoSyncResultSummary
-      }
-    }
-  | {
-      type: 'action'
-      payload: {
-        stage: PhotoSyncProgressStage
-        index: number
-        total: number
-        action: PhotoSyncAction
-        summary: PhotoSyncResultSummary
-      }
-    }
-  | {
-      type: 'complete'
-      payload: PhotoSyncResult
-    }
-  | {
-      type: 'error'
-      payload: {
-        message: string
-      }
-    }
-  | {
-      type: 'log'
-      payload: PhotoSyncLogPayload
-    }
+interface PhotoSyncStartPayload {
+  summary: PhotoSyncResultSummary
+  totals: PhotoSyncStageTotals
+  options: { dryRun: boolean }
+}
+
+interface PhotoSyncStagePayload {
+  stage: PhotoSyncProgressStage
+  status: 'start' | 'complete'
+  processed: number
+  total: number
+  summary: PhotoSyncResultSummary
+}
+
+interface PhotoSyncActionPayload {
+  stage: PhotoSyncProgressStage
+  index: number
+  total: number
+  action: PhotoSyncAction
+  summary: PhotoSyncResultSummary
+}
+
+interface PhotoSyncEvent<Type extends string, Payload> {
+  type: Type
+  payload: Payload
+}
+
+export type PhotoSyncProgressEvent
+  = | PhotoSyncEvent<'start', PhotoSyncStartPayload>
+    | PhotoSyncEvent<'stage', PhotoSyncStagePayload>
+    | PhotoSyncEvent<'action', PhotoSyncActionPayload>
+    | PhotoSyncEvent<'complete', PhotoSyncResult>
+    | PhotoSyncEvent<'error', { message: string }>
+    | PhotoSyncEvent<'log', PhotoSyncLogPayload>
 
 export type PhotoSyncStageStatus = 'pending' | 'running' | 'completed'
 

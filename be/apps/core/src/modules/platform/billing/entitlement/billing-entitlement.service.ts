@@ -6,6 +6,7 @@ import {
   STORAGE_ACTIVE_PROVIDER_SETTING_KEY,
 } from '@core/modules/configuration/setting/storage-provider.constants'
 import { isByoStorageActive } from '@core/modules/configuration/setting/storage-provider.utils'
+import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
 import { TenantDomainService } from '@core/modules/platform/tenant/tenant-domain.service'
 import { and, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
@@ -16,6 +17,7 @@ import type {
   BillingProjection,
   BillingSubscriptionReconciliationInput,
 } from '../billing-domain.types'
+import { DEFAULT_MANAGED_STORAGE_PLAN_ID } from '../plan/storage-plan.constants'
 import {
   selectEffectiveEntitlement,
   shouldReleaseCustomDomains,
@@ -35,6 +37,7 @@ export class BillingEntitlementService {
     private readonly dbAccessor: DbAccessor,
     private readonly settings: SettingService,
     private readonly tenantDomains: TenantDomainService,
+    private readonly systemSettings: SystemSettingService,
   ) {}
 
   async reconcileSubscription(input: BillingSubscriptionReconciliationInput): Promise<BillingProjection> {
@@ -303,9 +306,14 @@ export class BillingEntitlementService {
 
     const applicationPlan = selectEffectiveEntitlement(records.filter(record => record.kind === 'application_plan'))
     const storagePlan = selectEffectiveEntitlement(records.filter(record => record.kind === 'managed_storage'))
+    // Registration grants the free storage plan without an entitlement row, so it has to be restored
+    // here: otherwise buying Pro alone, or letting a storage plan lapse, would leave no storage at all.
+    const freeStoragePlanId = (await this.systemSettings.getManagedStorageProvider())
+      ? DEFAULT_MANAGED_STORAGE_PLAN_ID
+      : null
     const projection = {
       applicationPlanId: applicationPlan?.value ?? 'free',
-      storagePlanId: storagePlan?.value ?? null,
+      storagePlanId: storagePlan?.value ?? freeStoragePlanId,
     }
     await tx
       .update(tenants)

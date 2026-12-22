@@ -1,10 +1,13 @@
+import { Buffer } from 'node:buffer'
 import { resolve } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import type { PhotoManifestItem } from '@afilmory/builder'
 import { escapeJsonForScript } from '@afilmory/utils/escape-json-for-script'
 import { SiteSettingService } from '@core/modules/configuration/site-setting/site-setting.service'
 import { ManifestService } from '@core/modules/content/manifest/manifest.service'
+import { BillingPlanService } from '@core/modules/platform/billing/plan/billing-plan.service'
 import type { Context } from 'hono'
 import { DOMParser } from 'linkedom'
 import { injectable } from 'tsyringe'
@@ -57,13 +60,14 @@ export class StaticWebService extends StaticAssetService {
     private readonly manifestService: ManifestService,
     private readonly siteSettingService: SiteSettingService,
     private readonly staticAssetHostService: StaticAssetHostService,
+    private readonly billingPlanService: BillingPlanService,
   ) {
     super({
       routeSegment: STATIC_WEB_ROUTE_SEGMENT,
       rootCandidates: STATIC_WEB_ROOT_CANDIDATES,
       assetLinkRels: STATIC_WEB_ASSET_LINK_RELS,
       loggerName: 'StaticWebService',
-      staticAssetHostResolver: (requestHost) => this.staticAssetHostService.getStaticAssetHost(requestHost),
+      staticAssetHostResolver: requestHost => this.staticAssetHostService.getStaticAssetHost(requestHost),
       devBuildCommand: {
         command: 'pnpm --filter @afilmory/web build',
         env: { BUILD_FOR_SERVER_SERVE: '1', AFILMORY_EMBED_MANIFEST: 'false' },
@@ -72,8 +76,11 @@ export class StaticWebService extends StaticAssetService {
   }
 
   protected override async decorateDocument(document: StaticAssetDocument): Promise<void> {
-    const siteConfig = await this.siteSettingService.getSiteConfig()
-    this.injectConfigScript(document, siteConfig)
+    const [siteConfig, planId] = await Promise.all([
+      this.siteSettingService.getSiteConfig(),
+      this.billingPlanService.getCurrentPlanId(),
+    ])
+    this.injectConfigScript(document, siteConfig, { showBadge: planId === 'free' })
     this.injectSiteMetadata(document, siteConfig)
     await this.injectManifestScript(document)
   }
@@ -112,7 +119,8 @@ export class StaticWebService extends StaticAssetService {
 
       const serialized = document.documentElement.outerHTML
       return this.createManualHtmlResponse(serialized, headers, 200)
-    } catch (error) {
+    }
+    catch (error) {
       this.logger.error('Failed to inject Open Graph tags for photo page', { error })
       return this.createManualHtmlResponse(html, headers, response.status)
     }
@@ -147,13 +155,18 @@ export class StaticWebService extends StaticAssetService {
 
       const serialized = document.documentElement.outerHTML
       return this.createManualHtmlResponse(serialized, headers, 200)
-    } catch (error) {
+    }
+    catch (error) {
       this.logger.error('Failed to inject Open Graph tags for homepage', { error })
       return this.createManualHtmlResponse(html, headers, response.status)
     }
   }
 
-  private injectConfigScript(document: StaticAssetDocument, siteConfig: TenantSiteConfig): void {
+  private injectConfigScript(
+    document: StaticAssetDocument,
+    siteConfig: TenantSiteConfig,
+    { showBadge }: { showBadge: boolean },
+  ): void {
     const configScript = document.head?.querySelector('#config')
     if (!configScript) {
       return
@@ -161,6 +174,7 @@ export class StaticWebService extends StaticAssetService {
 
     const payload = JSON.stringify({
       useCloud: true,
+      showBadge,
     })
     const siteConfigPayload = escapeJsonForScript(JSON.stringify(siteConfig))
     configScript.textContent = `window.__CONFIG__ = ${payload};window.__SITE_CONFIG__ = ${siteConfigPayload}`
@@ -214,7 +228,7 @@ export class StaticWebService extends StaticAssetService {
 
   private async findPhoto(photoId: string): Promise<PhotoManifestItem | null> {
     const manifest = await this.manifestService.getManifest()
-    const target = manifest.data.find((item) => item.id === photoId)
+    const target = manifest.data.find(item => item.id === photoId)
     return target ?? null
   }
 
@@ -234,7 +248,8 @@ export class StaticWebService extends StaticAssetService {
     try {
       const url = new URL(context.req.url)
       return url.origin
-    } catch {
+    }
+    catch {
       return null
     }
   }
@@ -259,7 +274,7 @@ export class StaticWebService extends StaticAssetService {
 
   private insertSocialMetaTags(
     document: StaticAssetDocument,
-    data: { title: string; description: string; image: string; url: string },
+    data: { title: string, description: string, image: string, url: string },
   ): void {
     const ogTags: Record<string, string> = {
       'og:type': 'website',

@@ -72,7 +72,7 @@ export const zh: Translations = {
     title: ['创建你的', '画廊'],
     button: '创建画廊',
     pending: '正在检查…',
-    fine: '免费 500 张、5 GB，之后可以绑定自己的域名',
+    fine: '免费 30 张、100 MB，之后可以绑定自己的域名',
   },
   createModal: {
     label: '创建画廊',
@@ -84,7 +84,7 @@ export const zh: Translations = {
     tipsTitle: '规则',
     tips: [
       '3–32 个字符，只能用小写字母、数字和短横线',
-      '免费额度是 500 张照片、5 GB 存储',
+      '免费额度是 30 张照片、100 MB 存储，超过 5 MB 的照片会自动压缩',
       '创建后可以在后台绑定自己的域名',
     ],
     button: '创建',

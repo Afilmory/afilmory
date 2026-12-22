@@ -2,6 +2,7 @@ import { BizException, ErrorCode } from '@core/errors'
 
 export type QuotaReason
   = | 'custom_domain'
+    | 'free_workspace'
     | 'library_items'
     | 'monthly_process'
     | 'storage'

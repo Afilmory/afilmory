@@ -11,7 +11,7 @@ import { PhotoBuilderService } from '@core/modules/content/photo/builder/photo-b
 import { PhotoStorageService } from '@core/modules/content/photo/storage/photo-storage.service'
 import { formatBytesToMb } from '@core/modules/content/photo/storage/storage.utils'
 import { BillingPlanService } from '@core/modules/platform/billing/plan/billing-plan.service'
-import { quotaExceeded } from '@core/modules/platform/billing/quota/billing-quota.error'
+import type { QuotaReason } from '@core/modules/platform/billing/quota/billing-quota.error'
 import { BILLING_USAGE_EVENT } from '@core/modules/platform/billing/usage/billing-usage.constants'
 import { BillingUsageService } from '@core/modules/platform/billing/usage/billing-usage.service'
 import { selectGalleryPushPreview } from '@core/modules/platform/push-notifications/gallery-push.payload'
@@ -78,6 +78,12 @@ interface SyncPreparation {
   livePhotoMap?: Map<string, StorageObject>
 }
 
+/** How many new photos the plan still has room for, and which quota runs out first. */
+interface ImportBudget {
+  remaining: number
+  reason: Extract<QuotaReason, 'library_items' | 'monthly_process'>
+}
+
 @injectable()
 export class DataSyncService {
   private readonly logger = createLogger('DataSyncService')
@@ -100,22 +106,16 @@ export class DataSyncService {
     const tenant = requireTenantContext()
     const runStartedAt = new Date()
     const planQuota = await this.billingPlanService.getQuotaForTenant(tenant.tenant.id)
-    const effectiveMaxObjectMb = planQuota.maxSyncObjectSizeMb
     const syncLimits = {
-      maxObjectBytes: this.convertMbToBytes(effectiveMaxObjectMb),
-      maxObjectSizeMb: effectiveMaxObjectMb,
+      maxObjectBytes: this.convertMbToBytes(planQuota.maxSyncObjectSizeMb),
       libraryLimit: planQuota.libraryItemLimit,
     }
     const { builderConfig, storageConfig } = await this.resolveBuilderConfigForTenant(tenant.tenant.id, options)
     const context = await this.prepareSyncContext(tenant.tenant.id, builderConfig, storageConfig)
-    this.ensureLibraryCapacityLimit({
-      current: context.records.length,
-      incoming: context.missingInDb.length,
-      limit: syncLimits.libraryLimit,
-    })
-    if (!options.dryRun) {
-      await this.billingPlanService.ensurePhotoProcessingAllowance(tenant.tenant.id, context.missingInDb.length)
-    }
+    const importBudget = this.resolveImportBudget(
+      syncLimits.libraryLimit === null ? null : syncLimits.libraryLimit - context.records.length,
+      await this.billingPlanService.getRemainingPhotoProcessing(tenant.tenant.id),
+    )
     const summary = this.createSummary(context)
     const actions: DataSyncAction[] = []
     const totals = this.buildStageTotals(context)
@@ -130,8 +130,8 @@ export class DataSyncService {
       summary,
     })
     const missingProcessed = await this.handleNewStorageObjects(context, summary, actions, options.dryRun, onProgress, {
+      importBudget,
       maxObjectBytes: syncLimits.maxObjectBytes,
-      maxObjectSizeMb: syncLimits.maxObjectSizeMb,
     })
     await this.emitStageProgress(onProgress, {
       stage: 'missing-in-db',
@@ -209,6 +209,12 @@ export class DataSyncService {
       }
       const inserted = actions.filter(action => action.type === 'insert' && action.applied)
       if (inserted.length > 0) {
+        // Synced photos draw on the same monthly allowance as uploads; without this, re-running sync resets it.
+        await this.billingUsageService.recordEvent({
+          eventType: BILLING_USAGE_EVENT.PHOTO_ASSET_CREATED,
+          quantity: inserted.length,
+          metadata: { count: inserted.length, uploadSource: 'data-sync' },
+        })
         await this.galleryPushQueue
           .enqueueGalleryPublished(
             tenant.tenant.id,
@@ -447,11 +453,8 @@ export class DataSyncService {
     summary: DataSyncResult['summary'],
     actions: DataSyncAction[],
     dryRun: boolean,
-    onProgress?: DataSyncProgressEmitter,
-    limits?: {
-      maxObjectBytes: number | null
-      maxObjectSizeMb: number | null
-    },
+    onProgress: DataSyncProgressEmitter | undefined,
+    limits: { importBudget: ImportBudget | null, maxObjectBytes: number | null },
   ): Promise<number> {
     const total = context.missingInDb.length
     if (total === 0) {
@@ -465,7 +468,32 @@ export class DataSyncService {
     for (const storageObject of context.missingInDb) {
       processed += 1
       const storageSnapshot = this.createStorageSnapshot(storageObject)
-      this.ensureStorageObjectSizeWithinLimit(storageObject, storageSnapshot.size, limits)
+
+      const skip = this.resolveQuotaSkip(storageSnapshot.size, summary.inserted, limits)
+      if (skip) {
+        summary.skipped += 1
+        const action: DataSyncAction = {
+          type: 'noop',
+          storageKey: storageObject.key,
+          photoId: null,
+          applied: false,
+          reason: skip.reason,
+          quotaReason: skip.quotaReason,
+          snapshots: {
+            after: storageSnapshot,
+          },
+          manifestAfter: null,
+        }
+        actions.push(action)
+        await this.emitActionProgress(onProgress, {
+          stage: 'missing-in-db',
+          index: processed,
+          total,
+          action,
+          summary,
+        })
+        continue
+      }
 
       if (dryRun) {
         summary.inserted += 1
@@ -1419,40 +1447,39 @@ export class DataSyncService {
     return value * 1024 * 1024
   }
 
-  private ensureLibraryCapacityLimit(payload: { current: number, incoming: number, limit: number | null }): void {
-    if (payload.limit === null || payload.incoming === 0) {
-      return
+  private resolveImportBudget(libraryRemaining: number | null, monthlyRemaining: number | null): ImportBudget | null {
+    const candidates: ImportBudget[] = []
+    if (libraryRemaining !== null) {
+      candidates.push({ reason: 'library_items', remaining: Math.max(libraryRemaining, 0) })
     }
-
-    if (payload.current + payload.incoming > payload.limit) {
-      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, {
-        message: `当前已有 ${payload.current} 张照片，超过上限 ${payload.limit}，无法同步 ${payload.incoming} 张新照片`,
-      })
+    if (monthlyRemaining !== null) {
+      candidates.push({ reason: 'monthly_process', remaining: monthlyRemaining })
     }
+    return candidates.sort((left, right) => left.remaining - right.remaining)[0] ?? null
   }
 
-  private ensureStorageObjectSizeWithinLimit(
-    storageObject: StorageObject,
+  private resolveQuotaSkip(
     size: number | null,
-    limits?: { maxObjectBytes: number | null, maxObjectSizeMb: number | null },
-  ): void {
-    const maxBytes = limits?.maxObjectBytes ?? null
-    if (maxBytes === null || size === null) {
-      return
+    importedCount: number,
+    limits: { importBudget: ImportBudget | null, maxObjectBytes: number | null },
+  ): { quotaReason: QuotaReason, reason: string } | null {
+    const { importBudget, maxObjectBytes } = limits
+    if (maxObjectBytes !== null && size !== null && size > maxObjectBytes) {
+      return {
+        quotaReason: 'sync_object_size',
+        reason: `Skipped - ${formatBytesToMb(size)} MB exceeds the ${formatBytesToMb(maxObjectBytes)} MB per-file sync limit of the current plan.`,
+      }
     }
-
-    if (size <= maxBytes) {
-      return
+    if (importBudget && importedCount >= importBudget.remaining) {
+      return {
+        quotaReason: importBudget.reason,
+        reason:
+          importBudget.reason === 'library_items'
+            ? 'Skipped - the library has reached the photo limit of the current plan.'
+            : 'Skipped - the monthly photo allowance of the current plan is used up.',
+      }
     }
-
-    const readableLimit = limits?.maxObjectSizeMb ?? formatBytesToMb(maxBytes)
-    const actualSize = formatBytesToMb(size)
-
-    throw quotaExceeded({
-      reason: 'sync_object_size',
-      message: `存储对象 ${storageObject.key} (${actualSize} MB) 超出允许的同步大小 ${readableLimit} MB`,
-      details: { limitMb: maxBytes / 1024 / 1024, actualMb: size / 1024 / 1024 },
-    })
+    return null
   }
 
   private mapRecordToConflict(record: PhotoAssetRecord): DataSyncConflict {

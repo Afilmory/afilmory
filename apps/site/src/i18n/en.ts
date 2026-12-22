@@ -78,7 +78,7 @@ export const en: Translations = {
     title: ['Create your', 'gallery'],
     button: 'Create gallery',
     pending: 'Checking…',
-    fine: 'Free for 500 photos and 5 GB · add your own domain later',
+    fine: 'Free for 30 photos and 100 MB · add your own domain later',
   },
   createModal: {
     label: 'Create gallery',
@@ -90,7 +90,7 @@ export const en: Translations = {
     tipsTitle: 'Rules',
     tips: [
       '3–32 characters: lowercase letters, numbers and hyphens',
-      'The free plan covers 500 photos and 5 GB of storage',
+      'The free plan covers 30 photos and 100 MB of storage; photos over 5 MB are compressed',
       'You can add your own domain later in the dashboard',
     ],
     button: 'Create',

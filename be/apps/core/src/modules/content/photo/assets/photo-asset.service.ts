@@ -43,6 +43,7 @@ import { formatBytesForDisplay, formatBytesToMb, normalizeKeyPath } from '../sto
 import type { TransactionalUploadProgressEvent } from '../storage/transactional-storage.manager'
 import { TransactionalStorageManager } from '../storage/transactional-storage.manager'
 import type { PhotoAssetListItem, PhotoAssetRecord, PhotoAssetSummary, UploadAssetInput } from './photo-asset.types'
+import { fitUploadsToLimit } from './photo-upload-fit'
 import { inferContentTypeFromKey } from './storage.utils'
 
 const DEFAULT_THUMBNAIL_EXTENSION = {
@@ -308,10 +309,10 @@ export class PhotoAssetService {
   }
 
   async uploadAssets(
-    inputs: readonly UploadAssetInput[],
+    receivedInputs: readonly UploadAssetInput[],
     options?: UploadAssetsOptions,
   ): Promise<PhotoAssetListItem[]> {
-    if (inputs.length === 0) {
+    if (receivedInputs.length === 0) {
       return []
     }
 
@@ -319,6 +320,10 @@ export class PhotoAssetService {
     const db = this.dbAccessor.get()
     const planQuota = await this.billingPlanService.getQuotaForTenant(tenant.tenant.id)
     const uploadSizeLimit = planQuota.maxUploadSizeMb
+    const { compressed, droppedVideos, inputs } = await fitUploadsToLimit(
+      receivedInputs,
+      this.convertMbToBytes(uploadSizeLimit),
+    )
     this.enforceUploadSizeLimit(inputs, uploadSizeLimit)
     const { builderConfig, storageConfig } = await this.photoStorageService.resolveConfigForTenant(tenant.tenant.id)
 
@@ -369,7 +374,15 @@ export class PhotoAssetService {
 
     let shouldRollbackUploads = true
     try {
-      await emitLog(`收到 ${inputs.length} 个上传文件，准备处理。`)
+      await emitLog(`收到 ${receivedInputs.length} 个上传文件，准备处理。`)
+      for (const file of compressed) {
+        await emitLog(
+          `${file.filename} 已从 ${formatBytesForDisplay(file.originalBytes)} 压缩到 ${formatBytesForDisplay(file.storedBytes)}。升级 Pro 可保留原图。`,
+        )
+      }
+      for (const filename of droppedVideos) {
+        await emitLog(`${filename} 超过 ${uploadSizeLimit} MB，这张实况照片已存为静态照片。`, 'warn')
+      }
       throwIfAborted()
 
       const {

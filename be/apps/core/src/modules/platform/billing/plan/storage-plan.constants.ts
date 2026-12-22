@@ -4,13 +4,14 @@ export const STORAGE_PLAN_CATALOG_SETTING_KEY = 'system.storage.planCatalog'
 export const STORAGE_PLAN_PRODUCTS_SETTING_KEY = 'system.storage.planProducts'
 export const STORAGE_PLAN_PRICING_SETTING_KEY = 'system.storage.planPricing'
 
+// Persisted in `tenant.storage_plan_id`, so the id stays stable even though the capacity is now 100 MB.
 export const DEFAULT_MANAGED_STORAGE_PLAN_ID = 'managed-1gb'
 
 export const DEFAULT_STORAGE_PLAN_CATALOG: StoragePlanCatalog = {
   [DEFAULT_MANAGED_STORAGE_PLAN_ID]: {
-    name: 'Managed Storage • 1GB',
+    name: 'Managed Storage • 100MB',
     description: '新用户默认包含的免费托管存储空间。',
-    capacityBytes: 1 * 1024 * 1024 * 1024,
+    capacityBytes: 100 * 1024 * 1024,
     isActive: true,
   },
   'managed-5gb': {

@@ -5,6 +5,7 @@ import type { UploadAssetInput } from './photo-asset.types'
 
 export const ABSOLUTE_MAX_FILE_SIZE_BYTES = 1024 * 1024 * 1024 // 1 GB hard cap per file
 export const ABSOLUTE_MAX_REQUEST_SIZE_BYTES = 5 * 1024 * 1024 * 1024 // 5 GB hard cap per request
+export const COMPRESSIBLE_SOURCE_LIMIT_BYTES = 50 * 1024 * 1024 // largest original accepted for recompression
 export const MAX_UPLOAD_FILES_PER_BATCH = 128
 export const MAX_TEXT_FIELDS_PER_REQUEST = 256
 
@@ -19,6 +20,11 @@ export type PhotoUploadLimits = {
 export function resolveFileSizeLimitBytes(limitFromPlan: number | null): number {
   const resolved = limitFromPlan ?? ABSOLUTE_MAX_FILE_SIZE_BYTES
   return Math.min(Math.max(resolved, 1), ABSOLUTE_MAX_FILE_SIZE_BYTES)
+}
+
+/** Photos over the plan limit are compressed on arrival, so a request may carry files larger than what is stored. */
+export function resolveSourceSizeLimitBytes(fileSizeLimitBytes: number): number {
+  return Math.max(fileSizeLimitBytes, COMPRESSIBLE_SOURCE_LIMIT_BYTES)
 }
 
 export function resolveBatchSizeLimitBytes(fileSizeLimitBytes: number): number {

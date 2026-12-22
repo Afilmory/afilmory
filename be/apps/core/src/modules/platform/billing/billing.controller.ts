@@ -17,6 +17,10 @@ const usageQuerySchema = z.object({
 })
 class UsageQueryDto extends createZodSchemaDto(usageQuerySchema) {}
 
+interface PlanWithStorage extends BillingPlanSummary {
+  storageBytes?: number | null
+}
+
 @Controller('billing')
 @TenantRoles('owner')
 export class BillingController {
@@ -38,12 +42,19 @@ export class BillingController {
   }
 
   @Get('plan')
-  async getCurrentPlan(): Promise<{ plan: BillingPlanSummary, availablePlans: BillingPlanSummary[] }> {
+  async getCurrentPlan(): Promise<{ plan: PlanWithStorage, availablePlans: PlanWithStorage[] }> {
     const [plan, availablePlans] = await Promise.all([
       this.billingPlanService.getCurrentPlanSummary(),
       this.billingPlanService.getPublicPlanSummaries(),
     ])
-    return { plan, availablePlans }
+    return {
+      plan: await this.withStorage(plan),
+      availablePlans: await Promise.all(availablePlans.map(candidate => this.withStorage(candidate))),
+    }
+  }
+
+  private async withStorage(plan: BillingPlanSummary): Promise<PlanWithStorage> {
+    return { ...plan, storageBytes: await this.storagePlanService.getBaseStorageBytes(plan.planId) }
   }
 
   @Get('storage')

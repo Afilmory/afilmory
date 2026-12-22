@@ -2,6 +2,7 @@ import { clsxm } from '@afilmory/utils'
 import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { injectConfig } from '~/config'
 import type { PhotoManifest } from '~/types/photo'
 
 import { canvasGlass } from './styles'
@@ -31,7 +32,8 @@ export const CanvasCaption = ({ photo }: { photo: PhotoManifest | null }) => {
       aria-hidden="true"
       className={clsxm(
         canvasGlass,
-        'pointer-events-none absolute bottom-5 left-4 z-30 flex h-9 items-center gap-2 rounded-xl px-3 text-xs tabular-nums transition-opacity duration-200',
+        'pointer-events-none absolute left-4 z-30 flex h-9 items-center gap-2 rounded-xl px-3 text-xs tabular-nums transition-opacity duration-200',
+        injectConfig.showBadge ? 'bottom-14' : 'bottom-5',
         photo && text ? 'opacity-100' : 'opacity-0',
       )}
     >

@@ -9,6 +9,7 @@ import { useVisiblePhotosDateRange } from '~/hooks/useVisiblePhotosDateRange'
 import type { PanelType } from './ActionPanel'
 import { ActionPanel } from './ActionPanel'
 import { ActiveFiltersHero } from './ActiveFiltersHero'
+import { AfilmoryBadge } from './AfilmoryBadge'
 import { useCanvasUrlSync } from './canvas/useCanvasUrlSync'
 import { useEffectiveViewMode } from './canvas/useEffectiveViewMode'
 import { ListView } from './ListView'
@@ -59,6 +60,7 @@ export const PhotosRoot = () => {
             <CanvasView />
           </Suspense>
         )}
+        <AfilmoryBadge />
       </>
     )
   }
@@ -78,6 +80,7 @@ export const PhotosRoot = () => {
       </div>
 
       <PageFooter />
+      <AfilmoryBadge />
 
       <ActionPanel
         open={!!activePanel}

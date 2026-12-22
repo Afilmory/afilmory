@@ -1,6 +1,7 @@
 import type { BuilderConfig, PhotoManifestItem, StorageConfig } from '@afilmory/builder'
 import type { PhotoAssetConflictPayload, PhotoAssetManifest } from '@afilmory/db'
 import type { PhotoChange } from '@core/modules/content/manifest-sync/manifest-sync.types'
+import type { QuotaReason } from '@core/modules/platform/billing/quota/billing-quota.error'
 
 export enum ConflictResolutionStrategy {
   PREFER_STORAGE = 'prefer-storage',
@@ -30,6 +31,8 @@ export interface DataSyncAction {
   applied: boolean
   resolution?: ConflictResolutionStrategy
   reason?: string
+  /** Set when a plan quota is why the object was not imported, so clients can offer an upgrade. */
+  quotaReason?: QuotaReason
   conflictId?: string | null
   conflictPayload?: ConflictPayload | null
   snapshots?: {

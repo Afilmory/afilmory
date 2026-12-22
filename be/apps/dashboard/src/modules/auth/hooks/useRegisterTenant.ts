@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { FetchError } from 'ofetch'
 import { useState } from 'react'
 
+import { getI18n } from '~/i18n'
 import type { RegisterTenantPayload } from '~/modules/auth/api/registerTenant'
 import { registerTenant } from '~/modules/auth/api/registerTenant'
 import { buildTenantUrl } from '~/modules/auth/utils/domain'
@@ -11,7 +12,7 @@ import type { TenantSiteFieldKey } from './useRegistrationForm'
 interface TenantRegistrationRequest {
   tenantName: string
   tenantSlug: string
-  settings: Array<{ key: TenantSiteFieldKey; value: string }>
+  settings: Array<{ key: TenantSiteFieldKey, value: string }>
 }
 
 export function useRegisterTenant() {
@@ -41,7 +42,8 @@ export function useRegisterTenant() {
         if (slugFromResponse) {
           finalSlug = slugFromResponse
         }
-      } catch {
+      }
+      catch {
         // ignore parse errors; fall back to submitted slug
       }
 
@@ -58,10 +60,12 @@ export function useRegisterTenant() {
         const loginUrl = buildTenantUrl(slug, '/platform/login')
         setErrorMessage(null)
         window.location.replace(loginUrl)
-      } catch (redirectError) {
+      }
+      catch (redirectError) {
         if (redirectError instanceof Error) {
           setErrorMessage(redirectError.message)
-        } else {
+        }
+        else {
           setErrorMessage('Registration succeeded but redirect failed. Please use your workspace URL to sign in.')
         }
       }
@@ -74,6 +78,10 @@ export function useRegisterTenant() {
         switch (status) {
           case 400: {
             setErrorMessage(serverMessage || 'Please verify your inputs and try again')
+            break
+          }
+          case 402: {
+            setErrorMessage(getI18n().t('auth.registration.error.free_workspace_limit'))
             break
           }
           case 403: {
@@ -92,7 +100,8 @@ export function useRegisterTenant() {
             setErrorMessage(serverMessage || error.message || 'Registration failed. Please try again')
           }
         }
-      } else {
+      }
+      else {
         setErrorMessage(error.message || 'An unexpected error occurred. Please try again')
       }
     },

@@ -11,6 +11,8 @@ export interface BillingPlanSummary {
   name: string
   description: string
   quotas: BillingPlanQuota
+  /** Managed storage the plan starts with. null is unlimited; absent when the platform offers none. */
+  storageBytes?: number | null
   pricing?: {
     monthlyPrice: number | null
     currency: string | null

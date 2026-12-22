@@ -7,6 +7,7 @@ import { PhotoUploadParser } from './photo-upload.parser'
 import {
   resolveBatchSizeLimitBytes,
   resolveFileSizeLimitBytes,
+  resolveSourceSizeLimitBytes,
   setPhotoUploadInputsOnContext,
   setPhotoUploadLimitsOnContext,
 } from './photo-upload-limits'
@@ -25,7 +26,7 @@ export class PhotoUploadLimitInterceptor implements Interceptor {
     const totalSizeLimitBytes = resolveBatchSizeLimitBytes(fileSizeLimitBytes)
 
     const inputs = await this.photoUploadParser.parse(hono, {
-      fileSizeLimitBytes,
+      fileSizeLimitBytes: resolveSourceSizeLimitBytes(fileSizeLimitBytes),
       totalSizeLimitBytes,
     })
 

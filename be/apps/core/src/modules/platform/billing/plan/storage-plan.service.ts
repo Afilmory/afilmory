@@ -7,7 +7,8 @@ import { eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 import { BillingPlanService } from './billing-plan.service'
-import { DEFAULT_STORAGE_PLAN_CATALOG } from './storage-plan.constants'
+import type { BillingPlanId } from './billing-plan.types'
+import { DEFAULT_MANAGED_STORAGE_PLAN_ID, DEFAULT_STORAGE_PLAN_CATALOG } from './storage-plan.constants'
 import type {
   StoragePlanCatalog,
   StoragePlanDefinition,
@@ -76,7 +77,10 @@ export class StoragePlanService {
     const appIncluded = this.billingPlanService.getIncludedStorageBytes(resolvedPlanId)
     const storagePlan = tenantPlanId ? catalog[tenantPlanId] : undefined
     const storagePlanCapacity = storagePlan?.capacityBytes
-    const storagePlanBytes = storagePlanCapacity === undefined ? 0 : storagePlanCapacity
+    // The free allowance is a floor, not a bonus: a plan that includes more storage replaces it.
+    const isReplacedByPlan
+      = tenantPlanId === DEFAULT_MANAGED_STORAGE_PLAN_ID && appIncluded >= (storagePlanCapacity ?? 0)
+    const storagePlanBytes = storagePlanCapacity === undefined || isReplacedByPlan ? 0 : storagePlanCapacity
 
     const totalBytes
       = appIncluded === Number.POSITIVE_INFINITY || storagePlanCapacity === null
@@ -90,6 +94,19 @@ export class StoragePlanService {
     }
   }
 
+  /** Managed storage a plan starts with, before any purchased storage. Undefined when the platform offers none. */
+  async getBaseStorageBytes(planId: BillingPlanId): Promise<number | null | undefined> {
+    if (!(await this.systemSettingService.getManagedStorageProvider())) {
+      return undefined
+    }
+    const included = this.billingPlanService.getIncludedStorageBytes(planId)
+    if (included === Number.POSITIVE_INFINITY) {
+      return null
+    }
+    const catalog = await this.getPlanCatalog()
+    return Math.max(included, catalog[DEFAULT_MANAGED_STORAGE_PLAN_ID]?.capacityBytes ?? 0)
+  }
+
   async getPlanSummaryForTenant(tenantId: string): Promise<StoragePlanSummary | null> {
     const planId = await this.resolveStoragePlanIdForTenant(tenantId)
     if (!planId) {
@@ -99,7 +116,26 @@ export class StoragePlanService {
     if (!plan) {
       return null
     }
-    return plan
+    return planId === DEFAULT_MANAGED_STORAGE_PLAN_ID ? await this.withIncludedStorage(plan, tenantId) : plan
+  }
+
+  /** Shows what the workspace really has when its application plan includes more than the free allowance. */
+  private async withIncludedStorage(plan: StoragePlanSummary, tenantId: string): Promise<StoragePlanSummary> {
+    const included = this.billingPlanService.getIncludedStorageBytes(
+      await this.billingPlanService.getPlanIdForTenant(tenantId),
+    )
+    if (plan.capacityBytes === null || included <= plan.capacityBytes) {
+      return plan
+    }
+    if (included === Number.POSITIVE_INFINITY) {
+      return { ...plan, name: 'Managed Storage', description: null, capacityBytes: null }
+    }
+    return {
+      ...plan,
+      name: `Managed Storage • ${included / 1024 ** 3}GB`,
+      description: null,
+      capacityBytes: included,
+    }
   }
 
   /**
@@ -124,7 +160,7 @@ export class StoragePlanService {
       managedProviderKey: providerKey ?? null,
       currentPlanId: currentPlan?.id ?? null,
       currentPlan,
-      availablePlans: plans,
+      availablePlans: plans.map(plan => (plan.id === currentPlan?.id ? currentPlan : plan)),
     }
   }
 

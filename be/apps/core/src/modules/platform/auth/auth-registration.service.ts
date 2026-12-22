@@ -6,6 +6,7 @@ import type { SettingEntryInput } from '@core/modules/configuration/setting/sett
 import { SettingService } from '@core/modules/configuration/setting/setting.service'
 import type { SettingKeyType } from '@core/modules/configuration/setting/setting.type'
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
+import { quotaExceeded } from '@core/modules/platform/billing/quota/billing-quota.error'
 import { HttpContext } from '@tsuki-hono/common'
 import { and, eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
@@ -23,6 +24,8 @@ const DIACRITIC_PATTERN = /[\u0300-\u036F]/g
 const NON_SLUG_CHARACTER_PATTERN = /[^a-z0-9]+/g
 const REPEATED_HYPHEN_PATTERN = /-{2,}/g
 const EDGE_HYPHEN_PATTERN = /^-+|-+$/g
+
+const FREE_WORKSPACE_LIMIT = 1
 
 type RegisterTenantAccountInput = {
   email: string
@@ -82,6 +85,10 @@ export class AuthRegistrationService {
       throw new BizException(ErrorCode.AUTH_UNAUTHORIZED, { message: '请先登录后再创建工作区' })
     }
 
+    if (useSessionAccount && authSession) {
+      await this.ensureFreeWorkspaceAllowance(authSession)
+    }
+
     if (isPendingTenant && tenantContext) {
       return await this.finalizePendingTenant({
         tenantContext,
@@ -107,6 +114,23 @@ export class AuthRegistrationService {
     }
 
     return await this.registerNewTenant(account, input.tenant, headers, input.settings, authSession)
+  }
+
+  /** Every free gallery carries its own quota, so an unlimited number of them would undo the plan limits. */
+  private async ensureFreeWorkspaceAllowance(authSession: AuthSession): Promise<void> {
+    if ((authSession.user as { role?: string }).role === 'superadmin') {
+      return
+    }
+
+    const memberships = await this.memberships.listActiveForUser(authSession.user.id)
+    const owned = memberships.filter(({ role, workspace }) => role === 'owner' && workspace.planId === 'free').length
+    if (owned >= FREE_WORKSPACE_LIMIT) {
+      throw quotaExceeded({
+        reason: 'free_workspace',
+        message: '每个账号只能拥有 1 个免费画廊。将现有画廊升级到 Pro 后，即可再创建一个。',
+        details: { limit: FREE_WORKSPACE_LIMIT, current: owned },
+      })
+    }
   }
 
   private async generateUniqueSlug(base: string): Promise<string> {
