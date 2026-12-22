@@ -32,6 +32,8 @@ export const env = createEnv({
 
     CONFIG_ENCRYPTION_KEY: z.string().min(1),
     AUTH_GATEWAY_STATE_SECRET: z.string().min(1).optional(),
+    // Opens the read-only /api/agent endpoints; they refuse every request while it is unset
+    AGENT_READ_KEY: z.string().min(32).optional(),
 
     // Payment
     CREEM_API_KEY: z.string().min(1).optional(),

@@ -32,6 +32,7 @@ import { WellKnownModule } from './infrastructure/well-known/well-known.module'
 import { MailModule } from './mail/mail.module'
 import { AccountDeletionModule } from './platform/account-deletion/account-deletion.module'
 import { ActivityModule } from './platform/activity/activity.module'
+import { AgentModule } from './platform/agent/agent.module'
 import { AuthModule } from './platform/auth/auth.module'
 import { BillingModule } from './platform/billing/billing.module'
 import { DashboardModule } from './platform/dashboard/dashboard.module'
@@ -77,6 +78,7 @@ function createEventModuleOptions(redis: RedisAccessor) {
     ReactionModule,
     DashboardModule,
     BillingModule,
+    AgentModule,
     MobileModule,
     DataManagementModule,
     TenantModule,
