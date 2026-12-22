@@ -7,6 +7,7 @@ import {
 } from '@core/modules/configuration/setting/storage-provider.constants'
 import { isByoStorageActive } from '@core/modules/configuration/setting/storage-provider.utils'
 import { BillingCatalogService } from '@core/modules/platform/billing/catalog/billing-catalog.service'
+import type { BillingPlanId } from '@core/modules/platform/billing/plan/billing-plan.types'
 import { AppStoreBillingService } from '@core/modules/platform/billing/providers/app-store/app-store-billing.service'
 import { and, desc, eq } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
@@ -39,6 +40,7 @@ export class MobileOnboardingService {
         workspaceName: tenants.name,
         workspaceSlug: tenants.slug,
         storagePlanId: tenants.storagePlanId,
+        planId: tenants.planId,
       })
       .from(tenantMemberships)
       .innerJoin(tenants, eq(tenants.id, tenantMemberships.tenantId))
@@ -64,7 +66,8 @@ export class MobileOnboardingService {
       .innerJoin(billingOffers, eq(billingOffers.id, billingSubscriptions.offerId))
       .where(eq(billingSubscriptions.tenantId, activeTenantId))
       .orderBy(desc(billingSubscriptions.providerUpdatedAt), desc(billingSubscriptions.updatedAt))
-    const offers = membership.role === 'owner' ? await this.catalog.listAppStoreOffers() : []
+    const offers
+      = membership.role === 'owner' ? await this.catalog.listAppStoreOffers(membership.planId as BillingPlanId) : []
 
     const activeProvider = activeProviderValue?.trim() || null
     const byoProviderIds = new Set(storageProviders.map(provider => provider.id))

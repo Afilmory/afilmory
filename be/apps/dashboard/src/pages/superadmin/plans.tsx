@@ -56,6 +56,7 @@ type StoragePlanRow = {
   name: string
   description: string
   capacityGb: string
+  extraPhotos: string
   isActive: boolean
   monthlyPrice: string
   currency: string
@@ -105,6 +106,7 @@ function StoragePlanEditor() {
     name?: string
     description?: string | null
     capacityBytes?: number | null
+    extraPhotos?: number
     isActive?: boolean
   }
   type StoragePlanPricingEntry = { monthlyPrice?: number | null, currency?: string | null }
@@ -121,6 +123,7 @@ function StoragePlanEditor() {
         name: entry?.name ?? '',
         description: entry?.description ?? '',
         capacityGb: bytesToGb(entry?.capacityBytes),
+        extraPhotos: entry?.extraPhotos ? String(entry.extraPhotos) : '',
         isActive: entry?.isActive !== false,
         monthlyPrice: pricing[id]?.monthlyPrice?.toString() ?? '',
         currency: pricing[id]?.currency ?? '',
@@ -145,7 +148,7 @@ function StoragePlanEditor() {
       if (!row.name.trim()) {
         rowErrors.push(t('superadmin.plans.storage.validation.name'))
       }
-      if (row.capacityGb && !Number.isFinite(Number(row.capacityGb))) {
+      if ([row.capacityGb, row.extraPhotos].some(value => value && !Number.isFinite(Number(value)))) {
         rowErrors.push(t('superadmin.plans.storage.validation.capacity'))
       }
       if (row.monthlyPrice && !Number.isFinite(Number(row.monthlyPrice))) {
@@ -171,6 +174,7 @@ function StoragePlanEditor() {
         name: row.name.trim(),
         description: row.description.trim() || null,
         capacityBytes: gbToBytes(row.capacityGb),
+        ...(Number(row.extraPhotos) > 0 ? { extraPhotos: Math.trunc(Number(row.extraPhotos)) } : {}),
         isActive: row.isActive,
       }
 
@@ -226,6 +230,7 @@ function StoragePlanEditor() {
         name: '',
         description: '',
         capacityGb: '',
+        extraPhotos: '',
         isActive: true,
         monthlyPrice: '',
         currency: 'USD',
@@ -357,7 +362,7 @@ function StoragePlanEditor() {
                   />
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-5">
+                <div className="grid gap-3 sm:grid-cols-6">
                   <div className="space-y-1">
                     <label className="text-text text-xs font-medium">
                       {t('superadmin.plans.storage.fields.capacity')}
@@ -368,6 +373,18 @@ function StoragePlanEditor() {
                       value={row.capacityGb}
                       onInput={e => handleRowChange(row.id, { capacityGb: (e.target as HTMLInputElement).value })}
                       placeholder="5.00"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-text text-xs font-medium">
+                      {t('superadmin.plans.storage.fields.extraPhotos')}
+                    </label>
+                    <Input
+                      inputMode="numeric"
+                      type="text"
+                      value={row.extraPhotos}
+                      onInput={e => handleRowChange(row.id, { extraPhotos: (e.target as HTMLInputElement).value })}
+                      placeholder="1000"
                     />
                   </div>
                   <div className="space-y-1">

@@ -18,6 +18,15 @@ This document tracks the current subscription plans, quota knobs, and the design
 
 > `Unlimited` == `null` in the DB schema, meaning enforcement is skipped for that quota dimension.
 
+## Photo Packs
+
+A pack is a storage plan whose catalog entry sets `extraPhotos` (default entry: `photo-pack`, 1,000 photos and 10 GB). Each pack raises the library limit, the monthly process limit and the managed storage of a workspace, and several can be owned at once (`PhotoPackService`).
+
+- **Pro only.** `CreemCheckoutService` refuses the checkout on the server and `AppStoreBillingService` refuses the purchase context, for packs and for every other storage plan. A plan with `isActive: false` cannot be bought any more; workspaces that own it keep it.
+- **When Pro ends** packs stop counting and `PhotoPackRenewalService` cancels them at the end of the paid period, retrying every hour if Creem refuses. It waits while a failed Pro payment is still being retried.
+- **Web only.** The App Store cannot sell the same subscription twice, so packs have no App Store product.
+- A pack is shown once `system.storage.planProducts` holds its Creem product id. Price and sizes are edited under Superadmin → Plans → Storage plans.
+
 ## Global Hard Caps (system guardrails)
 
 These apply to every plan (including `friend`) to protect the service from pathological requests. Plan-specific limits are enforced first, then clipped by these ceilings:

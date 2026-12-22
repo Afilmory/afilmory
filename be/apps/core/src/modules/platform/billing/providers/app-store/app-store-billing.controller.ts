@@ -7,6 +7,7 @@ import { Body, Controller, createZodSchemaDto, Get, HttpContext, Post } from '@t
 import { z } from 'zod'
 
 import { BillingCatalogService } from '../../catalog/billing-catalog.service'
+import { BillingPlanService } from '../../plan/billing-plan.service'
 import { AppStoreBillingService } from './app-store-billing.service'
 
 class PurchaseContextDto extends createZodSchemaDto(z.object({ offerId: z.string().trim().min(1).max(160) })) {}
@@ -29,13 +30,14 @@ export class AppStoreBillingController {
   constructor(
     private readonly billing: AppStoreBillingService,
     private readonly catalog: BillingCatalogService,
+    private readonly plans: BillingPlanService,
   ) {}
 
   @Get('/offers')
   async getOffers() {
     return {
       configured: this.billing.isConfigured(),
-      offers: await this.catalog.listAppStoreOffers(),
+      offers: await this.catalog.listAppStoreOffers(await this.plans.getCurrentPlanId()),
     }
   }
 

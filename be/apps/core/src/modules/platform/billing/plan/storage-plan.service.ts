@@ -8,6 +8,7 @@ import { injectable } from 'tsyringe'
 
 import { BillingPlanService } from './billing-plan.service'
 import type { BillingPlanId } from './billing-plan.types'
+import { isPhotoPack, PhotoPackService } from './photo-pack.service'
 import { DEFAULT_MANAGED_STORAGE_PLAN_ID, DEFAULT_STORAGE_PLAN_CATALOG } from './storage-plan.constants'
 import type {
   StoragePlanCatalog,
@@ -30,6 +31,7 @@ export class StoragePlanService {
     private readonly dbAccessor: DbAccessor,
     private readonly systemSettingService: SystemSettingService,
     private readonly billingPlanService: BillingPlanService,
+    private readonly photoPacks: PhotoPackService,
   ) {}
 
   async getPlanSummaries(): Promise<StoragePlanSummary[]> {
@@ -75,12 +77,14 @@ export class StoragePlanService {
     ])
 
     const appIncluded = this.billingPlanService.getIncludedStorageBytes(resolvedPlanId)
-    const storagePlan = tenantPlanId ? catalog[tenantPlanId] : undefined
+    const packs = await this.photoPacks.getActivePacks(tenantId, resolvedPlanId)
+    const basePlanId = this.resolveBasePlanId(tenantPlanId, catalog)
+    const storagePlan = basePlanId ? catalog[basePlanId] : undefined
     const storagePlanCapacity = storagePlan?.capacityBytes
     // The free allowance is a floor, not a bonus: a plan that includes more storage replaces it.
-    const isReplacedByPlan
-      = tenantPlanId === DEFAULT_MANAGED_STORAGE_PLAN_ID && appIncluded >= (storagePlanCapacity ?? 0)
-    const storagePlanBytes = storagePlanCapacity === undefined || isReplacedByPlan ? 0 : storagePlanCapacity
+    const isReplacedByPlan = basePlanId === DEFAULT_MANAGED_STORAGE_PLAN_ID && appIncluded >= (storagePlanCapacity ?? 0)
+    const basePlanBytes = storagePlanCapacity === undefined || isReplacedByPlan ? 0 : storagePlanCapacity
+    const storagePlanBytes = basePlanBytes === null ? null : basePlanBytes + packs.storageBytes
 
     const totalBytes
       = appIncluded === Number.POSITIVE_INFINITY || storagePlanCapacity === null
@@ -108,33 +112,33 @@ export class StoragePlanService {
   }
 
   async getPlanSummaryForTenant(tenantId: string): Promise<StoragePlanSummary | null> {
-    const planId = await this.resolveStoragePlanIdForTenant(tenantId)
-    if (!planId) {
-      return null
-    }
-    const plan = await this.getPlanById(planId)
-    if (!plan) {
-      return null
-    }
-    return planId === DEFAULT_MANAGED_STORAGE_PLAN_ID ? await this.withIncludedStorage(plan, tenantId) : plan
+    const planId = this.resolveBasePlanId(
+      await this.resolveStoragePlanIdForTenant(tenantId),
+      await this.getPlanCatalog(),
+    )
+    const plan = planId ? await this.getPlanById(planId) : null
+    return plan?.id === DEFAULT_MANAGED_STORAGE_PLAN_ID ? await this.withTotalStorage(plan, tenantId) : plan
   }
 
-  /** Shows what the workspace really has when its application plan includes more than the free allowance. */
-  private async withIncludedStorage(plan: StoragePlanSummary, tenantId: string): Promise<StoragePlanSummary> {
-    const included = this.billingPlanService.getIncludedStorageBytes(
-      await this.billingPlanService.getPlanIdForTenant(tenantId),
-    )
-    if (plan.capacityBytes === null || included <= plan.capacityBytes) {
+  /** Packs come on top of a workspace's storage plan, so one is never the plan itself. */
+  private resolveBasePlanId(planId: string | null, catalog: Record<string, StoragePlanDefinition>): string | null {
+    return planId && isPhotoPack(catalog[planId]) ? DEFAULT_MANAGED_STORAGE_PLAN_ID : planId
+  }
+
+  /** Shows what the workspace really has once its application plan and packs are counted. */
+  private async withTotalStorage(plan: StoragePlanSummary, tenantId: string): Promise<StoragePlanSummary> {
+    const { totalBytes } = await this.getQuotaForTenant(tenantId)
+    if (totalBytes === plan.capacityBytes) {
       return plan
     }
-    if (included === Number.POSITIVE_INFINITY) {
+    if (totalBytes === null) {
       return { ...plan, name: 'Managed Storage', description: null, capacityBytes: null }
     }
     return {
       ...plan,
-      name: `Managed Storage • ${included / 1024 ** 3}GB`,
+      name: `Managed Storage • ${totalBytes / 1024 ** 3}GB`,
       description: null,
-      capacityBytes: included,
+      capacityBytes: totalBytes,
     }
   }
 
@@ -149,10 +153,12 @@ export class StoragePlanService {
 
   async getOverviewForCurrentTenant(): Promise<StoragePlanOverview> {
     const tenant = requireTenantContext()
-    const [plans, currentPlan, providerKey] = await Promise.all([
+    const planId = await this.billingPlanService.getPlanIdForTenant(tenant.tenant.id)
+    const [plans, currentPlan, providerKey, packs] = await Promise.all([
       this.getPlanSummaries(),
       this.getPlanSummaryForTenant(tenant.tenant.id),
       this.systemSettingService.getManagedStorageProviderKey(),
+      this.photoPacks.getActivePacks(tenant.tenant.id, planId),
     ])
 
     return {
@@ -160,7 +166,11 @@ export class StoragePlanService {
       managedProviderKey: providerKey ?? null,
       currentPlanId: currentPlan?.id ?? null,
       currentPlan,
-      availablePlans: plans.map(plan => (plan.id === currentPlan?.id ? currentPlan : plan)),
+      availablePlans: plans
+        .filter(plan => !isPhotoPack(plan) || Boolean(plan.payment?.creemProductId))
+        .map(plan => (plan.id === currentPlan?.id ? currentPlan : plan)),
+      canBuyPacks: planId !== 'free',
+      activePacks: packs.packs,
     }
   }
 
@@ -191,6 +201,7 @@ export class StoragePlanService {
         name: entry.name,
         description: entry.description ?? null,
         capacityBytes: entry.capacityBytes ?? 0,
+        extraPhotos: entry.extraPhotos ?? 0,
         isActive: entry.isActive ?? true,
       }
       return acc

@@ -56,6 +56,7 @@ describe('app store billing service', () => {
       entitlements as never,
       signedData as never,
       providerEvents as never,
+      {} as never,
     )
 
     await expect(

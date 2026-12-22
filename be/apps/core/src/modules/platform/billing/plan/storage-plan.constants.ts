@@ -18,12 +18,19 @@ export const DEFAULT_STORAGE_PLAN_CATALOG: StoragePlanCatalog = {
     name: 'Managed B2 • 5GB',
     description: '适用于入门用户的托管存储方案。',
     capacityBytes: 5 * 1024 * 1024 * 1024,
-    isActive: true,
+    isActive: false,
   },
   'managed-50gb': {
     name: 'Managed B2 • 50GB',
     description: '适用于成长阶段的托管存储方案。',
     capacityBytes: 50 * 1024 * 1024 * 1024,
+    isActive: false,
+  },
+  'photo-pack': {
+    name: 'Photo Pack',
+    description: '为 Pro 画廊增加 1,000 张照片和 10 GB 存储，可叠加购买。',
+    capacityBytes: 10 * 1024 * 1024 * 1024,
+    extraPhotos: 1000,
     isActive: true,
   },
 }

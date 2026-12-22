@@ -14,6 +14,7 @@ import type { BillingPlanSummary } from '~/modules/billing'
 import { useTenantPlanQuery } from '~/modules/billing'
 import { buildCheckoutSuccessUrl } from '~/modules/billing/creem-utils'
 import { formatBytes } from '~/modules/photos/components/library/photo-upload/utils'
+import { PhotoPackSection } from '~/modules/storage-plans'
 
 const planI18nKeys = {
   pageTitle: 'plan.page.title',
@@ -133,6 +134,7 @@ export function Component() {
             creemCustomerId={creemCustomerId}
           />
         )}
+        <PhotoPackSection />
       </div>
     </MainPageLayout>
   )
@@ -355,7 +357,11 @@ function PlanCard({
 function CurrentBadge({ planId }: { planId: string }) {
   const { t } = useTranslation()
   const labelKey = planId === 'friend' ? planI18nKeys.badgeInternal : planI18nKeys.badgeCurrent
-  return <span className="bg-accent/10 text-accent rounded-full px-2 py-0.5 text-xs font-semibold">{t(labelKey)}</span>
+  return (
+    <span className="bg-accent/10 text-accent shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">
+      {t(labelKey)}
+    </span>
+  )
 }
 
 function formatPrice(value: number, currency: string | null | undefined, locale: string): string {

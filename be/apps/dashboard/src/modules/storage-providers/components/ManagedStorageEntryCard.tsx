@@ -3,6 +3,7 @@ import { HardDrive } from 'lucide-react'
 import { m } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 
+import { formatBytes } from '~/modules/photos/components/library/photo-upload/utils'
 import { useManagedStoragePlansQuery } from '~/modules/storage-plans'
 
 import { ManagedStoragePlansModal } from './ManagedStoragePlansModal'
@@ -45,10 +46,13 @@ export function ManagedStorageEntryCard({
 
   const capacityLabel = (() => {
     const val = currentPlan?.capacityBytes ?? null
-    if (val === null) return t('photos.storage.managed.capacity.unlimited')
-    if (val === undefined || Number.isNaN(val)) return t('photos.storage.managed.capacity.unknown')
-    const gb = val / 1024 ** 3
-    return `${t(managedStorageI18nKeys.subscribed)}: ${gb.toFixed(0)} GB`
+    if (val === null) {
+      return t('photos.storage.managed.capacity.unlimited')
+    }
+    if (val === undefined || Number.isNaN(val)) {
+      return t('photos.storage.managed.capacity.unknown')
+    }
+    return `${t(managedStorageI18nKeys.subscribed)}: ${formatBytes(val)}`
   })()
 
   return (
@@ -71,7 +75,7 @@ export function ManagedStorageEntryCard({
             {currentPlan ? capacityLabel : t(managedStorageI18nKeys.description)}
           </p>
         </div>
-        {/* 
+        {/*
         <div className="text-text-tertiary/80 text-xs">
           {plansQuery.isLoading
             ? t(managedStorageI18nKeys.loading)
@@ -124,10 +128,10 @@ export function ManagedStorageEntryCard({
                 variant="secondary"
                 size="sm"
                 disabled={
-                  plansQuery.isLoading ||
-                  plansQuery.isError ||
-                  !plansQuery.data ||
-                  (!plansQuery.data.managedStorageEnabled && plansQuery.data.availablePlans.length === 0)
+                  plansQuery.isLoading
+                  || plansQuery.isError
+                  || !plansQuery.data
+                  || (!plansQuery.data.managedStorageEnabled && plansQuery.data.availablePlans.length === 0)
                 }
                 onClick={openModal}
               >
@@ -139,10 +143,10 @@ export function ManagedStorageEntryCard({
                   variant="ghost"
                   size="sm"
                   disabled={
-                    plansQuery.isLoading ||
-                    plansQuery.isError ||
-                    !plansQuery.data ||
-                    (!plansQuery.data.managedStorageEnabled && plansQuery.data.availablePlans.length === 0)
+                    plansQuery.isLoading
+                    || plansQuery.isError
+                    || !plansQuery.data
+                    || (!plansQuery.data.managedStorageEnabled && plansQuery.data.availablePlans.length === 0)
                   }
                   onClick={onMakeActive}
                 >

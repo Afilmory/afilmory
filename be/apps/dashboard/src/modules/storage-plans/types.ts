@@ -13,6 +13,7 @@ export interface ManagedStoragePlanSummary {
   name: string
   description?: string | null
   capacityBytes: number | null
+  extraPhotos?: number
   pricing?: ManagedStoragePricing
   payment?: ManagedStoragePaymentInfo
 }
@@ -23,4 +24,6 @@ export interface ManagedStorageOverview {
   currentPlanId: string | null
   currentPlan: ManagedStoragePlanSummary | null
   availablePlans: ManagedStoragePlanSummary[]
+  canBuyPacks: boolean
+  activePacks: number
 }

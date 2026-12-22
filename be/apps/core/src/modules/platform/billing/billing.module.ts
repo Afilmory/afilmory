@@ -7,9 +7,11 @@ import { BillingController } from './billing.controller'
 import { BillingCatalogListener } from './catalog/billing-catalog.listener'
 import { BillingCatalogService } from './catalog/billing-catalog.service'
 import { BillingEntitlementService } from './entitlement/billing-entitlement.service'
+import { PhotoPackRenewalService } from './entitlement/photo-pack-renewal.service'
 import { BillingOverviewRepository } from './overview/billing-overview.repository'
 import { BillingOverviewService } from './overview/billing-overview.service'
 import { BillingPlanService } from './plan/billing-plan.service'
+import { PhotoPackService } from './plan/photo-pack.service'
 import { StoragePlanService } from './plan/storage-plan.service'
 import {
   AppStoreBillingController,
@@ -19,6 +21,7 @@ import { AppStoreBillingService } from './providers/app-store/app-store-billing.
 import { AppStoreSignedDataService } from './providers/app-store/app-store-signed-data.service'
 import { BillingProviderEventService } from './providers/billing-provider-event.service'
 import { CreemBillingService } from './providers/creem/creem-billing.service'
+import { CreemCheckoutService } from './providers/creem/creem-checkout.service'
 import { CreemWebhookService } from './providers/creem/creem-webhook.service'
 import { BillingUsageService } from './usage/billing-usage.service'
 
@@ -27,10 +30,12 @@ import { BillingUsageService } from './usage/billing-usage.service'
   controllers: [BillingController, AppStoreBillingController, AppStoreNotificationController],
   providers: [
     BillingUsageService,
+    PhotoPackService,
     BillingPlanService,
     StoragePlanService,
     BillingCatalogService,
     BillingCatalogListener,
+    PhotoPackRenewalService,
     BillingEntitlementService,
     BillingOverviewRepository,
     BillingOverviewService,
@@ -38,6 +43,7 @@ import { BillingUsageService } from './usage/billing-usage.service'
     AppStoreSignedDataService,
     AppStoreBillingService,
     CreemBillingService,
+    CreemCheckoutService,
     CreemWebhookService,
   ],
 })

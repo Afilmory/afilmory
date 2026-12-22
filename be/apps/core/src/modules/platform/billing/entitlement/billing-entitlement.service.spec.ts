@@ -38,18 +38,38 @@ function createHarness(options: { entitlements: EntitlementRow[], managedProvide
       }),
     }),
   }
+  const stopForTenant = vi.fn(async () => {})
   const service = new BillingEntitlementService(
     { get: () => ({ transaction: async (body: (value: typeof tx) => unknown) => await body(tx) }) } as never,
     { get: async () => 'managed', getStorageProvidersRaw: async () => [] } as never,
     { deleteDomainsForTenant: vi.fn() } as never,
     { getManagedStorageProvider: async () => options.managedProvider } as never,
+    { stopForTenant } as never,
   )
-  return { service, tenantUpdates }
+  return { service, stopForTenant, tenantUpdates }
 }
 
 const PROVIDER = { config: {}, id: 'managed-b2', name: 'Managed B2', type: 'b2' }
 
 describe('billingEntitlementService storage projection', () => {
+  it.each([
+    ['free', [], 1],
+    ['pro', [{ kind: 'application_plan' as const, value: 'pro' }], 0],
+  ])('stops pack renewals only on the free plan (%s)', async (_plan, entitlements, calls) => {
+    const { service, stopForTenant } = createHarness({ entitlements, managedProvider: PROVIDER })
+
+    await service.projectTenant('tenant-1')
+
+    expect(stopForTenant).toHaveBeenCalledTimes(calls)
+  })
+
+  it('still settles the plan when a pack cannot be cancelled, since the sweep retries it', async () => {
+    const { service, stopForTenant } = createHarness({ entitlements: [], managedProvider: PROVIDER })
+    stopForTenant.mockRejectedValue(new Error('creem is down'))
+
+    await expect(service.projectTenant('tenant-1')).resolves.toMatchObject({ applicationPlanId: 'free' })
+  })
+
   it('keeps the free managed storage when a workspace buys Pro without a storage plan', async () => {
     const { service, tenantUpdates } = createHarness({
       entitlements: [{ kind: 'application_plan', value: 'pro' }],

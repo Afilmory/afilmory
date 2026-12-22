@@ -30,11 +30,11 @@ export function shouldReleaseCustomDomains(previousPlanId: string | null | undef
   return previousPlanId !== 'free' && nextPlanId === 'free'
 }
 
-export function selectEffectiveEntitlement(
+export function filterEffectiveEntitlements(
   entitlements: readonly ProjectableEntitlement[],
   now = Date.now(),
-): ProjectableEntitlement | null {
-  const effective = entitlements.filter((entitlement) => {
+): ProjectableEntitlement[] {
+  return entitlements.filter((entitlement) => {
     const startsAt = new Date(entitlement.startsAt).getTime()
     if (!Number.isNaN(startsAt) && startsAt > now) {
       return false
@@ -45,6 +45,13 @@ export function selectEffectiveEntitlement(
     const endsAt = new Date(entitlement.endsAt).getTime()
     return Number.isNaN(endsAt) || endsAt > now
   })
+}
+
+export function selectEffectiveEntitlement(
+  entitlements: readonly ProjectableEntitlement[],
+  now = Date.now(),
+): ProjectableEntitlement | null {
+  const effective = filterEffectiveEntitlements(entitlements, now)
 
   effective.sort((left, right) => {
     const leftSource = left.sourceType === 'manual' ? 1 : 0

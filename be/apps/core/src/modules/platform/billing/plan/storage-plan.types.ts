@@ -3,6 +3,8 @@ export interface StoragePlanDefinition {
   name: string
   description?: string | null
   capacityBytes: number | null
+  /** Photos added to the library and monthly limits. Set on packs that extend Pro, absent on storage-only plans. */
+  extraPhotos?: number
   isActive?: boolean
 }
 
@@ -32,4 +34,7 @@ export interface StoragePlanOverview {
   currentPlanId: string | null
   currentPlan: StoragePlanSummary | null
   availablePlans: StoragePlanSummary[]
+  /** Packs extend Pro, so a free workspace sees them but has to upgrade first. */
+  canBuyPacks: boolean
+  activePacks: number
 }

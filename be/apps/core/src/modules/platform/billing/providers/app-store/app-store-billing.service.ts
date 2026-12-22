@@ -12,7 +12,9 @@ import { BillingError } from '../../billing.error'
 import type { BillingSubscriptionStatus } from '../../billing-domain.types'
 import { BillingCatalogService } from '../../catalog/billing-catalog.service'
 import type { BillingPurchaseOffer } from '../../catalog/billing-catalog.types'
+import { describeStorageSaleBlock } from '../../catalog/storage-sale.policy'
 import { BillingEntitlementService } from '../../entitlement/billing-entitlement.service'
+import { BillingPlanService } from '../../plan/billing-plan.service'
 import { getAppStoreEnvironment, normalizeAppStoreEnvironment } from '../billing-environment'
 import { BillingProviderEventService } from '../billing-provider-event.service'
 import { describeTerminalClientBillingError } from './app-store-billing.policy'
@@ -42,6 +44,7 @@ export class AppStoreBillingService {
     private readonly entitlements: BillingEntitlementService,
     private readonly signedData: AppStoreSignedDataService,
     private readonly providerEvents: BillingProviderEventService,
+    private readonly plans: BillingPlanService,
   ) {}
 
   isConfigured(): boolean {
@@ -56,6 +59,10 @@ export class AppStoreBillingService {
     const offer = await this.catalog.getAppStoreOffer(input.offerId)
     if (!offer) {
       throw new BizException(ErrorCode.COMMON_BAD_REQUEST, { message: 'This App Store offer is unavailable.' })
+    }
+    const block = await this.catalog.getSaleBlock(offer, await this.plans.getPlanIdForTenant(input.tenantId))
+    if (block) {
+      throw new BizException(ErrorCode.COMMON_FORBIDDEN, { message: describeStorageSaleBlock(block) })
     }
     await this.ensureNoOverlappingProvider(input.tenantId, offer)
     const subject = await this.getOrCreateBillingSubject(input.tenantId, input.billingOwnerUserId)

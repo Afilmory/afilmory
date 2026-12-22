@@ -6,9 +6,12 @@ import { injectable } from 'tsyringe'
 
 import type { BillingProvider } from '../billing-domain.types'
 import { BILLING_PLAN_DEFINITIONS } from '../plan/billing-plan.constants'
+import type { BillingPlanId } from '../plan/billing-plan.types'
 import { DEFAULT_STORAGE_PLAN_CATALOG } from '../plan/storage-plan.constants'
 import { getAppStoreEnvironment, getCreemEnvironment } from '../providers/billing-environment'
 import type { BillingPurchaseOffer } from './billing-catalog.types'
+import type { StorageSaleBlock } from './storage-sale.policy'
+import { getStorageSaleBlock } from './storage-sale.policy'
 
 const APPLICATION_PLAN_RANKS: Record<string, number> = { friend: 1000, pro: 100 }
 const UNBOUNDED_STORAGE_RANK = 10_000
@@ -102,7 +105,14 @@ export class BillingCatalogService {
     return await this.findOfferById('app_store', getAppStoreEnvironment(), offerId)
   }
 
-  async listAppStoreOffers(): Promise<BillingPurchaseOffer[]> {
+  /** Null when the workspace may buy the offer. Application plans are always for sale. */
+  async getSaleBlock(offer: BillingPurchaseOffer, planId: BillingPlanId): Promise<StorageSaleBlock | null> {
+    return offer.storagePlanId
+      ? getStorageSaleBlock(planId, (await this.getStorageCatalog())[offer.storagePlanId])
+      : null
+  }
+
+  async listAppStoreOffers(planId: BillingPlanId): Promise<BillingPurchaseOffer[]> {
     const db = this.dbAccessor.get()
     const environment = getAppStoreEnvironment()
     const rows = await db
@@ -126,6 +136,7 @@ export class BillingCatalogService {
       )
     const storageCatalog = await this.getStorageCatalog()
     return rows
+      .filter(row => !row.storagePlanId || !getStorageSaleBlock(planId, storageCatalog[row.storagePlanId]))
       .map(row => ({
         ...row,
         storageCapacityBytes: row.storagePlanId ? (storageCatalog[row.storagePlanId]?.capacityBytes ?? null) : null,

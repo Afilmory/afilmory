@@ -5,7 +5,13 @@ import { StoragePlanService } from './storage-plan.service'
 const GB = 1024 ** 3
 const MB = 1024 ** 2
 
-function createService(input: { includedBytes: number, provider?: object | null, storagePlanId: string | null }) {
+function createService(input: {
+  includedBytes: number
+  packs?: number
+  provider?: object | null
+  storagePlanId: string | null
+}) {
+  const packs = input.packs ?? 0
   const db = {
     select: () => ({
       from: () => ({ where: () => ({ limit: async () => [{ storagePlanId: input.storagePlanId }] }) }),
@@ -20,9 +26,11 @@ function createService(input: { includedBytes: number, provider?: object | null,
       getStoragePlanCatalog: async () => ({
         'managed-1gb': { capacityBytes: 100 * MB, name: 'Free storage' },
         'managed-50gb': { capacityBytes: 50 * GB, name: '50 GB' },
+        'photo-pack': { capacityBytes: 10 * GB, extraPhotos: 1000, name: 'Photo pack' },
       }),
     } as never,
     { getIncludedStorageBytes: () => input.includedBytes, getPlanIdForTenant: async () => 'pro' } as never,
+    { getActivePacks: async () => ({ packs, photos: packs * 1000, storageBytes: packs * 10 * GB }) } as never,
   )
 }
 
@@ -53,6 +61,20 @@ describe('storagePlanService quota', () => {
     const service = createService({ includedBytes, storagePlanId })
 
     await expect(service.getPlanSummaryForTenant('tenant-1')).resolves.toMatchObject(expected)
+  })
+
+  it.each([
+    ['two packs on Pro', 10 * GB, 2, 30 * GB, 'Managed Storage • 30GB'],
+    ['a pack that no longer counts after Pro ended', 0, 0, 100 * MB, 'Free storage'],
+  ])('counts %s', async (_name, includedBytes, packs, totalBytes, name) => {
+    const service = createService({ includedBytes, packs, storagePlanId: 'photo-pack' })
+
+    await expect(service.getQuotaForTenant('tenant-1')).resolves.toMatchObject({ totalBytes })
+    await expect(service.getPlanSummaryForTenant('tenant-1')).resolves.toMatchObject({
+      capacityBytes: totalBytes,
+      id: 'managed-1gb',
+      name,
+    })
   })
 
   it('describes the storage a plan starts with', async () => {

@@ -21,6 +21,7 @@ import type {
   BillingPlanQuota,
   BillingPlanQuotaOverride,
 } from './billing-plan.types'
+import { PhotoPackService } from './photo-pack.service'
 
 export function startOfUtcMonth(reference = new Date()): Date {
   return new Date(Date.UTC(reference.getUTCFullYear(), reference.getUTCMonth(), 1, 0, 0, 0, 0))
@@ -32,6 +33,7 @@ export class BillingPlanService {
     private readonly dbAccessor: DbAccessor,
     private readonly systemSettingService: SystemSettingService,
     private readonly billingUsageService: BillingUsageService,
+    private readonly photoPacks: PhotoPackService,
   ) {}
 
   async getCurrentPlanId(): Promise<BillingPlanId> {
@@ -47,8 +49,18 @@ export class BillingPlanService {
   async getQuotaForTenant(tenantId: string): Promise<BillingPlanQuota> {
     const planId = await this.resolvePlanIdForTenant(tenantId)
     const definition = BILLING_PLAN_DEFINITIONS[planId]
-    const overrides = await this.getPlanOverrides()
-    return this.applyOverrides(definition.quotas, overrides[planId])
+    const [overrides, packs] = await Promise.all([
+      this.getPlanOverrides(),
+      this.photoPacks.getActivePacks(tenantId, planId),
+    ])
+    const quota = this.applyOverrides(definition.quotas, overrides[planId])
+    // The monthly limit grows too: otherwise the new room could not be filled in the month it was bought.
+    return {
+      ...quota,
+      libraryItemLimit: quota.libraryItemLimit === null ? null : quota.libraryItemLimit + packs.photos,
+      monthlyAssetProcessLimit:
+        quota.monthlyAssetProcessLimit === null ? null : quota.monthlyAssetProcessLimit + packs.photos,
+    }
   }
 
   async getPlanIdForTenant(tenantId: string): Promise<BillingPlanId> {

@@ -1,18 +1,13 @@
 import type { ModalComponent } from '@afilmory/ui'
 import { Button, DialogDescription, DialogHeader, DialogTitle } from '@afilmory/ui'
 import { clsxm } from '@afilmory/utils'
-import { useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { useNavigate } from 'react-router'
 
 import { getI18n } from '~/i18n'
-import type { SessionResponse } from '~/modules/auth/api/session'
-import { AUTH_SESSION_QUERY_KEY } from '~/modules/auth/api/session'
-import { authClient } from '~/modules/auth/auth-client'
-import { buildCheckoutSuccessUrl } from '~/modules/billing/creem-utils'
 import type { ManagedStoragePlanSummary } from '~/modules/storage-plans'
-import { useManagedStoragePlansQuery } from '~/modules/storage-plans'
+import { PhotoPackCard, useManagedStoragePlansQuery, useStorageCheckout } from '~/modules/storage-plans'
 
 const managedStorageI18nKeys = {
   title: 'photos.storage.managed.title',
@@ -33,89 +28,21 @@ const managedStorageI18nKeys = {
   actionsLoading: 'photos.storage.managed.actions.loading',
   actionsManage: 'photos.storage.managed.actions.manage',
   errorLoad: 'photos.storage.managed.error.load',
-  toastSuccess: 'photos.storage.managed.toast.success',
-  toastError: 'photos.storage.managed.toast.error',
-  toastCheckoutFailure: 'photos.storage.managed.toast.checkout-failure',
-  toastMissingCheckoutUrl: 'photos.storage.managed.toast.missing-checkout-url',
-  toastPortalFailure: 'photos.storage.managed.toast.portal-failure',
-  toastMissingPortalUrl: 'photos.storage.managed.toast.missing-portal-url',
-  toastCheckoutUnavailable: 'photos.storage.managed.toast.checkout-unavailable',
 } as const
 
 export interface ManagedStoragePlansModalProps {
   reason?: 'quota-exceeded'
 }
 
-export const ManagedStoragePlansModal: ModalComponent<ManagedStoragePlansModalProps> = ({ reason }) => {
+export const ManagedStoragePlansModal: ModalComponent<ManagedStoragePlansModalProps> = ({ dismiss, reason }) => {
   const { t } = useTranslation()
   const plansQuery = useManagedStoragePlansQuery()
-  const queryClient = useQueryClient()
-  const session = (queryClient.getQueryData<SessionResponse | null>(AUTH_SESSION_QUERY_KEY)
-    ?? null) as SessionResponse | null
-  const tenantId = session?.requestedWorkspace?.id ?? null
-  const tenantSlug = session?.requestedWorkspace?.slug ?? null
-  const creemCustomerId = session?.user?.creemCustomerId ?? null
-  const [activeAction, setActiveAction] = useState<string | null>(null)
-
-  const handleCheckout = async (plan: ManagedStoragePlanSummary) => {
-    const productId = plan.payment?.creemProductId ?? null
-    if (!tenantId || !productId) {
-      toast.error(t(managedStorageI18nKeys.toastCheckoutUnavailable))
-      return
-    }
-    const successUrl = buildCheckoutSuccessUrl(tenantSlug)
-    const metadata: Record<string, string> = { tenantId, storagePlanId: plan.id }
-    if (tenantSlug) {
-      metadata.tenantSlug = tenantSlug
-    }
-
-    setActiveAction(plan.id)
-    try {
-      const { data, error } = await authClient.creem.createCheckout({
-        productId,
-        successUrl,
-        metadata,
-      })
-      if (error) {
-        throw new Error(error.message ?? t(managedStorageI18nKeys.toastCheckoutFailure))
-      }
-      if (data?.url) {
-        window.location.href = data.url
-        return
-      }
-      toast.error(t(managedStorageI18nKeys.toastMissingCheckoutUrl))
-    }
-    catch (error) {
-      toast.error(error instanceof Error ? error.message : t(managedStorageI18nKeys.toastCheckoutFailure))
-    }
-    finally {
-      setActiveAction(null)
-    }
-  }
-
-  const handlePortal = async () => {
-    if (!creemCustomerId) {
-      toast.error(t(managedStorageI18nKeys.toastCheckoutUnavailable))
-      return
-    }
-    setActiveAction('portal')
-    try {
-      const { data, error } = await authClient.creem.createPortal({ customerId: creemCustomerId })
-      if (error) {
-        throw new Error(error.message ?? t(managedStorageI18nKeys.toastPortalFailure))
-      }
-      if (data?.url) {
-        window.location.href = data.url
-        return
-      }
-      toast.error(t(managedStorageI18nKeys.toastMissingPortalUrl))
-    }
-    catch (error) {
-      toast.error(error instanceof Error ? error.message : t(managedStorageI18nKeys.toastPortalFailure))
-    }
-    finally {
-      setActiveAction(null)
-    }
+  const navigate = useNavigate()
+  const { activeAction, checkout, creemCustomerId, openPortal, tenantId } = useStorageCheckout()
+  const canBuyPacks = plansQuery.data?.canBuyPacks ?? false
+  const goToPlans = () => {
+    dismiss()
+    navigate('/plan')
   }
 
   return (
@@ -152,22 +79,34 @@ export const ManagedStoragePlansModal: ModalComponent<ManagedStoragePlansModalPr
           </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
-            {plansQuery.data.availablePlans.map(plan => (
-              <PlanCard
-                key={plan.id}
-                plan={plan}
-                isCurrent={plansQuery.data?.currentPlanId === plan.id}
-                hasCurrentPlan={Boolean(plansQuery.data?.currentPlanId)}
-                isProcessing={activeAction !== null}
-                onCheckout={() => handleCheckout(plan)}
-                onPortal={handlePortal}
-                canCheckout={Boolean(plan.payment?.creemProductId && tenantId)}
-                canManage={Boolean(
-                  plansQuery.data?.currentPlanId === plan.id && plan.payment?.creemProductId && creemCustomerId,
-                )}
-                isActiveAction={activeAction === plan.id}
-              />
-            ))}
+            {plansQuery.data.availablePlans.map(plan =>
+              plan.extraPhotos ? (
+                <PhotoPackCard
+                  key={plan.id}
+                  pack={plan}
+                  owned={plansQuery.data?.activePacks ?? 0}
+                  canBuy={canBuyPacks}
+                  isProcessing={activeAction !== null}
+                  onBuy={() => checkout(plan)}
+                  onManage={creemCustomerId ? openPortal : undefined}
+                  onUpgrade={goToPlans}
+                />
+              ) : (
+                <PlanCard
+                  key={plan.id}
+                  plan={plan}
+                  isCurrent={plansQuery.data?.currentPlanId === plan.id}
+                  hasCurrentPlan={Boolean(plansQuery.data?.currentPlanId)}
+                  isProcessing={activeAction !== null}
+                  onCheckout={() => checkout(plan)}
+                  onPortal={openPortal}
+                  canCheckout={Boolean(canBuyPacks && plan.payment?.creemProductId && tenantId)}
+                  canManage={Boolean(
+                    plansQuery.data?.currentPlanId === plan.id && plan.payment?.creemProductId && creemCustomerId,
+                  )}
+                  isActiveAction={activeAction === plan.id}
+                />
+              ))}
           </div>
         )}
       </div>

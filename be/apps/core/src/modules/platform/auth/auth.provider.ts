@@ -11,6 +11,7 @@ import { env } from '@afilmory/env'
 import { DrizzleProvider } from '@core/database/database.provider'
 import { BizException } from '@core/errors'
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
+import { CreemCheckoutService } from '@core/modules/platform/billing/providers/creem/creem-checkout.service'
 import { CreemWebhookService } from '@core/modules/platform/billing/providers/creem/creem-webhook.service'
 import type { OnModuleInit } from '@tsuki-hono/common'
 import { createLogger, HttpContext } from '@tsuki-hono/common'
@@ -61,6 +62,7 @@ export class AuthProvider implements OnModuleInit {
     private readonly appleAuthorizations: AppleAuthorizationService,
     private readonly appleClientSecrets: AppleClientSecretService,
     private readonly creemWebhooks: CreemWebhookService,
+    private readonly creemCheckout: CreemCheckoutService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -306,12 +308,14 @@ export class AuthProvider implements OnModuleInit {
       ],
       hooks: {
         before: createAuthMiddleware(async (ctx) => {
-          if (ctx.path !== '/sign-up/email') {
+          if (ctx.path !== '/sign-up/email' && ctx.path !== '/creem/create-checkout') {
             return
           }
 
           try {
-            await this.systemSettings.ensureRegistrationAllowed()
+            await (ctx.path === '/sign-up/email'
+              ? this.systemSettings.ensureRegistrationAllowed()
+              : this.creemCheckout.ensureAllowed(ctx.body ?? {}))
           }
           catch (error) {
             if (error instanceof BizException) {

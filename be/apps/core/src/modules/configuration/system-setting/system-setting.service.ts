@@ -81,6 +81,7 @@ const STORAGE_PLAN_CATALOG_ENTRY_SCHEMA = z.object({
   name: z.string().trim().min(1),
   description: z.string().trim().nullable().optional(),
   capacityBytes: z.number().int().min(0).nullable().optional(),
+  extraPhotos: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
 })
 

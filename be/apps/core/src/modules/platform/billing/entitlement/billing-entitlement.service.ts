@@ -8,6 +8,7 @@ import {
 import { isByoStorageActive } from '@core/modules/configuration/setting/storage-provider.utils'
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
 import { TenantDomainService } from '@core/modules/platform/tenant/tenant-domain.service'
+import { createLogger } from '@tsuki-hono/common'
 import { and, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
@@ -23,6 +24,7 @@ import {
   shouldReleaseCustomDomains,
   subscriptionGrantsEntitlement,
 } from './billing-entitlement.policy'
+import { PhotoPackRenewalService } from './photo-pack-renewal.service'
 
 type BillingTransaction = Parameters<Parameters<ReturnType<DbAccessor['get']>['transaction']>[0]>[0]
 
@@ -33,11 +35,14 @@ interface TenantProjectionResult {
 
 @injectable()
 export class BillingEntitlementService {
+  private readonly logger = createLogger('BillingEntitlement')
+
   constructor(
     private readonly dbAccessor: DbAccessor,
     private readonly settings: SettingService,
     private readonly tenantDomains: TenantDomainService,
     private readonly systemSettings: SystemSettingService,
+    private readonly packRenewals: PhotoPackRenewalService,
   ) {}
 
   async reconcileSubscription(input: BillingSubscriptionReconciliationInput): Promise<BillingProjection> {
@@ -280,6 +285,12 @@ export class BillingEntitlementService {
     // allowed to throw: the provider webhook retries and the tenant is already on free.
     if (result.downgradedToFree) {
       await this.tenantDomains.deleteDomainsForTenant(tenantId)
+    }
+    // The plan is already settled, so a failure here must not undo that: the hourly sweep tries again.
+    if (result.projection.applicationPlanId === 'free') {
+      await this.packRenewals.stopForTenant(tenantId).catch((error) => {
+        this.logger.error(`Failed to stop photo packs of tenant ${tenantId}`, error)
+      })
     }
     return result.projection
   }
