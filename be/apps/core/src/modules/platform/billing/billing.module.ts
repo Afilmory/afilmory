@@ -8,6 +8,7 @@ import { BillingCatalogListener } from './catalog/billing-catalog.listener'
 import { BillingCatalogService } from './catalog/billing-catalog.service'
 import { BillingEntitlementService } from './entitlement/billing-entitlement.service'
 import { PhotoPackRenewalService } from './entitlement/photo-pack-renewal.service'
+import { SubscriptionExpiryService } from './entitlement/subscription-expiry.service'
 import { BillingOverviewRepository } from './overview/billing-overview.repository'
 import { BillingOverviewService } from './overview/billing-overview.service'
 import { BillingPlanService } from './plan/billing-plan.service'
@@ -37,6 +38,7 @@ import { BillingUsageService } from './usage/billing-usage.service'
     BillingCatalogListener,
     PhotoPackRenewalService,
     BillingEntitlementService,
+    SubscriptionExpiryService,
     BillingOverviewRepository,
     BillingOverviewService,
     BillingProviderEventService,

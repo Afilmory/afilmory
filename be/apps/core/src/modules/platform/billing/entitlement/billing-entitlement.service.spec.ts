@@ -8,9 +8,14 @@ interface EntitlementRow {
   value: string
 }
 
-function createHarness(options: { entitlements: EntitlementRow[], managedProvider: object | null }) {
+function createHarness(options: {
+  entitlements: EntitlementRow[]
+  managedProvider: object | null
+  /** Whether the database still finds the subscription cancelled and past its period. */
+  subscriptionEnded?: boolean
+}) {
   const tenantUpdates: unknown[] = []
-  const entitlementRows = options.entitlements.map(row => ({
+  let entitlementRows = options.entitlements.map(row => ({
     ...row,
     endsAt: null,
     rank: 1,
@@ -30,10 +35,16 @@ function createHarness(options: { entitlements: EntitlementRow[], managedProvide
     }),
     update: (table: unknown) => ({
       set: (values: Record<string, unknown>) => ({
-        where: async () => {
+        where: () => {
           if (table === tenants) {
             tenantUpdates.push({ planId: values.planId, storagePlanId: values.storagePlanId })
           }
+          if (table === billingEntitlements && values.status === 'inactive') {
+            entitlementRows = []
+          }
+          return Object.assign(Promise.resolve(), {
+            returning: async () => (options.subscriptionEnded ? [{ id: 'subscription-1' }] : []),
+          })
         },
       }),
     }),
@@ -68,6 +79,21 @@ describe('billingEntitlementService storage projection', () => {
     stopForTenant.mockRejectedValue(new Error('creem is down'))
 
     await expect(service.projectTenant('tenant-1')).resolves.toMatchObject({ applicationPlanId: 'free' })
+  })
+
+  it.each([
+    ['falls back to free once a cancelled Pro is over', true, 'free'],
+    ['keeps Pro when it was resumed before the sweep reached it', false, 'pro'],
+  ])('%s', async (_name, subscriptionEnded, applicationPlanId) => {
+    const { service } = createHarness({
+      entitlements: [{ kind: 'application_plan', value: 'pro' }],
+      managedProvider: PROVIDER,
+      subscriptionEnded,
+    })
+
+    await expect(service.expireEndedSubscription('subscription-1', 'tenant-1')).resolves.toMatchObject({
+      applicationPlanId,
+    })
   })
 
   it('keeps the free managed storage when a workspace buys Pro without a storage plan', async () => {

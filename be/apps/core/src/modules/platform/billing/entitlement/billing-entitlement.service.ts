@@ -9,7 +9,7 @@ import { isByoStorageActive } from '@core/modules/configuration/setting/storage-
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
 import { TenantDomainService } from '@core/modules/platform/tenant/tenant-domain.service'
 import { createLogger } from '@tsuki-hono/common'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, lte, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 import { BillingError } from '../billing.error'
@@ -267,6 +267,33 @@ export class BillingEntitlementService {
         .where(
           and(eq(billingEntitlements.sourceType, 'subscription'), eq(billingEntitlements.sourceId, subscription.id)),
         )
+      return await this.projectWithTransaction(tx, tenantId)
+    })
+  }
+
+  /** Checked again under the lock: the owner may have resumed the subscription since it was listed. */
+  async expireEndedSubscription(subscriptionId: string, tenantId: string): Promise<BillingProjection> {
+    return await this.runTenantTransaction(tenantId, async (tx) => {
+      const now = new Date().toISOString()
+      const ended = await tx
+        .update(billingSubscriptions)
+        .set({ status: 'expired', updatedAt: now })
+        .where(
+          and(
+            eq(billingSubscriptions.id, subscriptionId),
+            eq(billingSubscriptions.status, 'cancel_scheduled'),
+            lte(billingSubscriptions.periodEnd, now),
+          ),
+        )
+        .returning({ id: billingSubscriptions.id })
+      if (ended.length > 0) {
+        await tx
+          .update(billingEntitlements)
+          .set({ status: 'inactive', updatedAt: now })
+          .where(
+            and(eq(billingEntitlements.sourceType, 'subscription'), eq(billingEntitlements.sourceId, subscriptionId)),
+          )
+      }
       return await this.projectWithTransaction(tx, tenantId)
     })
   }
