@@ -5,7 +5,7 @@
   "packageManager": "pnpm@11.1.2",
   "description": "Next.js SSR host and SEO for the gallery",
   "author": "Innei",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "main": "index.js",
   "scripts": {
     "build": "sh scripts/build.sh",

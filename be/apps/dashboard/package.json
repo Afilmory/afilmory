@@ -5,7 +5,7 @@
   "private": true,
   "packageManager": "pnpm@11.1.2",
   "description": "Backend administration panel",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/afilmory/afilmory"
