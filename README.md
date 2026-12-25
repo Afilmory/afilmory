@@ -393,9 +393,9 @@ See [AGENTS.md](./AGENTS.md) for architecture notes and [DESIGN.md](./DESIGN.md)
 
 ## 📄 License
 
-Attribution Network License (ANL) v1.0 © 2025 Afilmory Team
+MIT License © 2025–2026 Afilmory Team and contributors
 
-See [LICENSE](./LICENSE) for more details.
+See [LICENSE](./LICENSE) for more details. Third-party code, dependencies, and assets retain their respective licenses and notices.
 
 ## 🔗 Links
 

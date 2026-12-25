@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "packageManager": "pnpm@11.1.2",
   "description": "Photo gallery SPA",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/Afilmory/Afilmory"
