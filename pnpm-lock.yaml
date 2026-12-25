@@ -641,6 +641,9 @@ importers:
       '@afilmory/hooks':
         specifier: workspace:*
         version: link:../../packages/hooks
+      '@afilmory/photo-canvas':
+        specifier: workspace:*
+        version: link:../../packages/photo-canvas
       '@afilmory/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -653,9 +656,6 @@ importers:
       '@afilmory/utils':
         specifier: workspace:*
         version: link:../../packages/utils
-      '@afilmory/photo-canvas':
-        specifier: workspace:*
-        version: link:../../packages/photo-canvas
       '@afilmory/viewer-motion':
         specifier: workspace:*
         version: link:../../packages/viewer-motion
@@ -1523,6 +1523,9 @@ importers:
       tsdown:
         specifier: 0.23.1
         version: 0.23.1(@volar/typescript@2.4.28(typescript@6.0.3))(oxc-resolver@11.24.2)(tsx@4.23.15)(typescript@6.0.3)
+      vitest:
+        specifier: 5.0.4
+        version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/coverage-v8@5.0.4)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/data:
     dependencies:
@@ -1566,6 +1569,10 @@ importers:
         version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/coverage-v8@5.0.4)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/renderer:
+    dependencies:
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5
     devDependencies:
       '@resvg/resvg-js':
         specifier: 2.6.2
@@ -1576,6 +1583,9 @@ importers:
       satori:
         specifier: 'catalog:'
         version: 0.56.1
+      vitest:
+        specifier: 5.0.4
+        version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(@vitest/coverage-v8@5.0.4)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/sdk:
     dependencies:
