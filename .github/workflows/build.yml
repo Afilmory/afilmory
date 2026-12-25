@@ -45,6 +45,8 @@ jobs:
       - name: Type check
         run: |
           pnpm type-check
+      - name: Test viewer
+        run: pnpm --filter @afilmory/webgl-viewer test
       - name: Test core
         run: pnpm test
         working-directory: ./be/apps/core
