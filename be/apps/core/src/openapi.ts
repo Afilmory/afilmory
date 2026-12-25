@@ -55,7 +55,10 @@ function renderScalarHtml(specUrl: string): string {
     <div id="app"></div>
 
     <!-- Load the Script -->
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.78.1/dist/browser/standalone.js"
+      integrity="sha384-HVpqul+lojb2wwVK554SYr5rD2XqgJZqkYKGl4MyZarBSg+rHR9F0x1LVgzgj7JZ"
+      crossorigin="anonymous"></script>
 
     <!-- Initialize the Scalar API Reference -->
     <script>
