@@ -53,3 +53,5 @@ jobs:
           DATABASE_URL: postgres://afilmory:afilmory@127.0.0.1:5432/afilmory
           REDIS_URL: redis://127.0.0.1:6379
           CONFIG_ENCRYPTION_KEY: ci-placeholder-key
+      - name: Test OG rendering and migration
+        run: pnpm --filter @afilmory/og-renderer --filter @afilmory/builder test

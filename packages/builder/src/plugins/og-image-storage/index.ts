@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { ExifInfo } from '@afilmory/og-renderer'
-import { renderOgImage } from '@afilmory/og-renderer'
+import { OG_IMAGE_FILE_EXTENSION, OG_IMAGE_MIME_TYPE, renderOgImage } from '@afilmory/og-renderer'
 import type { PhotoManifestItem } from '@afilmory/typing'
 import type { SatoriOptions } from 'satori'
 
@@ -14,7 +14,7 @@ import { StorageManager } from '../../storage/index.js'
 import type { S3CompatibleConfig, StorageConfig } from '../../storage/interfaces.js'
 import type { ThumbnailPluginData } from '../thumbnail-storage/shared.js'
 import { THUMBNAIL_PLUGIN_DATA_KEY } from '../thumbnail-storage/shared.js'
-import type { BuilderPlugin } from '../types.js'
+import type { BuilderPlugin, BuilderPluginHookContext } from '../types.js'
 import type { CloudflareMiddlewareVendorConfig } from './vendors/cloudflare-moddleware.js'
 import { CloudflareMiddlewareVendor } from './vendors/cloudflare-moddleware.js'
 import type { OgVendor } from './vendors/types'
@@ -26,7 +26,6 @@ const ogAssetsDir = path.join(repoRoot, 'be/apps/core/src/modules/content/og/ass
 const PLUGIN_NAME = 'afilmory:og-image'
 const RUN_STATE_KEY = 'state'
 const DEFAULT_DIRECTORY = '.afilmory/og-images'
-const DEFAULT_CONTENT_TYPE = 'image/png'
 const DEFAULT_SITE_NAME = 'Photo Gallery'
 const DEFAULT_ACCENT_COLOR = '#86c9ae'
 
@@ -36,6 +35,7 @@ interface OgImagePluginOptions {
   enable?: boolean
   directory?: string
   storageConfig?: UploadableStorageConfig
+  /** @deprecated The renderer always writes JPEG; legacy overrides are ignored. */
   contentType?: string
   siteName?: string
   accentColor?: string
@@ -48,7 +48,6 @@ type OgVendorConfig = CloudflareMiddlewareVendorConfig
 interface ResolvedPluginConfig {
   directory: string
   remotePrefix: string
-  contentType: string
   useDefaultStorage: boolean
   storageConfig: UploadableStorageConfig | null
   enabled: boolean
@@ -64,12 +63,22 @@ interface PluginRunState {
   urlCache: Map<string, string>
   fonts?: SatoriOptions['fonts'] | null
   siteMeta?: SiteMeta
+
 }
 
 function normalizeDirectory(directory: string | undefined): string {
   const value = directory?.trim() || DEFAULT_DIRECTORY
   const normalized = value.replaceAll('\\', '/').replaceAll(/^\/+|\/+$/g, '')
   return normalized || DEFAULT_DIRECTORY
+}
+
+/** A skipped item can reuse a card only when its recorded URL is in the current format. */
+function hasCurrentOgImageUrl(ogImageUrl: string | null | undefined): boolean {
+  if (!ogImageUrl) {
+    return false
+  }
+  const pathname = ogImageUrl.split(/[?#]/, 1)[0] ?? ''
+  return pathname.toLowerCase().endsWith(`.${OG_IMAGE_FILE_EXTENSION}`)
 }
 
 function trimSlashes(value: string | undefined | null): string | null {
@@ -331,13 +340,116 @@ export default function ogImagePlugin(options: OgImagePluginOptions = {}): Build
   let externalStorageManager: StorageManager | null = null
   let vendor: OgVendor | null = null
 
+  async function renderCard(
+    builder: BuilderPluginHookContext<'afterPhotoProcess'>['builder'],
+    item: PhotoManifestItem | null,
+    type: BuilderPluginHookContext<'afterPhotoProcess'>['payload']['result']['type'],
+    buildOptions: BuilderPluginHookContext<'afterPhotoProcess'>['payload']['options'],
+    pluginData: Record<string, unknown>,
+    runShared: Map<string, unknown>,
+    logger: Logger,
+  ) {
+    if (!resolved || !resolved.enabled) {
+      return
+    }
+
+    if (!item) {
+      return
+    }
+
+    if (type === 'skipped' && !buildOptions.isForceMode && !buildOptions.isForceManifest && hasCurrentOgImageUrl(item.ogImageUrl)) {
+      return
+    }
+
+    const storageManager = resolved.useDefaultStorage ? builder.getStorageManager() : externalStorageManager
+    if (!storageManager) {
+      logger.main.warn('OG image plugin could not resolve storage manager. Skipping upload.')
+      return
+    }
+
+    const state = getOrCreateRunState(runShared)
+
+    if (!state.siteMeta) {
+      state.siteMeta = await loadSiteMeta(options, logger)
+    }
+
+    if (!state.fonts) {
+      state.fonts = await loadFonts(logger)
+    }
+
+    const { fonts } = state
+    if (!fonts) {
+      return
+    }
+
+    const remoteKey = joinSegments(resolved.remotePrefix, `${item.id}.${OG_IMAGE_FILE_EXTENSION}`)
+
+    const thumbnailData = pluginData[THUMBNAIL_PLUGIN_DATA_KEY] as ThumbnailPluginData | undefined
+    const thumbnailSrc = await resolveThumbnailDataUrl(item, thumbnailData, logger)
+    const exifInfo = buildExifInfo(item)
+    const formattedDate = formatDate(item.exif?.DateTimeOriginal ?? item.lastModified)
+
+    try {
+      const image = await renderOgImage({
+        template: {
+          photoTitle: item.title || item.id || 'Untitled Photo',
+          siteName: state.siteMeta.siteName || DEFAULT_SITE_NAME,
+          tags: (item.tags ?? []).slice(0, 3),
+          formattedDate,
+          exifInfo,
+          thumbnailSrc,
+          photoDimensions: getPhotoDimensions(item),
+          accentColor: state.siteMeta.accentColor ?? DEFAULT_ACCENT_COLOR,
+        },
+        fonts,
+      })
+
+      const stateForUpload = state
+      if (
+        !stateForUpload.uploaded.has(remoteKey)
+        || buildOptions.isForceMode
+        || buildOptions.isForceManifest
+      ) {
+        try {
+          await storageManager.uploadFile(remoteKey, Buffer.from(image), {
+            contentType: OG_IMAGE_MIME_TYPE,
+          })
+          stateForUpload.uploaded.add(remoteKey)
+        }
+        catch (error) {
+          logger.main.error(`OG image plugin: failed to upload ${remoteKey}`, error)
+          return
+        }
+      }
+
+      let remoteUrl = stateForUpload.urlCache.get(remoteKey)
+      if (!remoteUrl) {
+        try {
+          remoteUrl = await storageManager.generatePublicUrl(remoteKey)
+          stateForUpload.urlCache.set(remoteKey, remoteUrl)
+        }
+        catch (error) {
+          logger.main.error(`OG image plugin: failed to generate URL for ${remoteKey}`, error)
+          return
+        }
+      }
+
+      item.ogImageUrl = remoteUrl
+    }
+    catch (error) {
+      logger.main.error(`OG image plugin: failed to render OG image for ${item.id}`, error)
+    }
+  }
+
   return {
     name: PLUGIN_NAME,
     hooks: {
       onInit: ({ builder, config, logger }) => {
         const enable = options.enable ?? true
         const directory = normalizeDirectory(options.directory)
-        const contentType = options.contentType ?? DEFAULT_CONTENT_TYPE
+        if (options.contentType && options.contentType !== OG_IMAGE_MIME_TYPE) {
+          logger.main.warn(`OG image plugin: ignoring legacy contentType "${options.contentType}"; renderer writes ${OG_IMAGE_MIME_TYPE}.`)
+        }
 
         if (options.vendor && !vendor) {
           try {
@@ -353,7 +465,6 @@ export default function ogImagePlugin(options: OgImagePluginOptions = {}): Build
           resolved = {
             directory,
             remotePrefix: '',
-            contentType,
             useDefaultStorage: true,
             storageConfig: null,
             enabled: false,
@@ -369,7 +480,6 @@ export default function ogImagePlugin(options: OgImagePluginOptions = {}): Build
           resolved = {
             directory,
             remotePrefix: '',
-            contentType,
             useDefaultStorage: !options.storageConfig,
             storageConfig: null,
             enabled: false,
@@ -383,7 +493,6 @@ export default function ogImagePlugin(options: OgImagePluginOptions = {}): Build
         resolved = {
           directory,
           remotePrefix,
-          contentType,
           useDefaultStorage: !options.storageConfig,
           storageConfig: uploadableConfig,
           enabled: true,
@@ -397,106 +506,13 @@ export default function ogImagePlugin(options: OgImagePluginOptions = {}): Build
         }
       },
       afterPhotoProcess: async ({ builder, payload, runShared, logger }) => {
-        if (!resolved || !resolved.enabled) {
-          return
-        }
-
-        const { item, type } = payload.result
-        if (!item) {
-          return
-        }
-
-        const storageManager = resolved.useDefaultStorage ? builder.getStorageManager() : externalStorageManager
-        if (!storageManager) {
-          logger.main.warn('OG image plugin could not resolve storage manager. Skipping upload.')
-          return
-        }
-
-        const state = getOrCreateRunState(runShared)
-
-        if (!state.siteMeta) {
-          state.siteMeta = await loadSiteMeta(options, logger)
-        }
-
-        if (!state.fonts) {
-          state.fonts = await loadFonts(logger)
-        }
-
-        const { fonts } = state
-        if (!fonts) {
-          return
-        }
-
-        const shouldRender = type !== 'skipped' || payload.options.isForceMode || payload.options.isForceManifest
-
-        const remoteKey = joinSegments(resolved.remotePrefix, `${item.id}.png`)
-
-        if (!shouldRender) {
-          try {
-            const remoteUrl = await storageManager.generatePublicUrl(remoteKey)
-            state.urlCache.set(remoteKey, remoteUrl)
-            item.ogImageUrl = remoteUrl
-          }
-          catch (error) {
-            logger.main.info(`OG image plugin: skipped rendering and could not resolve URL for ${remoteKey}.`, error)
-          }
-          return
-        }
-
-        const thumbnailData = payload.context.pluginData[THUMBNAIL_PLUGIN_DATA_KEY] as ThumbnailPluginData | undefined
-        const thumbnailSrc = await resolveThumbnailDataUrl(item, thumbnailData, logger)
-        const exifInfo = buildExifInfo(item)
-        const formattedDate = formatDate(item.exif?.DateTimeOriginal ?? item.lastModified)
-
-        try {
-          const png = await renderOgImage({
-            template: {
-              photoTitle: item.title || item.id || 'Untitled Photo',
-              siteName: state.siteMeta.siteName || DEFAULT_SITE_NAME,
-              tags: (item.tags ?? []).slice(0, 3),
-              formattedDate,
-              exifInfo,
-              thumbnailSrc,
-              photoDimensions: getPhotoDimensions(item),
-              accentColor: state.siteMeta.accentColor ?? DEFAULT_ACCENT_COLOR,
-            },
-            fonts,
-          })
-
-          const stateForUpload = state
-          if (
-            !stateForUpload.uploaded.has(remoteKey)
-            || payload.options.isForceMode
-            || payload.options.isForceManifest
-          ) {
-            try {
-              await storageManager.uploadFile(remoteKey, Buffer.from(png), {
-                contentType: resolved.contentType,
-              })
-              stateForUpload.uploaded.add(remoteKey)
-            }
-            catch (error) {
-              logger.main.error(`OG image plugin: failed to upload ${remoteKey}`, error)
-              return
-            }
-          }
-
-          let remoteUrl = stateForUpload.urlCache.get(remoteKey)
-          if (!remoteUrl) {
-            try {
-              remoteUrl = await storageManager.generatePublicUrl(remoteKey)
-              stateForUpload.urlCache.set(remoteKey, remoteUrl)
-            }
-            catch (error) {
-              logger.main.error(`OG image plugin: failed to generate URL for ${remoteKey}`, error)
-              return
-            }
-          }
-
-          item.ogImageUrl = remoteUrl
-        }
-        catch (error) {
-          logger.main.error(`OG image plugin: failed to render OG image for ${item.id}`, error)
+        await renderCard(builder, payload.result.item, payload.result.type, payload.options, payload.context.pluginData, runShared, logger)
+      },
+      beforeAddManifestItem: async ({ builder, payload, runShared, logger }) => {
+        // Unchanged entries bypass the photo processing lifecycle entirely.
+        // Keep the old URL until a new upload completes successfully.
+        if (payload.resultType === 'skipped' && !hasCurrentOgImageUrl(payload.item.ogImageUrl)) {
+          await renderCard(builder, payload.item, payload.resultType, payload.options, payload.pluginData, runShared, logger)
         }
       },
       afterBuild: async ({ logger }) => {

@@ -14,7 +14,9 @@
     "bump": "nbump",
     "cli": "tsx src/cli.ts",
     "cluster": "tsx src/cluster/cli.ts",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@afilmory/og-renderer": "workspace:*",
@@ -37,7 +39,8 @@
   },
   "devDependencies": {
     "@afilmory/utils": "workspace:*",
-    "tsdown": "0.23.1"
+    "tsdown": "0.23.1",
+    "vitest": "5.0.4"
   },
   "publishConfig": {
     "access": "public",

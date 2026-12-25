@@ -10,6 +10,14 @@
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
     "hono": "4.13.13",
-    "satori": "catalog:"
+    "satori": "catalog:",
+    "vitest": "5.0.4"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "sharp": "0.35.5"
   }
 }
