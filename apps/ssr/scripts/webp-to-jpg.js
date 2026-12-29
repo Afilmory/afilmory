@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import sharp from 'sharp'
 
-const __dirname = new URL('.', import.meta.url).pathname
+const __dirname = fileURLToPath(new URL('.', import.meta.url))
 // 定义目标目录
 const thumbnailsDir = join(__dirname, '../public/thumbnails')
 
@@ -14,7 +15,8 @@ async function convertWebpToJpg(inputPath, outputPath) {
       .jpeg({ quality: 90 }) // 设置 JPG 质量为 90
       .toFile(outputPath)
     console.info(`✅ 转换成功：${basename(inputPath)} -> ${basename(outputPath)}`)
-  } catch (error) {
+  }
+  catch (error) {
     console.error(`❌ 转换失败：${basename(inputPath)}`, error.message)
   }
 }
@@ -31,7 +33,8 @@ async function processDirectory(dirPath) {
       if (stat.isDirectory()) {
         // 递归处理子目录
         await processDirectory(fullPath)
-      } else if (stat.isFile() && extname(item).toLowerCase() === '.webp') {
+      }
+      else if (stat.isFile() && extname(item).toLowerCase() === '.webp') {
         // 处理 WebP 文件
         const baseName = basename(item, '.webp')
         const outputPath = join(dirPath, `${baseName}.jpg`)
@@ -39,7 +42,8 @@ async function processDirectory(dirPath) {
         await convertWebpToJpg(fullPath, outputPath)
       }
     }
-  } catch (error) {
+  }
+  catch (error) {
     console.error(`❌ 处理目录失败：${dirPath}`, error.message)
   }
 }
@@ -58,7 +62,8 @@ async function main() {
   try {
     await processDirectory(thumbnailsDir)
     console.info('✨ 所有转换任务完成！')
-  } catch (error) {
+  }
+  catch (error) {
     console.error('❌ 转换过程中发生错误：', error.message)
     throw error
   }

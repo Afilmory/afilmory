@@ -9,7 +9,7 @@ import react from '@vitejs/plugin-react'
 import { codeInspectorPlugin } from 'code-inspector-plugin'
 import { cyan, dim, green } from 'kolorist'
 import type { PluginOption, ViteDevServer } from 'vite'
-import { defineConfig } from 'vite'
+import { defineConfig, normalizePath } from 'vite'
 import { analyzer } from 'vite-bundle-analyzer'
 import { checker } from 'vite-plugin-checker'
 import { createHtmlPlugin } from 'vite-plugin-html'
@@ -48,14 +48,12 @@ if (process.env.CI) {
 }
 const DEV_NEXT_JS = process.env.DEV_NEXT_JS === 'true'
 
-const ReactCompilerConfig = {
-  /* ... */
-}
+const ReactCompilerConfig = {/* ... */}
 
 const ROOT = fileURLToPath(new URL('./', import.meta.url))
 const routeGenPlugins: PluginOption[] = [
   routeBuilderPlugin({
-    pagePattern: `${resolve(ROOT, './src/pages')}/**/*.tsx`,
+    pagePattern: `${normalizePath(resolve(ROOT, './src/pages'))}/**/*.tsx`,
     outputPath: `${resolve(ROOT, './src/generated-routes.ts')}`,
     enableInDev: true,
 
