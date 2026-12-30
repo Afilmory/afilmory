@@ -1313,7 +1313,9 @@ export class PhotoAssetService {
 
     const manifest = structuredClone(record.manifest)
     const photoData = manifest.data
+    const previousVideoKey = photoData.video?.type === 'live-photo' ? photoData.video.s3Key : null
     let storageSnapshot: ReturnType<typeof this.createStorageSnapshot> | null = null
+    let movedVideoKey: string | null = null
 
     if (newStorageKey !== record.storageKey) {
       const moved = this.normalizeStorageObjectKey(
@@ -1325,6 +1327,7 @@ export class PhotoAssetService {
       storageSnapshot = this.createStorageSnapshot(moved)
       const livePhotoUpdate = await this.relocateLivePhotoVideo(photoData, storageManager, newStorageKey)
       if (livePhotoUpdate) {
+        movedVideoKey = livePhotoUpdate.s3Key
         photoData.video = {
           ...photoData.video,
           type: 'live-photo',
@@ -1390,6 +1393,16 @@ export class PhotoAssetService {
     }
 
     this.manifestSyncService.emitChanged(tenant.tenant.id, [committed.change])
+
+    // Moving the files must move their quota references too, or the moved photos stop counting and
+    // their old keys are counted forever.
+    const managedProviderKey = this.resolveManagedProviderKey(storageConfig)
+    if (managedProviderKey && newStorageKey !== record.storageKey) {
+      await this.managedStorageService.renameFileReferences(managedProviderKey, tenant.tenant.id, [
+        { from: record.storageKey, to: newStorageKey },
+        ...(previousVideoKey && movedVideoKey ? [{ from: previousVideoKey, to: movedVideoKey }] : []),
+      ])
+    }
 
     return {
       id: committed.saved.id,

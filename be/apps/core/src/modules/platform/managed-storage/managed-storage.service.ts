@@ -37,6 +37,8 @@ export interface ManagedStorageFileReferenceInput {
   metadata?: ManagedStorageMetadata | null
 }
 
+const LEADING_SLASHES = /^\/+/
+
 @injectable()
 export class ManagedStorageService {
   constructor(private readonly dbAccessor: DbAccessor) {}
@@ -65,7 +67,7 @@ export class ManagedStorageService {
   async getUsageTotals(
     providerKey: string,
     tenantId?: string | null,
-  ): Promise<{ totalBytes: number; fileCount: number }> {
+  ): Promise<{ totalBytes: number, fileCount: number }> {
     const resolvedTenantId = this.resolveTenantId(tenantId)
     const normalizedProviderKey = requireString(providerKey, 'providerKey')
     const db = this.dbAccessor.get()
@@ -92,7 +94,7 @@ export class ManagedStorageService {
   async getUsageTotalsForTenants(
     providerKey: string,
     tenantIds: readonly string[],
-  ): Promise<Record<string, { totalBytes: number; fileCount: number }>> {
+  ): Promise<Record<string, { totalBytes: number, fileCount: number }>> {
     const normalizedProviderKey = requireString(providerKey, 'providerKey')
     const normalizedTenantIds = Array.from(
       new Set((tenantIds ?? []).filter((id): id is string => typeof id === 'string' && id.trim().length > 0)),
@@ -117,7 +119,7 @@ export class ManagedStorageService {
       )
       .groupBy(managedStorageFileReferences.tenantId)
 
-    const totals: Record<string, { totalBytes: number; fileCount: number }> = {}
+    const totals: Record<string, { totalBytes: number, fileCount: number }> = {}
     for (const row of rows) {
       const { tenantId } = row
       if (!tenantId) {
@@ -135,7 +137,7 @@ export class ManagedStorageService {
     const resolvedTenantId = this.resolveTenantId(tenantId)
     const normalizedProviderKey = requireString(providerKey, 'providerKey')
     const normalizedKeys = storageKeys
-      .map((key) => this.normalizeStorageKey(key))
+      .map(key => this.normalizeStorageKey(key))
       .filter((key): key is string => typeof key === 'string' && key.length > 0)
 
     if (normalizedKeys.length === 0) {
@@ -152,6 +154,39 @@ export class ManagedStorageService {
           inArray(managedStorageFileReferences.storageKey, normalizedKeys),
         ),
       )
+  }
+
+  /** Points references at the keys their files were moved to, keeping size and metadata. */
+  async renameFileReferences(
+    providerKey: string,
+    tenantId: string,
+    renames: ReadonlyArray<{ from: string, to: string }>,
+  ): Promise<void> {
+    const resolvedTenantId = this.resolveTenantId(tenantId)
+    const normalizedProviderKey = requireString(providerKey, 'providerKey')
+    const db = this.dbAccessor.get()
+    const now = new Date().toISOString()
+
+    for (const rename of renames) {
+      if (!rename.from?.trim() || !rename.to?.trim()) {
+        continue
+      }
+      const from = this.normalizeStorageKey(rename.from)
+      const to = this.normalizeStorageKey(rename.to)
+      if (from === to) {
+        continue
+      }
+      await db
+        .update(managedStorageFileReferences)
+        .set({ storageKey: to, updatedAt: now })
+        .where(
+          and(
+            eq(managedStorageFileReferences.tenantId, resolvedTenantId),
+            eq(managedStorageFileReferences.providerKey, normalizedProviderKey),
+            eq(managedStorageFileReferences.storageKey, from),
+          ),
+        )
+    }
   }
 
   async upsertFileReference(input: ManagedStorageFileReferenceInput): Promise<void> {
@@ -224,6 +259,6 @@ export class ManagedStorageService {
     if (!normalized) {
       throw new BizException(ErrorCode.COMMON_BAD_REQUEST, { message: '缺少有效的 storageKey' })
     }
-    return normalized.replaceAll('\\', '/').replace(/^\/+/, '')
+    return normalized.replaceAll('\\', '/').replace(LEADING_SLASHES, '')
   }
 }
