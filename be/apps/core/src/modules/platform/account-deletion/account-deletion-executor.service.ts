@@ -12,6 +12,7 @@ import {
 } from '@afilmory/db'
 import { env } from '@afilmory/env'
 import { DbAccessor } from '@core/database/database.provider'
+import type { DrizzleDb } from '@core/database/tokens'
 import { BillingEntitlementService } from '@core/modules/platform/billing/entitlement/billing-entitlement.service'
 import { DataManagementService } from '@core/modules/platform/data-management/data-management.service'
 import { cancelSubscription } from '@creem_io/better-auth/server'
@@ -67,11 +68,12 @@ export class AccountDeletionExecutor {
           }
           case 'resolve_billing': {
             await this.resolveBilling(request.impactSnapshot as unknown as AccountDeletionImpact)
-            stage = 'delete_storage'
+            stage = 'finalize_database'
             break
           }
+          // Storage is purged by the finalize transaction, for the workspaces it really deletes;
+          // requests saved at this stage just move on.
           case 'delete_storage': {
-            await this.deleteStorage(request.impactSnapshot as unknown as AccountDeletionImpact)
             stage = 'finalize_database'
             break
           }
@@ -145,22 +147,9 @@ export class AccountDeletionExecutor {
     }
   }
 
-  private async deleteStorage(impact: AccountDeletionImpact): Promise<void> {
-    for (const workspace of impact.workspaces) {
-      if (workspace.action !== 'delete') {
-        continue
-      }
-      try {
-        await this.dataManagement.deleteManagedStorageForTenantId(workspace.tenantId)
-      }
-      catch (error) {
-        throw new AccountDeletionStageError('MANAGED_STORAGE_DELETION_FAILED', error)
-      }
-    }
-  }
-
   private async finalize(requestId: string, userId: string, impact: AccountDeletionImpact): Promise<void> {
     const db = this.dbAccessor.get()
+    const purgeIds: string[] = []
     await db.transaction(async (tx) => {
       await tx.execute(sql`select id from ${authUsers} where ${authUsers.id} = ${userId} for update`)
       const transferredTenantIds: string[] = []
@@ -206,6 +195,11 @@ export class AccountDeletionExecutor {
           throw new AccountDeletionStageError('ROOT_TENANT_REQUIRES_OWNER_TRANSFER')
         }
         await tx.delete(tenants).where(eq(tenants.id, workspace.tenantId))
+        // Only a workspace that is really deleted loses its files, decided in this transaction:
+        // one handed to a successor at the last moment keeps them.
+        purgeIds.push(
+          ...(await this.dataManagement.scheduleManagedStoragePurgeOn(tx as unknown as DrizzleDb, workspace.tenantId)),
+        )
       }
 
       const now = new Date().toISOString()
@@ -269,6 +263,7 @@ export class AccountDeletionExecutor {
         })
         .where(eq(accountDeletionRequests.id, requestId))
     })
+    await this.dataManagement.startPurges(purgeIds)
   }
 
   private async advance(

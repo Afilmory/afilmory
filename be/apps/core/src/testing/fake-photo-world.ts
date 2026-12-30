@@ -178,6 +178,9 @@ export function createPhotoWorld() {
       async deleteFolder(prefix: string) {
         for (const key of [...target.objects.keys()]) {
           if (!prefix || key.startsWith(`${prefix}/`)) {
+            if (target.failingDeletes.delete(key)) {
+              throw new Error(`delete failed: ${key}`)
+            }
             target.objects.delete(key)
             target.deleted.push(key)
           }

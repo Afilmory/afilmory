@@ -301,6 +301,12 @@ export class SystemSettingService {
     return (settings.managedStorageProviders ?? []).find(provider => provider.id === providerKey) ?? null
   }
 
+  /** Every managed provider configured, the active one and earlier ones a tenant may still have files in. */
+  async listManagedStorageProviders(): Promise<BuilderStorageProvider[]> {
+    const settings = await this.getSettings()
+    return settings.managedStorageProviders ?? []
+  }
+
   /** A managed provider by id, including one that is no longer the active managed provider. */
   async getManagedStorageProviderById(providerId: string): Promise<BuilderStorageProvider | null> {
     const settings = await this.getSettings()

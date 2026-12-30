@@ -55,7 +55,9 @@ export class StorageDeletionOutboxService {
   ): Promise<string[]> {
     const unique = new Map<string, StorageDeletionEntry>()
     for (const entry of entries) {
-      if (entry.storageKey.trim().length > 0 && !unique.has(entryIdentity(entry))) {
+      // An empty key is only meaningful for a prefix: the whole storage of the tenant.
+      const hasKey = entry.storageKey.trim().length > 0 || entry.objectKind === 'prefix'
+      if (hasKey && !unique.has(entryIdentity(entry))) {
         unique.set(entryIdentity(entry), entry)
       }
     }

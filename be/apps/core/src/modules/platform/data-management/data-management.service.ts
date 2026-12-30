@@ -1,5 +1,3 @@
-import type { ManagedStorageConfig, RemoteStorageConfig } from '@afilmory/builder'
-import { StorageManager } from '@afilmory/builder/storage/index.js'
 import {
   authSessions,
   commentReactions,
@@ -12,9 +10,11 @@ import {
   tenants,
 } from '@afilmory/db'
 import { DbAccessor } from '@core/database/database.provider'
+import type { DrizzleDb } from '@core/database/tokens'
 import { BizException, ErrorCode } from '@core/errors'
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
-import { PhotoStorageService } from '@core/modules/content/photo/storage/photo-storage.service'
+import { StorageDeletionQueue } from '@core/modules/content/photo/deletion/storage-deletion.queue'
+import { StorageDeletionOutboxService } from '@core/modules/content/photo/deletion/storage-deletion-outbox.service'
 import { ROOT_TENANT_SLUG } from '@core/modules/platform/tenant/tenant.constants'
 import { requireTenantContext } from '@core/modules/platform/tenant/tenant.context'
 import { eq } from 'drizzle-orm'
@@ -25,7 +25,8 @@ export class DataManagementService {
   constructor(
     private readonly dbAccessor: DbAccessor,
     private readonly systemSettingService: SystemSettingService,
-    private readonly photoStorageService: PhotoStorageService,
+    private readonly outbox: StorageDeletionOutboxService,
+    private readonly queue: StorageDeletionQueue,
   ) {}
 
   async deleteTenantAccount(): Promise<{ deletedTenantId: string }> {
@@ -58,32 +59,30 @@ export class DataManagementService {
     return { deletedTenantId: tenantId }
   }
 
-  async deleteManagedStorageForTenantId(tenantId: string): Promise<void> {
-    const managedConfig = await this.buildManagedStorageConfig(tenantId)
-
-    if (!managedConfig) {
-      return
-    }
-
-    const storageManager = new StorageManager(managedConfig)
-    await storageManager.deleteFolder('')
+  /**
+   * Schedules the purge of everything a tenant has on managed storage, on the transaction that
+   * deletes the tenant. One entry per managed provider ever configured, since a tenant may still
+   * have files under one that is no longer active. The outbox worker deletes every version under the
+   * tenant prefix, without listing caps, fails unless the prefix ends up empty, and retries.
+   */
+  async scheduleManagedStoragePurgeOn(executor: DrizzleDb, tenantId: string): Promise<string[]> {
+    const providers = await this.systemSettingService.listManagedStorageProviders()
+    return await this.outbox.enqueueOn(
+      executor,
+      providers.map(provider => ({
+        tenantId,
+        storageProvider: 'managed',
+        providerKey: provider.id,
+        objectKind: 'prefix' as const,
+        storageKey: '',
+        reason: 'tenant.purge' as const,
+      })),
+    )
   }
 
-  private async buildManagedStorageConfig(tenantId: string): Promise<ManagedStorageConfig | null> {
-    const provider = await this.systemSettingService.getManagedStorageProvider()
-    if (!provider) {
-      return null
-    }
-
-    const upstream = this.photoStorageService.mapProviderToStorageConfig(provider)
-
-    return {
-      provider: 'managed',
-      tenantId,
-      providerKey: provider.id,
-      basePrefix: null,
-      upstream: upstream as RemoteStorageConfig,
-    }
+  /** Starts the purges scheduled by `scheduleManagedStoragePurgeOn` once their transaction committed. */
+  async startPurges(entryIds: readonly string[]): Promise<void> {
+    await this.queue.enqueue(entryIds)
   }
 
   private assertTenantDeletable(tenantSlug: string | null, status: string): void {
@@ -103,11 +102,9 @@ export class DataManagementService {
   private async deleteTenantWithMetadata(options: { tenantId: string, tenantSlug: string | null, status: string }) {
     this.assertTenantDeletable(options.tenantSlug, options.status)
 
-    await this.deleteManagedStorageForTenantId(options.tenantId)
-
     const db = this.dbAccessor.get()
 
-    await db.transaction(async (tx) => {
+    const purgeIds = await db.transaction(async (tx) => {
       await tx.delete(photoAssets).where(eq(photoAssets.tenantId, options.tenantId))
       await tx.delete(reactions).where(eq(reactions.tenantId, options.tenantId))
       await tx.delete(settings).where(eq(settings.tenantId, options.tenantId))
@@ -122,6 +119,9 @@ export class DataManagementService {
         .where(eq(authSessions.activeTenantId, options.tenantId))
       await tx.delete(tenantMemberships).where(eq(tenantMemberships.tenantId, options.tenantId))
       await tx.delete(tenants).where(eq(tenants.id, options.tenantId))
+      // Quota references go with the tenant (cascade); its files go through the outbox.
+      return await this.scheduleManagedStoragePurgeOn(tx as unknown as DrizzleDb, options.tenantId)
     })
+    await this.startPurges(purgeIds)
   }
 }
