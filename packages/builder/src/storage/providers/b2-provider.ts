@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
 import path from 'node:path'
 
@@ -76,17 +77,21 @@ type UploadAuthState = {
   uploadUrl: string
   token: string
   expiresAt: number
+  /** Bumped by every re-authorization; upload urls from an older one are dropped. */
+  generation: number
 }
 
 function sanitizePath(value?: string | null): string {
-  if (!value) return ''
+  if (!value) {
+    return ''
+  }
   return value.replaceAll('\\', '/').replaceAll(/\/+/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
 }
 
 function encodeFileName(value: string): string {
   return value
     .split('/')
-    .map((segment) => encodeURIComponent(segment))
+    .map(segment => encodeURIComponent(segment))
     .join('/')
 }
 
@@ -96,18 +101,31 @@ function formatB2Error(status: number, payload: string | null): string {
   }
 
   try {
-    const parsed = JSON.parse(payload) as { code?: string; message?: string }
+    const parsed = JSON.parse(payload) as { code?: string, message?: string }
     if (parsed && (parsed.code || parsed.message)) {
       const parts: string[] = []
-      if (parsed.code) parts.push(`[${parsed.code}]`)
-      if (parsed.message) parts.push(parsed.message)
+      if (parsed.code) {
+        parts.push(`[${parsed.code}]`)
+      }
+      if (parsed.message) {
+        parts.push(parsed.message)
+      }
       return `B2 API 请求失败 (status ${status}) ${parts.join(' ')}`
     }
-  } catch {
+  }
+  catch {
     // ignore parse error
   }
 
   return `B2 API 请求失败 (status ${status}) ${payload}`
+}
+
+/** Responses after which B2 says to stop using the upload url and request a new one. */
+function isUploadUrlRejected(status: number, payload: string): boolean {
+  if (status === 401 || status === 403 || status === 408 || status >= 500) {
+    return true
+  }
+  return status === 400 && payload.includes('auth_token_limit')
 }
 
 export class B2StorageProvider implements StorageProvider {
@@ -115,7 +133,12 @@ export class B2StorageProvider implements StorageProvider {
   private readonly prefix: string
   private readonly excludeRegex: RegExp | null
   private authorization: AuthorizationState | null = null
-  private uploadAuth: UploadAuthState | null = null
+  /**
+   * B2 accepts one upload at a time per upload url, so each upload borrows an idle url (or
+   * requests a new one) and returns it when done.
+   */
+  private idleUploadAuths: UploadAuthState[] = []
+  private uploadAuthGeneration = 0
   private bucketNameCache: string | null = null
 
   constructor(config: B2Config) {
@@ -130,17 +153,19 @@ export class B2StorageProvider implements StorageProvider {
       throw new Error('B2StorageProvider: maxFileLimit 必须大于 0')
     }
 
+    let excludeRegex: RegExp | null = null
     if (config.excludeRegex) {
       try {
-        new RegExp(config.excludeRegex)
-      } catch (error) {
+        excludeRegex = new RegExp(config.excludeRegex)
+      }
+      catch (error) {
         throw new Error(`B2StorageProvider: 无效的 excludeRegex：${error}`)
       }
     }
 
     this.config = config
     this.prefix = sanitizePath(config.prefix)
-    this.excludeRegex = config.excludeRegex ? new RegExp(config.excludeRegex) : null
+    this.excludeRegex = excludeRegex
   }
 
   private get authorizationTtl(): number {
@@ -189,10 +214,13 @@ export class B2StorageProvider implements StorageProvider {
     this.authorization = state
     if (this.config.bucketName) {
       this.bucketNameCache = this.config.bucketName
-    } else if (state.allowedBucketName) {
+    }
+    else if (state.allowedBucketName) {
       this.bucketNameCache = state.allowedBucketName
     }
-    this.uploadAuth = null // auth token change invalidates existing upload URLs
+    // A new account token invalidates the upload urls handed out under the old one.
+    this.idleUploadAuths = []
+    this.uploadAuthGeneration++
 
     return state
   }
@@ -205,7 +233,7 @@ export class B2StorageProvider implements StorageProvider {
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        Authorization: auth.token,
+        'Authorization': auth.token,
         'Content-Type': 'application/json',
       },
       body,
@@ -261,8 +289,12 @@ export class B2StorageProvider implements StorageProvider {
   }
 
   private matchExcludes(key: string | null): boolean {
-    if (!key) return false
-    if (!this.excludeRegex) return false
+    if (!key) {
+      return false
+    }
+    if (!this.excludeRegex) {
+      return false
+    }
     return this.excludeRegex.test(key)
   }
 
@@ -294,22 +326,30 @@ export class B2StorageProvider implements StorageProvider {
     return this.bucketNameCache
   }
 
-  private async getUploadAuth(force = false): Promise<UploadAuthState> {
-    if (!force && this.uploadAuth && this.uploadAuth.expiresAt > Date.now()) {
-      return this.uploadAuth
+  private async acquireUploadAuth(): Promise<UploadAuthState> {
+    while (this.idleUploadAuths.length > 0) {
+      const idle = this.idleUploadAuths.pop()!
+      if (idle.expiresAt > Date.now() && idle.generation === this.uploadAuthGeneration) {
+        return idle
+      }
     }
 
     const result = await this.apiRequest<B2GetUploadUrlResponse>('b2_get_upload_url', {
       bucketId: this.config.bucketId,
     })
 
-    this.uploadAuth = {
+    return {
       uploadUrl: result.uploadUrl,
       token: result.authorizationToken,
       expiresAt: Date.now() + this.uploadUrlTtl,
+      generation: this.uploadAuthGeneration,
     }
+  }
 
-    return this.uploadAuth
+  private releaseUploadAuth(uploadAuth: UploadAuthState): void {
+    if (uploadAuth.expiresAt > Date.now() && uploadAuth.generation === this.uploadAuthGeneration) {
+      this.idleUploadAuths.push(uploadAuth)
+    }
   }
 
   private async fetchAllFiles(progressCallback?: ProgressCallback): Promise<StorageObject[]> {
@@ -418,13 +458,14 @@ export class B2StorageProvider implements StorageProvider {
     options?: StorageUploadOptions,
     attempt = 0,
   ): Promise<B2FileInfo> {
-    const uploadAuth = await this.getUploadAuth(attempt > 0)
+    const uploadAuth = await this.acquireUploadAuth()
     const sha1 = crypto.createHash('sha1').update(data).digest('hex')
 
+    // A url whose request failed in transit is not returned to the pool: B2 asks for a fresh one.
     const response = await fetch(uploadAuth.uploadUrl, {
       method: 'POST',
       headers: {
-        Authorization: uploadAuth.token,
+        'Authorization': uploadAuth.token,
         'X-Bz-File-Name': encodeFileName(remoteKey),
         'Content-Type': options?.contentType ?? 'b2/x-auto',
         'Content-Length': data.byteLength.toString(),
@@ -434,11 +475,15 @@ export class B2StorageProvider implements StorageProvider {
     })
 
     const text = await response.text()
-    if ((response.status === 401 || response.status === 403 || response.status === 503) && attempt === 0) {
-      this.uploadAuth = null
-      return await this.uploadInternal(remoteKey, data, options, attempt + 1)
+    if (isUploadUrlRejected(response.status, text)) {
+      // Drop the url and retry once on a fresh one, as B2 prescribes for these responses.
+      if (attempt === 0) {
+        return await this.uploadInternal(remoteKey, data, options, attempt + 1)
+      }
+      throw new Error(formatB2Error(response.status, text))
     }
 
+    this.releaseUploadAuth(uploadAuth)
     if (!response.ok) {
       throw new Error(formatB2Error(response.status, text))
     }
@@ -484,7 +529,8 @@ export class B2StorageProvider implements StorageProvider {
     try {
       logger.b2.info(`下载文件：${remoteKey}`)
       return await this.downloadFile(remoteKey)
-    } catch (error) {
+    }
+    catch (error) {
       logger.b2.error(`下载失败：${remoteKey}`, error)
       return null
     }
@@ -520,7 +566,9 @@ export class B2StorageProvider implements StorageProvider {
     const groups = new Map<string, StorageObject[]>()
 
     for (const obj of allObjects) {
-      if (!obj.key) continue
+      if (!obj.key) {
+        continue
+      }
       const basename = obj.key.replace(/\.[^.]+$/, '')
       const list = groups.get(basename) ?? []
       list.push(obj)
@@ -532,11 +580,14 @@ export class B2StorageProvider implements StorageProvider {
       let videoFile: StorageObject | null = null
 
       for (const file of files) {
-        if (!file.key) continue
+        if (!file.key) {
+          continue
+        }
         const ext = path.extname(file.key).toLowerCase()
         if (SUPPORTED_FORMATS.has(ext)) {
           imageFile = file
-        } else if (ext === '.mov' || ext === '.mp4') {
+        }
+        else if (ext === '.mov' || ext === '.mp4') {
           videoFile = file
         }
       }
@@ -567,7 +618,7 @@ export class B2StorageProvider implements StorageProvider {
     const targetPrefix = normalizedPrefix ? `${normalizedPrefix}/` : ''
     const allFiles = await this.listAllFiles()
     const keysToDelete = allFiles
-      .map((file) => file.key)
+      .map(file => file.key)
       .filter((key): key is string => Boolean(key) && (!targetPrefix || key.startsWith(targetPrefix)))
 
     for (const key of keysToDelete) {
