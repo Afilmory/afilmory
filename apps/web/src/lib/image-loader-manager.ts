@@ -3,6 +3,7 @@ import { fileTypeFromBlob } from 'file-type'
 
 import { i18nAtom } from '~/i18n'
 import { imageConverterManager } from '~/lib/image-convert'
+import { imagePrefetchStore } from '~/lib/image-prefetch-store'
 import { jotaiStore } from '~/lib/jotai'
 import { LRUCache } from '~/lib/lru-cache'
 import { extractMotionPhotoVideo } from '~/lib/motion-photo-extractor'
@@ -57,6 +58,16 @@ const regularImageCache: LRUCache<string, ImageCacheResult> = new LRUCache<strin
   },
 )
 
+/** Whether the viewer already holds this original, so fetching it again would be wasted. */
+export function isRegularImageCached(src: string): boolean {
+  try {
+    return regularImageCache.has(new URL(src, document.baseURI).href) || regularImageCache.has(src)
+  }
+  catch {
+    return regularImageCache.has(src)
+  }
+}
+
 /**
  * 生成普通图片的缓存键
  */
@@ -107,6 +118,16 @@ export class ImageLoaderManager {
 
   async loadImage(src: string, callbacks: LoadingCallbacks = {}): Promise<ImageLoadResult> {
     const { onProgress, onError, onLoadingStateUpdate } = callbacks
+
+    // The viewer may have downloaded this original ahead of time; use it, or wait for it.
+    const pendingPrefetch = imagePrefetchStore.take(src)
+    if (pendingPrefetch) {
+      onLoadingStateUpdate?.({ isVisible: true })
+    }
+    const prefetched = pendingPrefetch ? await pendingPrefetch : null
+    if (prefetched && (await this.isValidImageBlob(prefetched))) {
+      return await this.processImageBlob(prefetched, src, callbacks)
+    }
 
     // Show loading indicator
     onLoadingStateUpdate?.({
