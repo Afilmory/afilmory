@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { usePhotoSyncAutoRunValue, useSetPhotoSyncAutoRun } from '~/atoms/photo-sync'
 import { useMainPageLayout } from '~/components/layouts/MainPageLayout'
+import { useBlock } from '~/hooks/useBlock'
 import { getRequestErrorMessage } from '~/lib/errors'
 import { presentBillingUpgradeModal, resolveBillingUpgradeCategory } from '~/modules/billing/upgrade-prompts'
 
@@ -116,6 +117,14 @@ export function PhotoSyncActions() {
   })
 
   const { isPending, mutate } = mutation
+
+  // Leaving unmounts this component, which aborts the running sync.
+  useBlock({
+    when: isPending,
+    title: t('photos.sync.actions.leave.title'),
+    description: t('photos.sync.actions.leave.description'),
+    beforeUnloadMessage: t('photos.sync.actions.leave.before-unload'),
+  })
 
   useEffect(() => {
     return () => {
