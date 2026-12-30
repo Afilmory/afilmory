@@ -45,6 +45,14 @@ jobs:
       - name: Type check
         run: |
           pnpm type-check
+      - name: Check DB migrations match the schema
+        # A hand-written migration without its snapshot makes drizzle-kit regenerate it (#295).
+        run: |
+          pnpm --filter @afilmory/db exec drizzle-kit generate
+          git status --porcelain -- be/packages/db/migrations | tee /tmp/migration-drift
+          test ! -s /tmp/migration-drift
+        env:
+          DATABASE_URL: postgres://afilmory:afilmory@127.0.0.1:5432/afilmory
       - name: Test viewer
         run: pnpm --filter @afilmory/webgl-viewer test
       - name: Test core
