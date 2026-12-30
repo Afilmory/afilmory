@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
 
 import type { S3CompatibleConfig } from '../storage/interfaces'
@@ -87,8 +88,8 @@ function buildBaseUrl(params: {
     return `${trimmed.replace('{bucket}', bucket)}/`
   }
 
-  if (trimmed.includes(bucket)) {
-    return trimmed.endsWith('/') ? trimmed : `${trimmed}/`
+  if (endpointNamesBucket(trimmed, bucket)) {
+    return ensureTrailingSlash(trimmed)
   }
 
   if (provider === 'oss' || /aliyuncs\.com/.test(trimmed)) {
@@ -105,7 +106,7 @@ function buildBaseUrl(params: {
 export function encodeS3Key(key: string): string {
   return key
     .split('/')
-    .map((segment) => encodeURIComponent(segment))
+    .map(segment => encodeURIComponent(segment))
     .join('/')
 }
 
@@ -114,7 +115,7 @@ function canonicalizePath(pathname: string): string {
     return '/'
   }
 
-  const segments = pathname.split('/').map((segment) => encodeRfc3986(safeDecodeURIComponent(segment)))
+  const segments = pathname.split('/').map(segment => encodeRfc3986(safeDecodeURIComponent(segment)))
   let canonical = segments.join('/')
 
   if (!canonical.startsWith('/')) {
@@ -131,14 +132,14 @@ function canonicalizePath(pathname: string): string {
 function safeDecodeURIComponent(value: string): string {
   try {
     return decodeURIComponent(value)
-  } catch {
+  }
+  catch {
     return value
   }
 }
 
 function encodeRfc3986(value: string): string {
-  // eslint-disable-next-line unicorn/prefer-code-point
-  return encodeURIComponent(value).replaceAll(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+  return encodeURIComponent(value).replaceAll(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
 }
 
 const EMPTY_HASH = crypto.createHash('sha256').update('').digest('hex')
@@ -151,6 +152,17 @@ function inferSigV4Service(provider: S3CompatibleProviderName): string {
     default: {
       return 's3'
     }
+  }
+}
+
+/** True when the endpoint already addresses the bucket, as a subdomain or a whole path segment. */
+function endpointNamesBucket(endpoint: string, bucket: string): boolean {
+  try {
+    const url = new URL(/^https?:\/\//i.test(endpoint) ? endpoint : `https://${endpoint}`)
+    return url.hostname.startsWith(`${bucket}.`) || url.pathname.split('/').includes(bucket)
+  }
+  catch {
+    return false
   }
 }
 
@@ -169,7 +181,8 @@ function injectBucketAsSubdomain(endpoint: string, bucket: string): string {
       url.hostname = `${bucket}.${url.hostname}`
     }
     return url.toString()
-  } catch {
+  }
+  catch {
     return `${endpoint.replace(/\/$/, '')}/${bucket}`
   }
 }
@@ -185,7 +198,7 @@ class SigV4Signer {
     },
   ) {}
 
-  async sign(url: URL, init: RequestInit): Promise<{ url: string; init: RequestInit }> {
+  async sign(url: URL, init: RequestInit): Promise<{ url: string, init: RequestInit }> {
     const method = (init.method ?? 'GET').toUpperCase()
     const headers = new Headers(init.headers ?? {})
     headers.delete('authorization')
@@ -282,7 +295,7 @@ class SigV4Signer {
 }
 
 function buildCanonicalQuery(params: URLSearchParams): string {
-  const entries: Array<{ key: string; value: string }> = []
+  const entries: Array<{ key: string, value: string }> = []
   params.forEach((value, key) => {
     entries.push({ key: encodeURIComponent(key), value: encodeURIComponent(value) })
   })
