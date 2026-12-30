@@ -134,6 +134,7 @@
   "comments.filters.status.label": "Status",
   "comments.filters.status.placeholder": "Select status",
   "comments.filters.title": "Filters",
+  "comments.item.openPhoto": "Open photo",
   "comments.item.repliedTo": "Replied to @{{name}}",
   "comments.list.loadMore": "Load more",
   "comments.list.loading": "Loading...",

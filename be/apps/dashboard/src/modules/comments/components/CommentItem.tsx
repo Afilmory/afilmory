@@ -1,5 +1,5 @@
 import { clsxm } from '@afilmory/utils'
-import { Trash2, User } from 'lucide-react'
+import { ExternalLink, Trash2, User } from 'lucide-react'
 import { m } from 'motion/react'
 import { memo, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,13 +24,7 @@ interface CommentItemProps {
 // Sub-components
 // ============================================================================
 
-const CommentUserAvatar = memo(({
-  user,
-  size = 'md',
-}: {
-  user: UserViewModel
-  size?: 'sm' | 'md'
-}) => {
+const CommentUserAvatar = memo(({ user, size = 'md' }: { user: UserViewModel, size?: 'sm' | 'md' }) => {
   const sizeClasses = size === 'sm' ? 'h-6 w-6' : 'h-8 w-8'
   const iconSize = size === 'sm' ? 'h-3 w-3' : 'h-4 w-4'
 
@@ -45,30 +39,32 @@ const CommentUserAvatar = memo(({
   )
 })
 
-const CommentHeader = memo(({
-  user,
-  createdAt,
-  status,
-  parentUser,
-}: {
-  user: UserViewModel
-  createdAt: string
-  status: CommentResponseItem['status']
-  parentUser?: UserViewModel
-}) => {
-  const { t, i18n } = useTranslation()
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="text-sm font-medium text-text">{user.name}</span>
-      {parentUser && (
-        <span className="text-xs text-text-tertiary">{t('comments.item.repliedTo', { name: parentUser.name })}</span>
-      )}
-      <span className="text-text-tertiary">·</span>
-      <time className="text-xs text-text-tertiary">{formatDate(createdAt, t, i18n.language)}</time>
-      {status !== 'approved' && <CommentStatusBadge status={status} />}
-    </div>
-  )
-})
+const CommentHeader = memo(
+  ({
+    user,
+    createdAt,
+    status,
+    parentUser,
+  }: {
+    user: UserViewModel
+    createdAt: string
+    status: CommentResponseItem['status']
+    parentUser?: UserViewModel
+  }) => {
+    const { t, i18n } = useTranslation()
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-sm font-medium text-text">{user.name}</span>
+        {parentUser && (
+          <span className="text-xs text-text-tertiary">{t('comments.item.repliedTo', { name: parentUser.name })}</span>
+        )}
+        <span className="text-text-tertiary">·</span>
+        <time className="text-xs text-text-tertiary">{formatDate(createdAt, t, i18n.language)}</time>
+        {status !== 'approved' && <CommentStatusBadge status={status} />}
+      </div>
+    )
+  },
+)
 
 const CommentReactions = memo(({ reactions }: { reactions: Record<string, number> }) => {
   const entries = Object.entries(reactions)
@@ -85,6 +81,22 @@ const CommentReactions = memo(({ reactions }: { reactions: Record<string, number
         </span>
       ))}
     </div>
+  )
+})
+
+const OpenPhotoLink = memo(({ photoId }: { photoId: string }) => {
+  const { t } = useTranslation()
+  return (
+    <a
+      href={`/photos/${encodeURIComponent(photoId)}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-tertiary opacity-0 transition-all duration-200 group-hover:opacity-100 hover:bg-fill hover:text-text focus-visible:opacity-100"
+      title={t('comments.item.openPhoto')}
+      aria-label={t('comments.item.openPhoto')}
+    >
+      <ExternalLink className="h-3.5 w-3.5" />
+    </a>
   )
 })
 
@@ -129,48 +141,47 @@ const CommentActions = memo(({ commentId, isHidden }: { commentId: string, isHid
 // Main Component
 // ============================================================================
 
-export const CommentItem = memo(({
-  comment,
-  user,
-  parentComment: _parentComment,
-  parentUser,
-  depth = 0,
-}: CommentItemProps) => {
-  const isHidden = comment.status === 'hidden'
+export const CommentItem = memo(
+  ({ comment, user, parentComment: _parentComment, parentUser, depth = 0 }: CommentItemProps) => {
+    const isHidden = comment.status === 'hidden'
 
-  return (
-    <m.div
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.15 }}
-      className={clsxm(
-        'group flex items-start gap-3 rounded border border-fill-tertiary bg-background p-3 transition-colors hover:bg-background-hover',
-        depth > 0 && 'ml-6',
-        isHidden && 'opacity-50',
-      )}
-    >
-      {/* Avatar */}
-      <div className="shrink-0 pt-0.5">
-        <CommentUserAvatar user={user} size="md" />
-      </div>
+    return (
+      <m.div
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.15 }}
+        className={clsxm(
+          'group flex items-start gap-3 rounded border border-fill-tertiary bg-background p-3 transition-colors hover:bg-background-hover',
+          depth > 0 && 'ml-6',
+          isHidden && 'opacity-50',
+        )}
+      >
+        {/* Avatar */}
+        <div className="shrink-0 pt-0.5">
+          <CommentUserAvatar user={user} size="md" />
+        </div>
 
-      {/* Content */}
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <CommentHeader user={user} createdAt={comment.createdAt} status={comment.status} parentUser={parentUser} />
+        {/* Content */}
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <CommentHeader user={user} createdAt={comment.createdAt} status={comment.status} parentUser={parentUser} />
 
-        {/* Comment Content */}
-        <p className={clsxm('text-sm leading-relaxed text-text-secondary', isHidden && 'line-through')}>
-          {comment.content}
-        </p>
+          {/* Comment Content */}
+          <p className={clsxm('text-sm leading-relaxed text-text-secondary', isHidden && 'line-through')}>
+            {comment.content}
+          </p>
 
-        <CommentReactions reactions={comment.reactionCounts} />
-      </div>
+          <CommentReactions reactions={comment.reactionCounts} />
+        </div>
 
-      {/* Actions */}
-      <CommentActions commentId={comment.id} isHidden={isHidden} />
-    </m.div>
-  )
-})
+        {/* Actions */}
+        <div className="flex shrink-0 items-center gap-1">
+          <OpenPhotoLink photoId={comment.photoId} />
+          <CommentActions commentId={comment.id} isHidden={isHidden} />
+        </div>
+      </m.div>
+    )
+  },
+)
 
 // ============================================================================
 // Utilities

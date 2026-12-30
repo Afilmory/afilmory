@@ -83,6 +83,7 @@
   "comments.filters.status.label": "状态",
   "comments.filters.status.placeholder": "选择状态",
   "comments.filters.title": "筛选条件",
+  "comments.item.openPhoto": "查看照片",
   "comments.item.repliedTo": "回复给 @{{name}}",
   "comments.list.loadMore": "加载更多",
   "comments.list.loading": "加载中…",
