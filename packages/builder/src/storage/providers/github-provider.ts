@@ -4,6 +4,7 @@ import path from 'node:path'
 import { getGlobalLoggers } from '@afilmory/builder/photo/logger-adapter.js'
 
 import { SUPPORTED_FORMATS } from '../../constants/index.js'
+import { logger } from '../../logger/index.js'
 import type {
   GitHubConfig,
   ProgressCallback,
@@ -342,8 +343,11 @@ export class GitHubStorageProvider implements StorageProvider {
       try {
         await this.deleteFile(targetKey)
       }
-      catch {
-        // ignore rollback failure
+      catch (rollbackError) {
+        logger.main.error(
+          `GitHub move: 源文件 ${sourceKey} 删除失败，且无法删除已写入的 ${targetKey}；仓库中留有重复文件`,
+          rollbackError,
+        )
       }
       throw error
     }

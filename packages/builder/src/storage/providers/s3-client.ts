@@ -1,3 +1,4 @@
+import { logger } from '../../logger/index.js'
 import type { SimpleS3Client } from '../../s3/client.js'
 import { createS3Client, encodeS3Key } from '../../s3/client.js'
 import type { S3CompatibleConfig } from '../interfaces.js'
@@ -75,7 +76,7 @@ export class S3ProviderClient {
     sourceKey: string,
     targetKey: string,
     options?: { headers?: HeadersInit },
-  ): Promise<{ metadata: { key: string; size?: number; etag?: string | null; lastModified?: Date } }> {
+  ): Promise<{ metadata: { key: string, size?: number, etag?: string | null, lastModified?: Date } }> {
     const copyResponse = await this.copyObject(sourceKey, targetKey, options?.headers)
     if (!copyResponse.ok) {
       const text = await copyResponse.text().catch(() => '')
@@ -84,7 +85,7 @@ export class S3ProviderClient {
       )
     }
 
-    let metadata: { key: string; size?: number; etag?: string | null; lastModified?: Date } = { key: targetKey }
+    let metadata: { key: string, size?: number, etag?: string | null, lastModified?: Date } = { key: targetKey }
     const headResponse = await this.headObject(targetKey)
     if (headResponse.ok) {
       const size = headResponse.headers.get('content-length')
@@ -100,9 +101,13 @@ export class S3ProviderClient {
 
     const deleteResponse = await this.deleteObject(sourceKey)
     if (!deleteResponse.ok) {
-      await this.deleteObject(targetKey).catch(() => {
-        /* ignore */
-      })
+      const rollback = await this.deleteObject(targetKey).catch((error: unknown) => error)
+      if (!(rollback instanceof Response) || !rollback.ok) {
+        logger.s3.error(
+          `S3 move: 源对象 ${sourceKey} 删除失败，且无法删除已复制的 ${targetKey}；存储中留有重复对象`,
+          rollback instanceof Response ? `status ${rollback.status}` : rollback,
+        )
+      }
       const text = await deleteResponse.text().catch(() => '')
       throw new Error(
         `删除源对象失败：${sourceKey} (status ${deleteResponse.status}) ${text ? text.slice(0, 200) : ''}`,

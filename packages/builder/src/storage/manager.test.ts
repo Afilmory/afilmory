@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { Buffer } from 'node:buffer'
 
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { LogMessage } from '../logger/index.js'
+import { setLogListener } from '../logger/index.js'
 import { StorageFactory } from './factory'
 import type { StorageObject, StorageProvider } from './interfaces'
 import { StorageManager } from './manager'
@@ -26,5 +30,34 @@ describe('storageManager listing', () => {
     const expected = ['trip/a.jpg', 'notafilmory/b.jpg']
     expect((await manager.listImages()).map(object => object.key)).toEqual(expected)
     expect((await manager.listAllFiles()).map(object => object.key)).toEqual(expected)
+  })
+})
+
+describe('storageManager moveFile fallback', () => {
+  afterEach(() => {
+    setLogListener(null)
+  })
+
+  it('reports a copy it could not roll back instead of silently leaving a duplicate', async () => {
+    StorageFactory.registerProvider(
+      'local',
+      () =>
+        ({
+          getFile: async () => Buffer.from('photo'),
+          uploadFile: async (key: string) => ({ key, size: 5 }),
+          deleteFile: async (key: string) => {
+            throw new Error(`cannot delete ${key}`)
+          },
+        }) as unknown as StorageProvider,
+    )
+    const manager = new StorageManager({ provider: 'local', basePath: '/tmp/afilmory-storage-manager-test' })
+    const logs: LogMessage[] = []
+    setLogListener(message => logs.push(message), { forwardToConsole: false })
+
+    await expect(manager.moveFile('a.jpg', 'tag/a.jpg')).rejects.toThrow('cannot delete a.jpg')
+
+    expect(logs).toEqual([
+      expect.objectContaining({ level: 'error', args: expect.arrayContaining([expect.stringContaining('tag/a.jpg')]) }),
+    ])
   })
 })

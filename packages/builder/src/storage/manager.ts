@@ -1,5 +1,6 @@
 import type { Buffer } from 'node:buffer'
 
+import { logger } from '../logger/index.js'
 import { StorageFactory } from './factory.js'
 import type {
   StorageConfig,
@@ -220,8 +221,12 @@ export class StorageManager {
       try {
         await this.provider.deleteFile(targetKey)
       }
-      catch {
-        // ignore rollback error, rethrow original failure
+      catch (rollbackError) {
+        // The source stays, and the copy cannot be removed: say so, or the duplicate is never found.
+        logger.main.error(
+          `moveFile: 源文件 ${sourceKey} 删除失败，且无法删除已写入的 ${targetKey}；存储中留有重复文件`,
+          rollbackError,
+        )
       }
       throw error
     }
