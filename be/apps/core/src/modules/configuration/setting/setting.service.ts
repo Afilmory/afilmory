@@ -1,10 +1,9 @@
-import { Buffer } from 'node:buffer'
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-
 import { settings } from '@afilmory/db'
 import { env } from '@afilmory/env'
 import { DbAccessor } from '@core/database/database.provider'
 import { BizException, ErrorCode } from '@core/errors'
+import type { ConfigCipher } from '@core/helpers/config-cipher.helper'
+import { createConfigCipher } from '@core/helpers/config-cipher.helper'
 import { getTenantContext } from '@core/modules/platform/tenant/tenant.context'
 import { TenantService } from '@core/modules/platform/tenant/tenant.service'
 import { EventEmitterService } from '@tsuki-hono/event-emitter'
@@ -12,7 +11,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 import { getUiSchemaTranslator } from '../../ui/ui-schema/ui-schema.i18n'
-import { AES_ALGORITHM, AUTH_TAG_LENGTH, DEFAULT_SETTING_METADATA, IV_LENGTH } from './setting.constant'
+import { DEFAULT_SETTING_METADATA } from './setting.constant'
 import type { SettingKeyType, SettingRecord, SettingUiSchemaResponse, SettingValueMap } from './setting.type'
 import { createSettingUiSchema, SETTING_UI_SCHEMA_KEYS } from './setting.ui-schema'
 import { STORAGE_PROVIDERS_SETTING_KEY } from './storage-provider.constants'
@@ -48,14 +47,14 @@ function isSettingKey(key: string): key is SettingKeyType {
 
 @injectable()
 export class SettingService {
-  private readonly encryptionKey: Buffer
+  private readonly cipher: ConfigCipher
 
   constructor(
     private readonly dbAccessor: DbAccessor,
     private readonly eventEmitter: EventEmitterService,
     private readonly tenantService: TenantService,
   ) {
-    this.encryptionKey = createHash('sha256').update(env.CONFIG_ENCRYPTION_KEY).digest()
+    this.cipher = createConfigCipher(env.CONFIG_ENCRYPTION_KEY)
   }
 
   async get<K extends SettingKeyType>(key: K, options: SettingOption): Promise<SettingValueMap[K] | null>
@@ -266,21 +265,10 @@ export class SettingService {
   }
 
   private encrypt(value: string): string {
-    const iv = randomBytes(IV_LENGTH)
-    const cipher = createCipheriv(AES_ALGORITHM, this.encryptionKey, iv)
-    const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
-    const authTag = cipher.getAuthTag()
-    return Buffer.concat([iv, authTag, encrypted]).toString('base64')
+    return this.cipher.encrypt(value)
   }
 
   private decrypt(payload: string): string {
-    const buffer = Buffer.from(payload, 'base64')
-    const iv = buffer.subarray(0, IV_LENGTH)
-    const authTag = buffer.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH)
-    const encryptedText = buffer.subarray(IV_LENGTH + AUTH_TAG_LENGTH)
-    const decipher = createDecipheriv(AES_ALGORITHM, this.encryptionKey, iv)
-    decipher.setAuthTag(authTag)
-    const decrypted = Buffer.concat([decipher.update(encryptedText), decipher.final()])
-    return decrypted.toString('utf8')
+    return this.cipher.decrypt(payload)
   }
 }

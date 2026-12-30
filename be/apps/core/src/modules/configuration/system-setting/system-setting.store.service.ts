@@ -1,5 +1,7 @@
 import { systemSettings } from '@afilmory/db'
+import { env } from '@afilmory/env'
 import { DbAccessor } from '@core/database/database.provider'
+import { createConfigCipher, openSettingValue, sealSettingValue } from '@core/helpers/config-cipher.helper'
 import { EventEmitterService } from '@tsuki-hono/event-emitter'
 import { eq, inArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
@@ -14,6 +16,8 @@ import type {
 
 @injectable()
 export class SystemSettingStore {
+  private readonly cipher = createConfigCipher(env.CONFIG_ENCRYPTION_KEY)
+
   constructor(
     private readonly dbAccessor: DbAccessor,
     private readonly eventService: EventEmitterService,
@@ -21,7 +25,7 @@ export class SystemSettingStore {
 
   async get(key: SystemSettingStoreKey): Promise<SystemSettingRecord['value']> {
     const record = await this.find(key)
-    return record?.value ?? null
+    return record ? this.open(record) : null
   }
 
   async getMany(
@@ -35,10 +39,11 @@ export class SystemSettingStore {
     const db = this.dbAccessor.get()
     const records = await db.select().from(systemSettings).where(inArray(systemSettings.key, uniqueKeys))
 
-    const map = new Map<SystemSettingStoreKey, SystemSettingRecord>(records.map((record) => [record.key, record]))
+    const map = new Map<SystemSettingStoreKey, SystemSettingRecord>(records.map(record => [record.key, record]))
     return uniqueKeys.reduce(
       (acc, key) => {
-        acc[key] = map.get(key)?.value ?? null
+        const record = map.get(key)
+        acc[key] = record ? this.open(record) : null
         return acc
       },
       Object.create(null) as Record<SystemSettingStoreKey, SystemSettingRecord['value']>,
@@ -46,8 +51,8 @@ export class SystemSettingStore {
   }
 
   async getRaw(key: string): Promise<SystemSettingRecord['value']> {
-    const value = await this.findRaw(key)
-    return value?.value ?? null
+    const record = await this.findRaw(key)
+    return record ? this.open(record) : null
   }
 
   async set(
@@ -58,8 +63,8 @@ export class SystemSettingStore {
     const existing = await this.find(key)
     const db = this.dbAccessor.get()
 
-    const sanitizedValue = value ?? null
     const isSensitive = options.isSensitive ?? existing?.isSensitive ?? false
+    const sanitizedValue = sealSettingValue(value, isSensitive, this.cipher) as SystemSettingRecord['value']
     const description = options.description ?? existing?.description ?? null
     const now = new Date().toISOString()
 
@@ -93,9 +98,30 @@ export class SystemSettingStore {
     }
   }
 
+  /**
+   * Encrypts sensitive settings still stored in plain text, which is how every one was written
+   * before the store encrypted them. Returns the keys it sealed.
+   */
+  async sealPlaintext(keys: readonly SystemSettingStoreKey[]): Promise<SystemSettingStoreKey[]> {
+    const sealed: SystemSettingStoreKey[] = []
+    for (const key of keys) {
+      const record = await this.find(key)
+      if (!record || record.isSensitive || record.value === null) {
+        continue
+      }
+      await this.set(key, record.value, { isSensitive: true })
+      sealed.push(key)
+    }
+    return sealed
+  }
+
   async delete(key: SystemSettingStoreKey): Promise<void> {
     const db = this.dbAccessor.get()
     await db.delete(systemSettings).where(eq(systemSettings.key, key))
+  }
+
+  private open(record: SystemSettingRecord): SystemSettingRecord['value'] {
+    return openSettingValue(record, this.cipher) as SystemSettingRecord['value']
   }
 
   private async find(key: SystemSettingStoreKey): Promise<SystemSettingRecord | null> {

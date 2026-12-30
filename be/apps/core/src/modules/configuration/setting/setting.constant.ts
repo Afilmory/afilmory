@@ -203,7 +203,3 @@ export const SETTING_SCHEMAS = Object.fromEntries(
   keyof typeof DEFAULT_SETTING_DEFINITIONS,
   (typeof DEFAULT_SETTING_DEFINITIONS)[keyof typeof DEFAULT_SETTING_DEFINITIONS]['schema']
 >
-
-export const AES_ALGORITHM = 'aes-256-gcm'
-export const IV_LENGTH = 12
-export const AUTH_TAG_LENGTH = 16
