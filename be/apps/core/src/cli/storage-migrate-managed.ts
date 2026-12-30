@@ -9,6 +9,7 @@ import type { Context } from 'hono'
 import { APP_GLOBAL_PREFIX } from '../app.constants'
 import { createConfiguredApp } from '../app.factory'
 import { DbAccessor, PgPoolProvider } from '../database/database.provider'
+import type { DrizzleDb } from '../database/tokens'
 import { SettingService } from '../modules/configuration/setting/setting.service'
 import {
   MANAGED_STORAGE_PROVIDER_ID,
@@ -25,6 +26,7 @@ import { TenantService } from '../modules/platform/tenant/tenant.service'
 import { RedisProvider } from '../redis/redis.provider'
 import type { StorageMigrateManagedCliOptions } from './storage-migrate-managed.helper'
 import {
+  collectReachableKeys,
   describePlanLossOnProjection,
   planObjectCopies,
   rewriteManifestUrls,
@@ -45,8 +47,10 @@ type Services = {
 
 /**
  * Moves a tenant's photos from its own (BYO) storage onto platform managed storage:
- * copies every object, points each manifest at the copies, records them against the managed
- * quota, and switches the tenant's active provider to `managed`. The source storage is left as is.
+ * copies the objects its photo records reach (originals, live photo videos, thumbnails and other
+ * manifest urls - nothing else from the source bucket), points each manifest at the copies,
+ * records them against the managed quota, and switches the tenant's active provider to `managed`.
+ * The source storage is left as is. A run that stops before switching removes what it copied.
  * Rerunning skips objects already copied and manifests already pointing at managed storage.
  */
 export async function handleStorageMigrateManagedCli(options: StorageMigrateManagedCliOptions): Promise<void> {
@@ -156,66 +160,88 @@ async function migrateTenant(tenantId: string, options: StorageMigrateManagedCli
     `${label}Tenant ${options.tenantSlug} (${tenantId}): ${sourceProvider.type} provider "${sourceProvider.name}" -> managed "${managedProvider.name}" (${managedProvider.type}); ${rows.length} photos, ${sourceRows.length} still on the source.`,
   )
 
-  // 1. Copy objects.
+  // 1. Copy the objects photo records reach, and nothing else.
   const [sourceObjects, targetObjects] = await Promise.all([source.listAllFiles(), target.listAllFiles()])
-  const plan = planObjectCopies(sourceObjects, targetObjects)
+  const keyBySourceUrl = new Map<string, string>()
+  for (const object of sourceObjects) {
+    if (object.key) {
+      keyBySourceUrl.set(await Promise.resolve(source.generatePublicUrl(object.key)), object.key)
+    }
+  }
+  const reachableKeys = collectReachableKeys(sourceRows, url => keyBySourceUrl.get(url) ?? null)
+  const plan = planObjectCopies(sourceObjects, targetObjects, reachableKeys)
   logger.info(
-    `${label}Source holds ${sourceObjects.length} objects (${formatBytes(plan.totalBytes)}); ${plan.alreadyPresent.length} already on managed storage, ${plan.toCopy.length} to copy (${formatBytes(plan.bytesToCopy)}).`,
+    `${label}Photo records reach ${reachableKeys.size} of the ${sourceObjects.length} source objects (${formatBytes(plan.totalBytes)}); ${plan.alreadyPresent.length} already on managed storage, ${plan.toCopy.length} to copy (${formatBytes(plan.bytesToCopy)}).`,
   )
-  if (!options.dryRun) {
-    await copyObjects(source, target, plan.toCopy, options.concurrency)
-  }
 
-  // 2. Map every source url to the url of its copy, and every managed url to itself.
-  const copiedObjects = options.dryRun ? sourceObjects : await target.listAllFiles()
-  const copiedSizes = new Map(copiedObjects.map(object => [object.key, object.size ?? null]))
-  const copiedKeys = new Set(copiedSizes.keys())
-  const missingOnTarget = sourceObjects.filter(
-    object => object.key && !object.key.endsWith('/') && !copiedKeys.has(object.key),
-  )
-  if (missingOnTarget.length > 0) {
-    throw new Error(
-      `${missingOnTarget.length} objects are still missing on managed storage, e.g. ${missingOnTarget[0]!.key}. Rerun to retry.`,
-    )
-  }
-  const urlMap = new Map<string, string>()
-  for (const key of copiedKeys) {
-    const targetUrl = await Promise.resolve(target.generatePublicUrl(key))
-    urlMap.set(targetUrl, targetUrl)
-    urlMap.set(await Promise.resolve(source.generatePublicUrl(key)), targetUrl)
-  }
-
-  // 3. Rewrite manifests.
-  const updates: Array<{ row: (typeof rows)[number], manifest: (typeof rows)[number]['manifest'] }> = []
-  const unresolved: string[] = []
-  for (const row of rows) {
-    const result = rewriteManifestUrls(row.manifest.data, url => urlMap.get(url) ?? null)
-    if (result.unresolved.length > 0) {
-      unresolved.push(...result.unresolved.map(url => `${row.photoId}: ${url}`))
-      continue
+  const copiedThisRun: string[] = []
+  let switched = false
+  try {
+    if (!options.dryRun) {
+      await copyObjects(source, target, plan.toCopy, options.concurrency, copiedThisRun)
     }
-    if (result.changed || row.storageProvider !== MANAGED_STORAGE_PROVIDER_ID) {
-      updates.push({ row, manifest: { ...row.manifest, data: result.item } })
+
+    // 2. Map every source url to the url of its copy, and every managed url to itself.
+    const copiedObjects = options.dryRun
+      ? Array.from(reachableKeys, key => ({ key, size: undefined }))
+      : await target.listAllFiles()
+    const copiedSizes = new Map<string, number | null>(
+      copiedObjects.map(object => [object.key, object.size ?? null] as const),
+    )
+    const copiedKeys = new Set(copiedSizes.keys())
+    const missingOnTarget = [...reachableKeys].filter(key => key && !key.endsWith('/') && !copiedKeys.has(key))
+    if (missingOnTarget.length > 0) {
+      throw new Error(
+        `${missingOnTarget.length} objects are still missing on managed storage, e.g. ${missingOnTarget[0]}. Rerun to retry.`,
+      )
     }
-  }
-  if (unresolved.length > 0) {
-    throw new Error(
-      `${unresolved.length} manifest urls have no copied object behind them:\n  ${unresolved.slice(0, 20).join('\n  ')}`,
-    )
-  }
-  logger.info(`${label}${updates.length} photo records to point at managed storage.`)
-  for (const { row, manifest } of updates.slice(0, 3)) {
-    logger.info(`${label}  ${row.photoId}: ${row.manifest.data.originalUrl} -> ${manifest.data.originalUrl}`)
-  }
+    const urlMap = new Map<string, string>()
+    for (const key of copiedKeys) {
+      const targetUrl = await Promise.resolve(target.generatePublicUrl(key))
+      urlMap.set(targetUrl, targetUrl)
+      urlMap.set(await Promise.resolve(source.generatePublicUrl(key)), targetUrl)
+    }
 
-  if (options.dryRun) {
-    logger.info(
-      `${label}Would grant the managed storage plan and set ${STORAGE_ACTIVE_PROVIDER_SETTING_KEY}=managed. No changes made.`,
-    )
-    return
-  }
+    // 3. Rewrite manifests.
+    const updates: Array<{ row: (typeof rows)[number], manifest: (typeof rows)[number]['manifest'] }> = []
+    const unresolved: string[] = []
+    for (const row of rows) {
+      const result = rewriteManifestUrls(row.manifest.data, url => urlMap.get(url) ?? null)
+      if (result.unresolved.length > 0) {
+        unresolved.push(...result.unresolved.map(url => `${row.photoId}: ${url}`))
+        continue
+      }
+      if (result.changed || row.storageProvider !== MANAGED_STORAGE_PROVIDER_ID) {
+        updates.push({ row, manifest: { ...row.manifest, data: result.item } })
+      }
+    }
+    if (unresolved.length > 0) {
+      throw new Error(
+        `${unresolved.length} manifest urls have no copied object behind them:\n  ${unresolved.slice(0, 20).join('\n  ')}`,
+      )
+    }
+    logger.info(`${label}${updates.length} photo records to point at managed storage.`)
+    for (const { row, manifest } of updates.slice(0, 3)) {
+      logger.info(`${label}  ${row.photoId}: ${row.manifest.data.originalUrl} -> ${manifest.data.originalUrl}`)
+    }
 
-  await switchTenantToManaged(tenantId, updates, targetConfig, copiedSizes, services)
+    if (options.dryRun) {
+      logger.info(
+        `${label}Would grant the managed storage plan and set ${STORAGE_ACTIVE_PROVIDER_SETTING_KEY}=managed. No changes made.`,
+      )
+      return
+    }
+
+    await switchTenantToManaged(tenantId, updates, targetConfig, copiedSizes, services, () => {
+      switched = true
+    })
+  }
+  catch (error) {
+    if (!switched && copiedThisRun.length > 0) {
+      await discardCopies(target, copiedThisRun)
+    }
+    throw error
+  }
   logger.info(
     `Tenant ${options.tenantSlug} now serves ${rows.length} photos from managed storage. The source storage was not touched.`,
   )
@@ -227,9 +253,11 @@ async function switchTenantToManaged(
   targetConfig: ManagedStorageConfig,
   copiedSizes: Map<string, number | null>,
   services: Services,
+  onSwitched: () => void,
 ) {
   const { db, settings, photoStorage, manifestSync, managedStorage, billingEntitlements } = services
   const now = new Date().toISOString()
+  const providerKey = targetConfig.providerKey ?? targetConfig.upstream.provider
 
   // Managed storage only resolves for a tenant holding a storage plan; projecting grants the default one.
   await billingEntitlements.projectTenant(tenantId)
@@ -244,6 +272,16 @@ async function switchTenantToManaged(
         .returning()
       if (updated)
         saved.push(updated)
+      // The quota references commit with the rows that now point at managed storage.
+      await recordReferencesOn(
+        tx as unknown as DrizzleDb,
+        row,
+        tenantId,
+        providerKey,
+        targetConfig,
+        copiedSizes,
+        managedStorage,
+      )
     }
     return await manifestSync.recordDraftsOn(
       tx,
@@ -251,38 +289,11 @@ async function switchTenantToManaged(
       saved.map(record => ({ operation: 'upsert' as const, record, publicUrl: record.manifest.data.originalUrl })),
     )
   })
+  onSwitched()
   manifestSync.emitChanged(tenantId, changes)
 
   await settings.set(STORAGE_ACTIVE_PROVIDER_SETTING_KEY, MANAGED_STORAGE_PROVIDER_ID, { tenantId, isSensitive: false })
 
-  const providerKey = targetConfig.providerKey ?? targetConfig.upstream.provider
-  for (const { row } of updates) {
-    const { data } = row.manifest
-    const references = [
-      { storageKey: row.storageKey, size: row.size, referenceType: 'photo.asset' },
-      ...(data.video?.type === 'live-photo'
-        ? [
-            {
-              storageKey: data.video.s3Key,
-              size: copiedSizes.get(data.video.s3Key) ?? null,
-              referenceType: 'photo.asset.video',
-            },
-          ]
-        : []),
-    ]
-    for (const reference of references) {
-      await managedStorage.upsertFileReference({
-        tenantId,
-        providerKey,
-        storageProvider: targetConfig.upstream.provider,
-        storageKey: reference.storageKey,
-        size: reference.size ?? null,
-        contentType: inferContentTypeFromKey(reference.storageKey) ?? null,
-        referenceType: reference.referenceType,
-        referenceId: data.id,
-      })
-    }
-  }
   const usage = await managedStorage.getUsageTotals(providerKey, tenantId)
   await managedStorage.recordUsageSnapshot({
     tenantId,
@@ -299,11 +310,51 @@ async function switchTenantToManaged(
   }
 }
 
+async function recordReferencesOn(
+  executor: DrizzleDb,
+  row: typeof photoAssets.$inferSelect,
+  tenantId: string,
+  providerKey: string,
+  targetConfig: ManagedStorageConfig,
+  copiedSizes: Map<string, number | null>,
+  managedStorage: ManagedStorageService,
+) {
+  const { data } = row.manifest
+  const references = [
+    { storageKey: row.storageKey, size: row.size, referenceType: 'photo.asset' },
+    ...(data.video?.type === 'live-photo'
+      ? [
+          {
+            storageKey: data.video.s3Key,
+            size: copiedSizes.get(data.video.s3Key) ?? null,
+            referenceType: 'photo.asset.video',
+          },
+        ]
+      : []),
+  ]
+  for (const reference of references) {
+    await managedStorage.upsertFileReference(
+      {
+        tenantId,
+        providerKey,
+        storageProvider: targetConfig.upstream.provider,
+        storageKey: reference.storageKey,
+        size: reference.size ?? null,
+        contentType: inferContentTypeFromKey(reference.storageKey) ?? null,
+        referenceType: reference.referenceType,
+        referenceId: data.id,
+      },
+      executor,
+    )
+  }
+}
+
 async function copyObjects(
   source: StorageProvider,
   target: StorageProvider,
   objects: StorageObject[],
   concurrency: number,
+  copied: string[],
 ) {
   let done = 0
   let next = 0
@@ -316,6 +367,7 @@ async function copyObjects(
         if (!buffer)
           throw new Error('not found on source')
         await target.uploadFile(object.key, buffer, { contentType: inferContentTypeFromKey(object.key) })
+        copied.push(object.key)
       }
       catch (error) {
         failures.push(`${object.key}: ${String(error)}`)
@@ -330,6 +382,27 @@ async function copyObjects(
   if (failures.length > 0) {
     throw new Error(
       `${failures.length} objects failed to copy. Rerun to retry:\n  ${failures.slice(0, 20).join('\n  ')}`,
+    )
+  }
+}
+
+/** Removes what an aborted run copied, so it does not stay on managed storage without a record. */
+async function discardCopies(target: StorageProvider, keys: readonly string[]) {
+  const leftovers: string[] = []
+  for (const key of keys) {
+    try {
+      await target.deleteFile(key)
+    }
+    catch (error) {
+      leftovers.push(`${key}: ${String(error)}`)
+    }
+  }
+  logger.warn(
+    `Migration stopped before switching; removed ${keys.length - leftovers.length} of ${keys.length} objects it copied.`,
+  )
+  if (leftovers.length > 0) {
+    logger.error(
+      `${leftovers.length} copied objects could not be removed from managed storage and have no record; delete them or rerun:\n  ${leftovers.join('\n  ')}`,
     )
   }
 }

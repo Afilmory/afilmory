@@ -2,6 +2,7 @@ import type { PhotoManifestItem } from '@afilmory/builder'
 import { describe, expect, it } from 'vitest'
 
 import {
+  collectReachableKeys,
   describePlanLossOnProjection,
   parseStorageMigrateManagedCliArgs,
   planObjectCopies,
@@ -101,12 +102,61 @@ describe('planObjectCopies', () => {
         { key: 'a.jpg', size: 10 },
         { key: 'b.jpg', size: 5 },
       ],
+      new Set(['a.jpg', 'b.jpg', 'c.jpg']),
     )
 
     expect(plan.toCopy.map(object => object.key)).toEqual(['b.jpg', 'c.jpg'])
     expect(plan.alreadyPresent.map(object => object.key)).toEqual(['a.jpg'])
     expect(plan.bytesToCopy).toBe(50)
     expect(plan.totalBytes).toBe(60)
+  })
+})
+
+describe('planObjectCopies only copies what a photo record reaches', () => {
+  it('leaves source objects no record points at on the source', () => {
+    const plan = planObjectCopies(
+      [
+        { key: 'a.jpg', size: 10 },
+        { key: 'orphan.jpg', size: 20 },
+        { key: '.afilmory/thumbnails/deleted-photo.jpg', size: 1 },
+      ],
+      [],
+      new Set(['a.jpg']),
+    )
+
+    expect(plan.toCopy.map(object => object.key)).toEqual(['a.jpg'])
+    expect(plan.totalBytes).toBe(10)
+  })
+
+  it('still copies a record\'s object that a capped source listing did not include', () => {
+    const plan = planObjectCopies([{ key: 'a.jpg', size: 10 }], [], new Set(['a.jpg', 'late.jpg']))
+
+    expect(plan.toCopy.map(object => object.key)).toEqual(['a.jpg', 'late.jpg'])
+  })
+})
+
+describe('collectReachableKeys', () => {
+  it('collects the original, the live photo video and every object a manifest url names', () => {
+    const urls = new Map([
+      [`${SOURCE}/.afilmory/thumbnails/IMG_1.jpg`, '.afilmory/thumbnails/IMG_1.jpg'],
+      [`${SOURCE}/IMG_1.jpg`, 'IMG_1.jpg'],
+    ])
+    const keys = collectReachableKeys(
+      [
+        {
+          storageKey: 'IMG_1.jpg',
+          manifest: {
+            version: 'v10',
+            data: item({
+              video: { type: 'live-photo', s3Key: 'IMG_1.mov', videoUrl: `${SOURCE}/IMG_1.mov` },
+            }),
+          },
+        },
+      ],
+      url => urls.get(url) ?? null,
+    )
+
+    expect([...keys].sort()).toEqual(['.afilmory/thumbnails/IMG_1.jpg', 'IMG_1.jpg', 'IMG_1.mov'])
   })
 })
 

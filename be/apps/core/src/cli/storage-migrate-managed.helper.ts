@@ -1,4 +1,5 @@
 import type { PhotoManifestItem, StorageObject } from '@afilmory/builder'
+import type { PhotoAssetManifest } from '@afilmory/db'
 
 export const STORAGE_MIGRATE_MANAGED_COMMAND = 'storage:migrate-managed'
 const DEFAULT_CONCURRENCY = 4
@@ -70,18 +71,29 @@ export interface ObjectCopyPlan {
   totalBytes: number
 }
 
-/** Folder markers carry no data, and a target object with the same size is taken as already copied. */
-export function planObjectCopies(source: readonly StorageObject[], target: readonly StorageObject[]): ObjectCopyPlan {
+/**
+ * Copies only what a photo record reaches (`reachableKeys`): orphans and leftovers on the source
+ * would otherwise land on managed storage with no record and no quota reference, never to be
+ * deleted. A reachable key missing from a capped source listing is still copied. Folder markers
+ * carry no data, and a target object with the same size is taken as already copied.
+ */
+export function planObjectCopies(
+  source: readonly StorageObject[],
+  target: readonly StorageObject[],
+  reachableKeys: ReadonlySet<string>,
+): ObjectCopyPlan {
   const targetSizes = new Map(target.map(object => [object.key, object.size]))
+  const sourceByKey = new Map(source.map(object => [object.key, object]))
   const plan: ObjectCopyPlan = { toCopy: [], alreadyPresent: [], bytesToCopy: 0, totalBytes: 0 }
 
-  for (const object of source) {
-    if (!object.key || object.key.endsWith('/')) {
+  for (const key of reachableKeys) {
+    if (!key || key.endsWith('/')) {
       continue
     }
+    const object = sourceByKey.get(key) ?? { key }
     plan.totalBytes += object.size ?? 0
-    const targetSize = targetSizes.get(object.key)
-    if (targetSize !== undefined && targetSize === object.size) {
+    const targetSize = targetSizes.get(key)
+    if (targetSize !== undefined && object.size !== undefined && targetSize === object.size) {
       plan.alreadyPresent.push(object)
     }
     else {
@@ -91,6 +103,35 @@ export function planObjectCopies(source: readonly StorageObject[], target: reado
   }
 
   return plan
+}
+
+/**
+ * Every source key a photo record reaches: its original, its live photo video, and the object
+ * behind each url its manifest holds (thumbnail, OG image). `keyOfUrl` maps a source url to its key.
+ */
+export function collectReachableKeys(
+  rows: ReadonlyArray<{ storageKey: string, manifest: PhotoAssetManifest }>,
+  keyOfUrl: (url: string) => string | null,
+): Set<string> {
+  const keys = new Set<string>()
+  for (const row of rows) {
+    keys.add(row.storageKey)
+    const { data } = row.manifest
+    const urls = [data.originalUrl, data.thumbnailUrl, data.ogImageUrl]
+    if (data.video?.type === 'live-photo') {
+      if (data.video.s3Key) {
+        keys.add(data.video.s3Key)
+      }
+      urls.push(data.video.videoUrl)
+    }
+    for (const url of urls) {
+      const key = url ? keyOfUrl(url) : null
+      if (key) {
+        keys.add(key)
+      }
+    }
+  }
+  return keys
 }
 
 export interface ManifestUrlRewrite {
