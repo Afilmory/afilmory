@@ -1,3 +1,5 @@
+import process from 'node:process'
+
 import { AllowPlaceholderTenant } from '@core/decorators/allow-placeholder.decorator'
 import { SkipTenantGuard } from '@core/decorators/skip-tenant.decorator'
 import { ContextParam, Controller, createZodSchemaDto, Get, Param, Query } from '@tsuki-hono/common'
@@ -26,7 +28,7 @@ export class StaticWebController extends StaticBaseController {
   @SkipTenantGuard()
   @AllowPlaceholderTenant()
   async getStaticWebIndex(@ContextParam() context: Context, @Query() query: StaticWebDto) {
-    if (query.dev) {
+    if (query.dev && process.env.NODE_ENV === 'development') {
       return await this.serveDev(context, query.dev.toString())
     }
 
