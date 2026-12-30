@@ -12,6 +12,7 @@ import { AUTH_SESSION_QUERY_KEY } from '~/modules/auth/api/session'
 import { authClient } from '~/modules/auth/auth-client'
 import type { BillingPlanSummary } from '~/modules/billing'
 import { useTenantPlanQuery } from '~/modules/billing'
+import { PlanUsageSection } from '~/modules/billing/components/usage/PlanUsageSection'
 import { buildCheckoutSuccessUrl } from '~/modules/billing/creem-utils'
 import { formatBytes } from '~/modules/photos/components/library/photo-upload/utils'
 import { PhotoPackSection } from '~/modules/storage-plans'
@@ -115,6 +116,7 @@ export function Component() {
   return (
     <MainPageLayout title={t(planI18nKeys.pageTitle)} description={t(planI18nKeys.pageDescription)}>
       <div className="space-y-6">
+        <PlanUsageSection />
         {planQuery.isError && (
           <div className="text-red text-sm">
             {t(planI18nKeys.errorLoadPrefix)}

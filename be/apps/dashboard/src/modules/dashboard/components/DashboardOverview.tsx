@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 
 import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
 import { MainPageLayout } from '~/components/layouts/MainPageLayout'
+import { PlanUsageSummary } from '~/modules/billing/components/usage/PlanUsageSummary'
 
 import { useDashboardOverviewQuery } from '../hooks'
 import type { DashboardRecentActivityItem } from '../types'
@@ -122,8 +123,12 @@ function createFormatters(locale: string): NumberFormatters {
 }
 
 function formatCompactNumber(value: number, formatter: Intl.NumberFormat) {
-  if (!Number.isFinite(value)) return '--'
-  if (value === 0) return '0'
+  if (!Number.isFinite(value)) {
+    return '--'
+  }
+  if (value === 0) {
+    return '0'
+  }
   return formatter.format(value)
 }
 
@@ -133,7 +138,9 @@ function formatRelativeTimeValue(
   dateFormatter: Intl.DateTimeFormat,
   fallback: string,
 ) {
-  if (!iso) return fallback
+  if (!iso) {
+    return fallback
+  }
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) {
     return fallback
@@ -151,9 +158,13 @@ function formatRelativeTimeValue(
 }
 
 function formatTakenAtValue(iso: string | null, dateFormatter: Intl.DateTimeFormat) {
-  if (!iso) return null
+  if (!iso) {
+    return null
+  }
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
+  if (Number.isNaN(date.getTime())) {
+    return null
+  }
   return dateFormatter.format(date)
 }
 
@@ -178,7 +189,7 @@ const STATUS_META = {
   },
 } satisfies Record<
   DashboardRecentActivityItem['syncStatus'],
-  { labelKey: I18nKeys; barClass: string; dotClass: string; badgeClass: string }
+  { labelKey: I18nKeys, barClass: string, dotClass: string, badgeClass: string }
 >
 
 const EMPTY_STATS = {
@@ -290,7 +301,7 @@ function ActivityList({ items, formatRelativeTime, formatTakenAt, formatBytesLab
                   </div>
                   {item.tags.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {item.tags.map((tag) => (
+                      {item.tags.map(tag => (
                         <span key={tag} className="bg-accent/10 text-accent rounded-full px-2 py-0.5 text-[10px]">
                           {tag}
                         </span>
@@ -391,7 +402,7 @@ export function DashboardOverview() {
       <div className="space-y-4 sm:space-y-5">
         <div className="grid gap-3 sm:gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
           {isLoading
-            ? Array.from({ length: 4 }, (_, i) => `skeleton-${i}`).map((key) => <StatSkeleton key={key} />)
+            ? Array.from({ length: 4 }, (_, i) => `skeleton-${i}`).map(key => <StatSkeleton key={key} />)
             : statCards.map((card, index) => (
                 <LinearBorderPanel
                   key={card.key}
@@ -413,6 +424,8 @@ export function DashboardOverview() {
               ))}
         </div>
 
+        <PlanUsageSummary />
+
         <LinearBorderPanel className="bg-background-tertiary/60 relative overflow-hidden px-4 sm:px-5 py-4 sm:py-5">
           <div className="space-y-1 sm:space-y-1.5">
             <h2 className="text-text text-sm sm:text-base font-semibold">{t(overviewI18nKeys.sectionActivityTitle)}</h2>
@@ -425,7 +438,7 @@ export function DashboardOverview() {
 
           {isLoading ? (
             <div className="mt-5 space-y-2.5">
-              {Array.from({ length: 3 }, (_, i) => `activity-skeleton-${i}`).map((key) => (
+              {Array.from({ length: 3 }, (_, i) => `activity-skeleton-${i}`).map(key => (
                 <ActivitySkeleton key={key} />
               ))}
             </div>

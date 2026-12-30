@@ -23,6 +23,29 @@ export interface BillingPlanSummary {
   }
 }
 
+export type BillingQuotaReason = 'storage' | 'monthly_process' | 'library_items' | 'custom_domain'
+
+/** One consumable allowance of the workspace. `limit` null is unlimited. */
+export interface BillingQuotaDimension {
+  reason: BillingQuotaReason
+  used: number
+  limit: number | null
+  unit: 'bytes' | 'count' | 'megabytes'
+  nearingLimit: boolean
+}
+
+/**
+ * GET /billing/overview. `storage` is only among the dimensions while the workspace's photos live
+ * on managed storage; `library_items` has no limit for a workspace on its own storage.
+ */
+export interface BillingOverview {
+  applicationPlan: { id: string, name: string }
+  storagePlan: { id: string, name: string, capacityBytes: number | null } | null
+  managedStorageEnabled: boolean
+  subscriptionProvider: string | null
+  dimensions: BillingQuotaDimension[]
+}
+
 export interface BillingPlanResponse {
   plan: BillingPlanSummary
   availablePlans: BillingPlanSummary[]
