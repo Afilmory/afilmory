@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import type { ImageMetadata } from '@afilmory/typing'
 import * as bmp from '@vingle/bmp-js'
-import heicConvert from 'heic-convert'
+import { decode as decodeHeif } from 'heifer-js'
 import type { Sharp } from 'sharp'
 import sharp from 'sharp'
 
@@ -45,7 +45,7 @@ export async function getImageMetadataWithSharp(sharpInstance: Sharp): Promise<I
   }
 }
 
-// 转换 HEIC/HEIF 格式到 JPEG
+// 转换 HEIC/HEIF 格式到 JPEG。heifer 会应用照片的 ICC（iPhone 是 Display P3），输出已旋转裁剪的 sRGB 像素。
 export async function convertHeicToJpeg(heicBuffer: Buffer): Promise<Buffer> {
   const log = getGlobalLoggers().image
 
@@ -53,17 +53,20 @@ export async function convertHeicToJpeg(heicBuffer: Buffer): Promise<Buffer> {
     log.info(`开始 HEIC/HEIF → JPEG 转换 (${Math.round(heicBuffer.length / 1024)}KB)`)
     const startTime = Date.now()
 
-    const jpegBuffer = await heicConvert({
-      buffer: heicBuffer,
-      format: 'JPEG',
-      quality: 0.95, // 高质量转换
+    const { width, height, data } = await decodeHeif(heicBuffer)
+    const jpegBuffer = await sharp(Buffer.from(data.buffer, data.byteOffset, data.byteLength), {
+      raw: { width, height, channels: 4 },
+      limitInputPixels: false,
     })
+      .removeAlpha()
+      .jpeg({ quality: 95 })
+      .toBuffer()
 
     const duration = Date.now() - startTime
     const outputSizeKB = Math.round(jpegBuffer.byteLength / 1024)
     log.success(`HEIC/HEIF 转换完成 (${outputSizeKB}KB, ${duration}ms)`)
 
-    return Buffer.from(jpegBuffer)
+    return jpegBuffer
   }
   catch (error) {
     log.error('HEIC/HEIF 转换失败：', error)

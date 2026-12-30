@@ -47,6 +47,7 @@
     "drizzle-orm": "^0.45.4",
     "ejs": "7.0.1",
     "heic-convert": "2.1.0",
+    "heifer-js": "1.12.1",
     "hono": "4.13.13",
     "ioredis": "^6.0.0",
     "jose": "6.2.12",
