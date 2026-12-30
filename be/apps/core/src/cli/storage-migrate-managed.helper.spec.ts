@@ -2,6 +2,7 @@ import type { PhotoManifestItem } from '@afilmory/builder'
 import { describe, expect, it } from 'vitest'
 
 import {
+  describePlanLossOnProjection,
   parseStorageMigrateManagedCliArgs,
   planObjectCopies,
   rewriteManifestUrls,
@@ -128,5 +129,16 @@ describe('parseStorageMigrateManagedCliArgs', () => {
 
   it('requires a tenant slug', () => {
     expect(() => parseStorageMigrateManagedCliArgs(['storage:migrate-managed', '--dry-run'])).toThrow('--tenant')
+  })
+})
+
+describe('describePlanLossOnProjection', () => {
+  it('flags a paid or internal plan written straight onto the tenant with no entitlement behind it', () => {
+    expect(describePlanLossOnProjection('friend', [])).toContain('friend')
+  })
+
+  it('allows projecting when an entitlement already carries the plan, or the tenant is on free', () => {
+    expect(describePlanLossOnProjection('friend', ['friend'])).toBeNull()
+    expect(describePlanLossOnProjection('free', [])).toBeNull()
   })
 })

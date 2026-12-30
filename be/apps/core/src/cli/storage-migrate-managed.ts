@@ -1,9 +1,9 @@
 import type { StorageConfig, StorageObject, StorageProvider } from '@afilmory/builder'
 import { StorageFactory } from '@afilmory/builder/storage/index.js'
 import type { ManagedStorageConfig, RemoteStorageConfig } from '@afilmory/builder/storage/interfaces.js'
-import { photoAssets } from '@afilmory/db'
+import { billingEntitlements, photoAssets, tenants } from '@afilmory/db'
 import { createLogger, HttpContext } from '@tsuki-hono/common'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { Context } from 'hono'
 
 import { APP_GLOBAL_PREFIX } from '../app.constants'
@@ -25,6 +25,7 @@ import { TenantService } from '../modules/platform/tenant/tenant.service'
 import { RedisProvider } from '../redis/redis.provider'
 import type { StorageMigrateManagedCliOptions } from './storage-migrate-managed.helper'
 import {
+  describePlanLossOnProjection,
   planObjectCopies,
   rewriteManifestUrls,
   STORAGE_MIGRATE_MANAGED_COMMAND,
@@ -117,6 +118,27 @@ async function migrateTenant(tenantId: string, options: StorageMigrateManagedCli
     throw new Error(
       `Tenant ${options.tenantSlug} has ${sourceRows.length} photos outside managed storage but no active BYO provider to copy them from.`,
     )
+  }
+
+  // The switch projects entitlements to grant the storage plan; refuse before touching anything if
+  // that would silently drop the tenant's application plan.
+  const [tenantRow] = await db.select({ planId: tenants.planId }).from(tenants).where(eq(tenants.id, tenantId))
+  const entitledPlans = await db
+    .select({ value: billingEntitlements.value })
+    .from(billingEntitlements)
+    .where(
+      and(
+        eq(billingEntitlements.tenantId, tenantId),
+        eq(billingEntitlements.kind, 'application_plan'),
+        eq(billingEntitlements.status, 'active'),
+      ),
+    )
+  const planLoss = describePlanLossOnProjection(
+    tenantRow?.planId ?? 'free',
+    entitledPlans.map(row => row.value),
+  )
+  if (planLoss) {
+    throw new Error(planLoss)
   }
 
   const sourceConfig = photoStorage.mapProviderToStorageConfig(sourceProvider)

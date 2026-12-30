@@ -137,3 +137,15 @@ export function rewriteManifestUrls(
 
   return changed ? { item: next, changed, unresolved } : { item, changed, unresolved }
 }
+
+/**
+ * Projecting entitlements rebuilds `tenant.plan_id` from billing_entitlement rows only. A plan set
+ * straight on the tenant (older grants) has no row, so projecting would drop it to free — and a drop
+ * to free also deletes the tenant's custom domains. Returns why projecting is unsafe, or null.
+ */
+export function describePlanLossOnProjection(currentPlanId: string, entitledPlanIds: readonly string[]): string | null {
+  if (currentPlanId === 'free' || entitledPlanIds.includes(currentPlanId)) {
+    return null
+  }
+  return `The tenant is on plan "${currentPlanId}" with no active application_plan entitlement behind it; projecting would drop it to free and delete its custom domains. Grant the plan from the super admin tenant page first, then rerun.`
+}
