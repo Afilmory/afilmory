@@ -182,6 +182,26 @@ export function createSiteSettingUiSchema(t: UiSchemaTFunction): UiSchema<SiteSe
       },
       {
         type: 'section',
+        id: 'site-gallery',
+        title: t('site.sections.gallery.title'),
+        description: t('site.sections.gallery.description'),
+        icon: 'images',
+        children: [
+          {
+            type: 'field',
+            id: 'site-gallery-hide-file-names',
+            title: t('site.sections.gallery.fields.hide-file-names.title'),
+            description: t('site.sections.gallery.fields.hide-file-names.description'),
+            key: 'site.gallery.hideFileNames',
+            component: {
+              type: 'switch',
+            },
+            icon: 'eye-off',
+          },
+        ],
+      },
+      {
+        type: 'section',
         id: 'site-viewer',
         title: t('site.sections.viewer.title'),
         description: t('site.sections.viewer.description'),

@@ -5,6 +5,7 @@ import { m } from 'motion/react'
 import type { FC } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import { showPhotoFileNames } from '~/config'
 import { useMobile } from '~/hooks/useMobile'
 import { nextFrame } from '~/lib/dom'
 import type { PhotoManifest } from '~/types/photo'
@@ -220,9 +221,9 @@ export const GalleryThumbnail: FC<{
                           />
                         </div>
                         {/* Photo info overlay */}
-                        {(photo.title || photo.dateTaken) && (
+                        {((showPhotoFileNames && photo.title) || photo.dateTaken) && (
                           <div className="absolute right-0 bottom-0 left-0 bg-linear-to-t from-black/60 to-transparent p-3">
-                            {photo.title && (
+                            {showPhotoFileNames && photo.title && (
                               <div className="truncate text-sm font-medium text-white">{photo.title}</div>
                             )}
                             {photo.dateTaken && (

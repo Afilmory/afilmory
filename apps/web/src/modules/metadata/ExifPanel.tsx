@@ -11,6 +11,7 @@ import { Fragment, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isExiftoolLoadedAtom } from '~/atoms/app'
+import { showPhotoFileNames } from '~/config'
 import { useMobile } from '~/hooks/useMobile'
 import {
   CarbonIsoOutline,
@@ -171,7 +172,7 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
       <div className={clsxm('flex flex-col', isMobile ? 'gap-3' : 'gap-4')}>
         <ExifSection title={t('exif.basic.info')}>
           <ExifRowGroup>
-            <Row label={t('exif.filename')} value={currentPhoto.title} ellipsis={true} />
+            {showPhotoFileNames && <Row label={t('exif.filename')} value={currentPhoto.title} ellipsis={true} />}
             <Row label={t('exif.format')} value={currentPhoto.format} />
             <Row label={t('exif.dimensions')} value={`${currentPhoto.width} × ${currentPhoto.height}`} />
             <Row label={t('exif.file.size')} value={`${(currentPhoto.size / 1024 / 1024).toFixed(1)}MB`} />

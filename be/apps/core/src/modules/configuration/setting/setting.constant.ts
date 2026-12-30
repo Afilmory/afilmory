@@ -135,6 +135,22 @@ export const DEFAULT_SETTING_DEFINITIONS = {
         })
       }),
   },
+  'site.gallery.hideFileNames': {
+    isSensitive: false,
+    schema: z
+      .string()
+      .trim()
+      .superRefine((value, ctx) => {
+        if (value === '' || value === 'true' || value === 'false') {
+          return
+        }
+
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Hide file names must be true or false',
+        })
+      }),
+  },
   'site.social.twitter': {
     isSensitive: false,
     schema: z.string().trim(),

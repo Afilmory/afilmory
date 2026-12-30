@@ -5,6 +5,7 @@ import { m } from 'motion/react'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { showPhotoFileNames } from '~/config'
 import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
 import {
   CarbonIsoOutline,
@@ -17,7 +18,7 @@ import { ImageLoaderManager } from '~/lib/image-loader-manager'
 import { formatExifData } from '~/modules/metadata'
 import type { PhotoManifest } from '~/types/photo'
 
-export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; width: number }) => {
+export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest, width: number }) => {
   const photos = useContextPhotos()
   const photoViewer = usePhotoViewer()
   const { t } = useTranslation()
@@ -44,10 +45,10 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
   }
 
   const handleClick = () => {
-    const photoIndex = photos.findIndex((photo) => photo.id === data.id)
+    const photoIndex = photos.findIndex(photo => photo.id === data.id)
     if (photoIndex !== -1) {
-      const triggerEl =
-        imageRef.current?.parentElement instanceof HTMLElement ? imageRef.current.parentElement : imageRef.current
+      const triggerEl
+        = imageRef.current?.parentElement instanceof HTMLElement ? imageRef.current.parentElement : imageRef.current
 
       photoViewer.openViewer(photoIndex, triggerEl ?? undefined)
     }
@@ -89,12 +90,14 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
             size: video.size,
             presentationTimestamp: video.presentationTimestamp,
           }
-        } else if (video.type === 'live-photo') {
+        }
+        else if (video.type === 'live-photo') {
           videoSource = {
             type: 'live-photo',
             videoUrl: video.videoUrl,
           }
-        } else {
+        }
+        else {
           videoSource = { type: 'none' }
         }
 
@@ -102,10 +105,12 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
           await imageLoaderManager.processVideo(videoSource, videoRef.current!)
           setLivePhotoVideoLoaded(true)
         }
-      } catch (videoError) {
+      }
+      catch (videoError) {
         console.error('Failed to process video:', videoError)
         setVideoConversionError(videoError)
-      } finally {
+      }
+      finally {
         setIsConvertingVideo(false)
       }
     }
@@ -189,7 +194,7 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
           src={data.thumbnailUrl}
           alt={data.title}
           loading="lazy"
-          className={'absolute inset-0 h-full w-full object-cover duration-300 group-hover:scale-105'}
+          className="absolute inset-0 h-full w-full object-cover duration-300 group-hover:scale-105"
           onLoad={handleImageLoad}
           onError={handleImageError}
         />
@@ -239,7 +244,7 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
               <i className="i-mingcute-live-photo-line size-4 shrink-0" />
               <span className="mr-1 shrink-0">{t('photo.live.badge')}</span>
               {videoConvertionError ? (
-                <span className={'bg-warning/20 ml-0.5 rounded px-1 text-xs'}>
+                <span className="bg-warning/20 ml-0.5 rounded px-1 text-xs">
                   <div
                     className="text-yellow w-3 text-center font-bold"
                     title={(videoConvertionError as Error).message}
@@ -263,7 +268,9 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
           <div className="absolute inset-x-0 bottom-0 p-4 pb-0 text-white">
             {/* 基本信息和标签 section */}
             <div className="mb-3 **:duration-300">
-              <h3 className="mb-2 truncate text-sm font-medium opacity-0 group-hover:opacity-100">{data.title}</h3>
+              {showPhotoFileNames && (
+                <h3 className="mb-2 truncate text-sm font-medium opacity-0 group-hover:opacity-100">{data.title}</h3>
+              )}
               {data.description && (
                 <p className="mb-2 line-clamp-2 text-sm text-white/80 opacity-0 group-hover:opacity-100">
                   {data.description}
@@ -275,16 +282,22 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
                 <span>{data.format}</span>
                 <span>•</span>
                 <span>
-                  {data.width} × {data.height}
+                  {data.width}
+                  {' '}
+                  ×
+                  {data.height}
                 </span>
                 <span>•</span>
-                <span>{(data.size / 1024 / 1024).toFixed(1)}MB</span>
+                <span>
+                  {(data.size / 1024 / 1024).toFixed(1)}
+                  MB
+                </span>
               </div>
 
               {/* Tags */}
               {data.tags && data.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {data.tags.map((tag) => (
+                  {data.tags.map(tag => (
                     <span
                       key={tag}
                       className="rounded-full bg-white/20 px-2 py-0.5 text-xs text-white/90 opacity-0 backdrop-blur-sm group-hover:opacity-100"
@@ -302,7 +315,10 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
                 {exifData.focalLength35mm && (
                   <div className="flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-1 opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
                     <StreamlineImageAccessoriesLensesPhotosCameraShutterPicturePhotographyPicturesPhotoLens className="text-white/70" />
-                    <span className="text-white/90">{exifData.focalLength35mm}mm</span>
+                    <span className="text-white/90">
+                      {exifData.focalLength35mm}
+                      mm
+                    </span>
                   </div>
                 )}
 
@@ -323,7 +339,10 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest; wi
                 {exifData.iso && (
                   <div className="flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-1 opacity-0 backdrop-blur-md transition-opacity duration-300 group-hover:opacity-100">
                     <CarbonIsoOutline className="text-white/70" />
-                    <span className="text-white/90">ISO {exifData.iso}</span>
+                    <span className="text-white/90">
+                      ISO
+                      {exifData.iso}
+                    </span>
                   </div>
                 )}
               </div>

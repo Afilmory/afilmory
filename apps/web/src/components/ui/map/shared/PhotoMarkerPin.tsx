@@ -3,6 +3,8 @@ import { m } from 'motion/react'
 import { Marker } from 'react-map-gl/maplibre'
 import { Link } from 'react-router'
 
+import { showPhotoFileNames } from '~/config'
+
 import { resolvePhotoMarkerCardBehavior } from './photo-marker-card-behavior'
 import type { PhotoMarkerPinProps } from './types'
 
@@ -156,8 +158,10 @@ const PhotoMarkerCardContent = ({
         target="_blank"
         className="group/link hover:text-blue flex items-center gap-2 transition-colors"
       >
-        <h3 className="text-text flex-1 truncate text-sm font-semibold" title={marker.photo.title || marker.photo.id}>
-          {marker.photo.title || marker.photo.id}
+        <h3 className="text-text flex-1 truncate text-sm font-semibold">
+          {showPhotoFileNames
+            ? marker.photo.title || marker.photo.id
+            : new Date(marker.photo.dateTaken).toLocaleDateString()}
         </h3>
         <i className="i-mingcute-arrow-right-line text-text-secondary transition-transform group-hover/link:translate-x-0.5" />
       </Link>

@@ -96,6 +96,11 @@ export class SiteSettingService {
       config.viewer = viewer
     }
 
+    const gallery = buildGalleryConfig(values)
+    if (gallery) {
+      config.gallery = gallery
+    }
+
     const resolvedAuthor = await this.resolveAuthorFromTenant(config.name)
     if (resolvedAuthor) {
       config.author = resolvedAuthor
@@ -357,6 +362,7 @@ interface SiteConfig {
   accentColor: string
   author: SiteConfigAuthor
   viewer?: SiteConfigViewer
+  gallery?: { hideFileNames?: boolean }
   social?: SiteConfigSocial
   feed?: SiteConfigFeed
   map?: SiteConfigMapProviders
@@ -455,6 +461,12 @@ function normalizeMapProjection(value: string | null | undefined): SiteConfig['m
   }
 
   return undefined
+}
+
+export function buildGalleryConfig(values: SiteSettingValueMap): SiteConfig['gallery'] | undefined {
+  return normalizeStringToUndefined(values['site.gallery.hideFileNames']) === 'true'
+    ? { hideFileNames: true }
+    : undefined
 }
 
 function buildViewerConfig(values: SiteSettingValueMap): SiteConfigViewer | undefined {

@@ -173,6 +173,17 @@ const enUiSchema = {
           },
         },
       },
+      gallery: {
+        title: 'Gallery',
+        description: 'Choose what visitors see on each photo.',
+        fields: {
+          'hide-file-names': {
+            title: 'Hide file names',
+            description:
+              'Photo titles come from file names. Turn this on to keep names like IMG_1234 off the photo cards, the viewer and the map.',
+          },
+        },
+      },
       viewer: {
         title: 'Viewer regions',
         description: 'Control how labels are positioned for regions detected in a photo.',

@@ -172,6 +172,16 @@ const zhCnUiSchema = {
           },
         },
       },
+      gallery: {
+        title: '图库',
+        description: '选择访客在每张照片上看到的内容。',
+        fields: {
+          'hide-file-names': {
+            title: '隐藏文件名',
+            description: '照片标题来自文件名。开启后，照片卡片、查看器和地图上不再显示 IMG_1234 这类名字。',
+          },
+        },
+      },
       viewer: {
         title: '查看器区域',
         description: '控制照片中标记区域的标签位置。',

@@ -9,6 +9,7 @@ export const SITE_SETTING_KEYS = [
   'site.url',
   'site.accentColor',
   'site.viewer.regions.labelPlacement',
+  'site.gallery.hideFileNames',
   'site.social.twitter',
   'site.social.github',
   'site.feed.folo.challenge.feedId',

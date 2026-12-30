@@ -9,6 +9,7 @@ export interface SiteConfig {
   url: string
   accentColor: string
   viewer?: ViewerConfig
+  gallery?: GalleryConfig
   author: Author
   social?: Social
   feed?: Feed
@@ -19,6 +20,11 @@ export interface SiteConfig {
   telemetry?: {
     vibeloft?: boolean
   }
+}
+
+interface GalleryConfig {
+  /** Photo titles come from file names; hide them on cards, the viewer and the map. */
+  hideFileNames?: boolean
 }
 
 /**

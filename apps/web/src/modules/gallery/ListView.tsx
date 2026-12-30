@@ -16,6 +16,7 @@ import {
 import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { showPhotoFileNames } from '~/config'
 import { useMobile } from '~/hooks/useMobile'
 import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
 import { formatExifData } from '~/modules/metadata'
@@ -176,7 +177,9 @@ const PhotoCard = ({ photo }: { photo: PhotoManifest }) => {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden py-1 lg:h-full">
         {/* 标题和基本信息 */}
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <h3 className="mb-1.5 text-sm font-semibold text-white lg:text-base">{photo.title}</h3>
+          {showPhotoFileNames && (
+            <h3 className="mb-1.5 text-sm font-semibold text-white lg:text-base">{photo.title}</h3>
+          )}
 
           {/* 元数据行 */}
           <div className="space-y-1.5 text-[11px] leading-tight text-white/60 lg:text-xs">

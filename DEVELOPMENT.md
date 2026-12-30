@@ -108,6 +108,7 @@ Notes:
 - `map`: map providers, e.g. `["maplibre"]`
 - `mapStyle`: `builtin` or provider-specific style
 - `mapProjection`: `globe` or `mercator`
+- `gallery.hideFileNames`: `true` hides photo titles (taken from file names) on cards, the viewer and the map
 
 ## Common Commands
 
