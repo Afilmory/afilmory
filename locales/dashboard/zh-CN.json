@@ -551,7 +551,7 @@
   "plan.portal.loading": "打开中…",
   "plan.portal.manage": "管理订阅",
   "plan.quotas.label.customDomainLimit": "自定义域名",
-  "plan.quotas.label.libraryItemLimit": "图库容量",
+  "plan.quotas.label.libraryItemLimit": "托管存储照片数",
   "plan.quotas.label.maxSyncObjectSizeMb": "同步素材大小",
   "plan.quotas.label.maxUploadSizeMb": "单次上传大小",
   "plan.quotas.label.monthlyAssetProcessLimit": "每月可新增照片",

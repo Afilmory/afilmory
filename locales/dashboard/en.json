@@ -603,7 +603,7 @@
   "plan.portal.loading": "Opening…",
   "plan.portal.manage": "Manage Subscription",
   "plan.quotas.label.customDomainLimit": "Custom domains",
-  "plan.quotas.label.libraryItemLimit": "Library capacity",
+  "plan.quotas.label.libraryItemLimit": "Photos on managed storage",
   "plan.quotas.label.maxSyncObjectSizeMb": "Sync object size",
   "plan.quotas.label.maxUploadSizeMb": "Upload size",
   "plan.quotas.label.monthlyAssetProcessLimit": "Monthly processed photos",
