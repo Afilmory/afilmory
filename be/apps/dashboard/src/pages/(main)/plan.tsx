@@ -297,7 +297,11 @@ function PlanCard({
           <li className="flex items-center justify-between text-sm">
             <span className="text-text-tertiary">{t(planI18nKeys.quotaStorage)}</span>
             <span className="text-text font-medium">
-              {plan.storageBytes === null ? t(planI18nKeys.quotaUnlimited) : formatBytes(plan.storageBytes)}
+              {plan.storageBytes === null
+                ? t(planI18nKeys.quotaUnlimited)
+                : plan.storageBytes === 0
+                  ? t('plan.usage.status.not-included')
+                  : formatBytes(plan.storageBytes)}
             </span>
           </li>
         )}
