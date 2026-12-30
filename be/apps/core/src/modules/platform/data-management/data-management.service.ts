@@ -14,10 +14,7 @@ import {
 import { DbAccessor } from '@core/database/database.provider'
 import { BizException, ErrorCode } from '@core/errors'
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
-import { ManifestSyncService } from '@core/modules/content/manifest-sync/manifest-sync.service'
 import { PhotoStorageService } from '@core/modules/content/photo/storage/photo-storage.service'
-import { BILLING_USAGE_EVENT } from '@core/modules/platform/billing/usage/billing-usage.constants'
-import { BillingUsageService } from '@core/modules/platform/billing/usage/billing-usage.service'
 import { ROOT_TENANT_SLUG } from '@core/modules/platform/tenant/tenant.constants'
 import { requireTenantContext } from '@core/modules/platform/tenant/tenant.context'
 import { eq } from 'drizzle-orm'
@@ -27,37 +24,9 @@ import { injectable } from 'tsyringe'
 export class DataManagementService {
   constructor(
     private readonly dbAccessor: DbAccessor,
-    private readonly billingUsageService: BillingUsageService,
     private readonly systemSettingService: SystemSettingService,
     private readonly photoStorageService: PhotoStorageService,
-    private readonly manifestSyncService: ManifestSyncService,
   ) {}
-
-  async clearPhotoAssetRecords(): Promise<{ deleted: number }> {
-    const tenant = requireTenantContext()
-    const db = this.dbAccessor.get()
-
-    const deletedRecords = await db
-      .delete(photoAssets)
-      .where(eq(photoAssets.tenantId, tenant.tenant.id))
-      .returning({ id: photoAssets.id, photoId: photoAssets.photoId })
-
-    if (deletedRecords.length > 0) {
-      await this.manifestSyncService.recordDeletes(tenant.tenant.id, deletedRecords)
-      await this.billingUsageService.recordEvent({
-        eventType: BILLING_USAGE_EVENT.PHOTO_ASSET_DELETED,
-        quantity: -deletedRecords.length,
-        metadata: {
-          count: deletedRecords.length,
-          source: 'tenant-management.clear-photo-assets',
-        },
-      })
-    }
-
-    return {
-      deleted: deletedRecords.length,
-    }
-  }
 
   async deleteTenantAccount(): Promise<{ deletedTenantId: string }> {
     const tenant = requireTenantContext()

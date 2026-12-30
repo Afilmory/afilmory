@@ -1,13 +1,13 @@
 import { Button, Prompt } from '@afilmory/ui'
 import { clsxm } from '@afilmory/utils'
-import { DatabaseIcon, RadiationIcon, TriangleAlertIcon } from 'lucide-react'
+import { DatabaseIcon, RadiationIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
 import { usePhotoAssetSummaryQuery } from '~/modules/photos/hooks'
 
-import { useDeleteTenantAccountMutation, useTruncatePhotoAssetsMutation } from '../hooks'
+import { useDeleteTenantAccountMutation } from '../hooks'
 
 const SUMMARY_PLACEHOLDER = {
   total: 0,
@@ -55,20 +55,6 @@ const dataManagementKeys = {
     description: 'data-management.summary.description',
     error: 'data-management.summary.error',
   },
-  truncate: {
-    badge: 'data-management.truncate.badge',
-    title: 'data-management.truncate.title',
-    description: 'data-management.truncate.description',
-    note: 'data-management.truncate.note',
-    button: 'data-management.truncate.button',
-    loading: 'data-management.truncate.loading',
-    prompt: {
-      title: 'data-management.truncate.prompt.title',
-      description: 'data-management.truncate.prompt.description',
-      confirm: 'data-management.truncate.prompt.confirm',
-      cancel: 'data-management.truncate.prompt.cancel',
-    },
-  },
   delete: {
     badge: 'data-management.delete.badge',
     title: 'data-management.delete.title',
@@ -105,20 +91,6 @@ const dataManagementKeys = {
     description: I18nKeys
     error: I18nKeys
   }
-  truncate: {
-    badge: I18nKeys
-    title: I18nKeys
-    description: I18nKeys
-    note: I18nKeys
-    button: I18nKeys
-    loading: I18nKeys
-    prompt: {
-      title: I18nKeys
-      description: I18nKeys
-      confirm: I18nKeys
-      cancel: I18nKeys
-    }
-  }
   delete: {
     badge: I18nKeys
     title: I18nKeys
@@ -126,8 +98,8 @@ const dataManagementKeys = {
     note: I18nKeys
     button: I18nKeys
     loading: I18nKeys
-    promptInitial: { title: I18nKeys; description: I18nKeys; confirm: I18nKeys; cancel: I18nKeys }
-    promptConfirm: { title: I18nKeys; description: I18nKeys; confirm: I18nKeys; cancel: I18nKeys }
+    promptInitial: { title: I18nKeys, description: I18nKeys, confirm: I18nKeys, cancel: I18nKeys }
+    promptConfirm: { title: I18nKeys, description: I18nKeys, confirm: I18nKeys, cancel: I18nKeys }
     promptFinal: {
       title: I18nKeys
       description: I18nKeys
@@ -146,23 +118,7 @@ export function DataManagementPanel() {
   const { t } = useTranslation()
   const summaryQuery = usePhotoAssetSummaryQuery()
   const summary = summaryQuery.data ?? SUMMARY_PLACEHOLDER
-  const truncateMutation = useTruncatePhotoAssetsMutation()
   const deleteTenantMutation = useDeleteTenantAccountMutation()
-
-  const handleTruncate = () => {
-    if (truncateMutation.isPending) {
-      return
-    }
-
-    Prompt.prompt({
-      title: t(dataManagementKeys.truncate.prompt.title),
-      description: t(dataManagementKeys.truncate.prompt.description),
-      variant: 'danger',
-      onConfirmText: t(dataManagementKeys.truncate.prompt.confirm),
-      onCancelText: t(dataManagementKeys.truncate.prompt.cancel),
-      onConfirm: () => truncateMutation.mutateAsync().then(() => {}),
-    })
-  }
 
   const handleDeleteAccount = () => {
     if (deleteTenantMutation.isPending) {
@@ -233,7 +189,7 @@ export function DataManagementPanel() {
             ) : null}
           </div>
           <div className="grid w-full gap-3 sm:gap-4 grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
-            {SUMMARY_STATS.map((stat) => (
+            {SUMMARY_STATS.map(stat => (
               <LinearBorderPanel
                 key={stat.id}
                 className={clsxm(
@@ -254,33 +210,6 @@ export function DataManagementPanel() {
             ))}
           </div>
         </div>
-      </LinearBorderPanel>
-
-      <LinearBorderPanel className="bg-background-secondary/40 p-4 sm:p-6">
-        <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-1.5 sm:space-y-2">
-            <div className="flex items-center gap-1.5 sm:gap-2 text-red">
-              <TriangleAlertIcon className="h-3.5 sm:h-4 w-3.5 sm:w-4" />
-              <span className="text-xs sm:text-sm font-semibold">{t(dataManagementKeys.truncate.badge)}</span>
-            </div>
-            <div>
-              <h4 className="text-text text-base sm:text-lg font-semibold">{t(dataManagementKeys.truncate.title)}</h4>
-              <p className="text-text-secondary text-xs sm:text-sm">{t(dataManagementKeys.truncate.description)}</p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            isLoading={truncateMutation.isPending}
-            loadingText={t(dataManagementKeys.truncate.loading)}
-            onClick={handleTruncate}
-            className="w-full sm:w-auto"
-          >
-            {t(dataManagementKeys.truncate.button)}
-          </Button>
-        </div>
-        <p className="text-text-tertiary mt-3 sm:mt-4 text-[11px] sm:text-xs">{t(dataManagementKeys.truncate.note)}</p>
       </LinearBorderPanel>
 
       <LinearBorderPanel className="bg-red-500/5 p-4 sm:p-6">
