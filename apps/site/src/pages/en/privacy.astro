@@ -5,111 +5,342 @@ import LegalPage from '../../components/LegalPage.astro'
 
 <Base
   title="Privacy Policy · Afilmory"
-  description="Learn how Afilmory collects, uses, publishes, retains, and protects your personal data and photography content."
+  description="Learn how Afilmory collects, uses, stores, shares, and protects your personal information and photography content."
 >
   <LegalPage
     eyebrow="Privacy Policy"
     title="Privacy Policy"
-    description="This policy explains how we collect and process personal data when you use Afilmory websites, mobile apps, public galleries, and related services."
-    updatedAt="August 29, 2026"
+    description="This policy explains how we process personal information when you use Afilmory websites, the iOS app, Studio, public galleries, managed storage, and related services."
+    effectiveAt="December 30, 2026"
+    updatedAt="December 30, 2026"
     locale="en"
     alternateHref="/privacy/"
   >
     <div class="notice">
-      Using Afilmory signifies that you have read and understood this policy. For self-hosted Afilmory instances, the instance operator acts as an independent data controller; their practices are not governed by this policy.
+      This Privacy Policy explains how <strong>Afilmory</strong> (<code>https://afilmory.art</code>), operated by an independent individual developer (“Operator”, “we”, “us”, or “our”), collects, uses, stores, and shares information when you use the Afilmory website, iOS app, Studio workspace, public galleries, managed storage, custom domains, and related services (collectively, the “Service”). For self-hosted Afilmory open-source instances deployed by you or a third party, the instance operator acts as an independent data controller; its practices are not governed by this policy.
+    </div>
+
+    <p>
+      <strong>What changes on December 30, 2026: </strong>we rewrote this policy to describe more fully email-and-password, GitHub, Google, and Apple sign-in data; managed storage and bring-your-own storage; Creem and Apple subscription and transaction data; account activity and security logs; push device tokens; comment, report, and block records; cookies and local storage; third-party providers; account deletion and dormant cleanup; and your privacy rights.
+    </p>
+
+    <div class="notice">
+      <strong>Summary: </strong>we collect information to run Afilmory, enforce plan quotas, keep the Service secure, and improve it (your sign-in details and account profile, photos and content you upload including EXIF and comments, subscription status from Creem or Apple, quota and security logs, and push device tokens). Public gallery content can be viewed by any visitor. We do <strong>not</strong> sell your personal information, and we do <strong>not</strong> use your photos to train AI or machine-learning models.
+    </div>
+
+    <div class="notice">
+      <strong>Language: </strong>in the event of any conflict between the English version of this Privacy Policy and the Chinese version, the English version prevails.
     </div>
 
     <section>
       <h2>1. Information We Collect</h2>
-      <h3>Account & Identity Information</h3>
-      <p>When you create an account or sign in, we process your name, email address, internal user ID, authentication provider details, and session tokens required to maintain security.</p>
 
-      <h3>Content You Submit</h3>
-      <p>To provide gallery, Studio, comment, and interaction features, we process content you upload or create, including:</p>
-      <ul>
-        <li>Photos, videos, Live Photos, and generated thumbnails;</li>
-        <li>EXIF metadata, capture timestamps, camera and lens models, titles, tags, ratings, and site configurations;</li>
-        <li>Comments, replies, emoji reactions, public profile details, and subscription relationships.</li>
-      </ul>
-      <p>Photo metadata may contain precise GPS coordinates. Afilmory does not access your device's real-time location for map display; location data is processed solely when embedded in media files you choose to upload.</p>
-
-      <h3>Device, Notification & Operational Information</h3>
-      <p>When you enable gallery update notifications, we process Apple Push Notification service (APNs) device tokens, notification environments, locale, and subscription bindings. Servers may also log IP addresses, user agents, request timestamps, errors, and security events to operate and protect the service.</p>
-
-      <h3>Purchase Information</h3>
-      <p>Sponsorship in-app purchases are handled by Apple via StoreKit. Transactions are verified and completed on-device; Afilmory servers do not receive or store payment card details or full purchase histories. Apple manages billing records in accordance with its privacy standards.</p>
-    </section>
-
-    <section>
-      <h2>2. How We Use Information</h2>
-      <ul>
-        <li>Create and maintain accounts, Workspaces, authentication sessions, and security;</li>
-        <li>Upload, store, transcode, synchronize, index, and display your photography;</li>
-        <li>Provide public galleries, comments, reactions, subscriptions, and push notifications;</li>
-        <li>Process sponsorship transactions and mitigate fraud or abuse;</li>
-        <li>Troubleshoot technical issues, optimize performance, enforce terms, and fulfill legal duties.</li>
-      </ul>
-      <p><strong>We do not sell personal data, nor do we track users across third-party apps and websites for advertising.</strong></p>
-    </section>
-
-    <section>
-      <h2>3. Public Content & Visibility</h2>
-      <p>When you mark a gallery as public, photographs, metadata, profile details, and public comments within it can be accessed by anyone and indexed by search engines. Please review and remove sensitive metadata or private coordinates before publishing.</p>
-      <p>Private Workspaces, unpublished drafts, and administrative settings are not made public by using public gallery features.</p>
-    </section>
-
-    <section>
-      <h2>4. Information Sharing & Service Providers</h2>
-      <p>We share data strictly to the extent necessary with the following recipients:</p>
-      <ul>
-        <li>Apple: Sign in with Apple, StoreKit, APNs, and App Store distribution;</li>
-        <li>Authentication providers of your choice, such as GitHub or Google;</li>
-        <li>Hosting, database, object storage, CDN, email, and security infrastructure providers;</li>
-        <li>Regulatory, law enforcement, or judicial authorities upon lawful and valid request;</li>
-        <li>Successor entities in the event of restructuring, merger, or asset transfer assuming this policy's obligations.</li>
-      </ul>
-      <p>Third-party service providers processing data on our behalf are bound by contractual confidentiality and security commitments.</p>
-    </section>
-
-    <section>
-      <h2>5. Retention, Deletion & Export</h2>
-      <p>We retain data only as long as necessary to provide the service, resolve disputes, maintain security, or comply with legal requirements. Retention periods depend on data type, Workspace configuration, and backup rotation schedules.</p>
-      <p>You may request account deletion at any time via <strong>Profile → Delete Account</strong> in the app. Deletion removes accounts, Workspace ownership, third-party authentications, and hosted content, subject to limited records retained for fraud prevention or legal compliance. Backups are purged on standard rotation cycles.</p>
-      <p>Additionally, long-inactive free accounts may be subject to cleanup pursuant to Section 9.3 of the <a href="/en/terms/">Terms of Service</a>: deactivated first, then permanently deleted after 14 days. Signing in prior to permanent deletion cancels the scheduled cleanup. See the <a href="/en/account-cleanup/">Account Cleanup Policy</a> for exact thresholds.</p>
-      <p>To request access, correction, export, or deletion of personal data, you may reach out via our contact channels. Identity verification may be required.</p>
-    </section>
-
-    <section>
-      <h2>6. Data Security</h2>
-      <p>We employ transport layer encryption (TLS), access controls, least-privilege principles, and security monitoring to safeguard your data. While no internet service is completely immune to risks, we will notify affected users of any eligible security incidents in accordance with applicable laws.</p>
-    </section>
-
-    <section>
-      <h2>7. Cross-Border Transfers</h2>
-      <p>Afilmory and its service providers may process data outside your country of residence. We implement appropriate organizational, contractual, and technical safeguards to ensure cross-border data transfers comply with applicable privacy regulations.</p>
-    </section>
-
-    <section>
-      <h2>8. Children's Privacy</h2>
-      <p>Afilmory is not intended for children under the age of 13, and we do not knowingly collect personal information from minors. If you become aware that a child has provided us with personal information, please contact us for prompt removal.</p>
-    </section>
-
-    <section>
-      <h2>9. Your Rights & Choices</h2>
-      <p>Depending on your jurisdiction, you may hold rights to access, rectify, delete, restrict processing, port your data, or withdraw consent. You can manage account data, privacy visibility, and notification permissions directly inside the app, or submit requests to us.</p>
-    </section>
-
-    <section>
-      <h2>10. Policy Updates</h2>
-      <p>We may revise this Privacy Policy to reflect feature additions, operational adjustments, or legal obligations. Substantial changes will be communicated on this page or through the app, and the update date at the top of the page will be refreshed accordingly.</p>
-    </section>
-
-    <section>
-      <h2>11. Contact Us</h2>
+      <h3>1.1 Account and Sign-In Information</h3>
       <p>
-        Privacy requests and inquiries can be submitted via the <a href="https://github.com/Afilmory/afilmory/issues/new">Afilmory Support Channel</a>.
-        Please do not disclose passwords, access keys, government identity documents, or unreleased private photos in public issues. For sensitive inquiries, we will arrange private communication channels.
+        When you register or sign in with email and password, we process your email address, display name and username, password hash, email verification status, avatar, internal user ID, account creation time, and account or ban status. We also store the session identifier, IP address, user agent, active workspace, and expiration time used to keep you signed in.
       </p>
+      <p>When you sign in with GitHub, we receive and store:</p>
+      <ul>
+        <li>Your GitHub numeric user ID, GitHub username (<code>login</code>), and avatar URL;</li>
+        <li>Your primary verified email address from GitHub (if available);</li>
+        <li>Authorized scopes and the account and token information needed to maintain or revoke authorization.</li>
+      </ul>
+      <p>When you sign in with Google (OpenID Connect), we receive and store:</p>
+      <ul>
+        <li>Your Google account ID (the <code>sub</code> identifier);</li>
+        <li>Your verified Google email address;</li>
+        <li>Your Google profile picture URL as Google provides it. Your Google profile name may be included in what Google sends, and we may use it as your account display name.</li>
+      </ul>
+      <p>When you sign in with Apple, we receive and store:</p>
+      <ul>
+        <li>Your Apple account identifier (<code>sub</code>);</li>
+        <li>The email address and name Apple shares (if you choose to provide them);</li>
+        <li>An encrypted refresh token used to revoke authorization when you delete your account, an authorization-code hash, and authorization status and revocation timestamps.</li>
+      </ul>
+      <p>
+        For every account we also store the username or handle you use on Afilmory, which sign-in methods are linked to it, account creation and last sign-in times, last active time and surface (web, iOS app, or dashboard), platform role, and access or ban status.
+      </p>
+      <p>
+        We do not store your password in plaintext after sign-in; passwords are stored only as hashes. Tokens returned by sign-in providers are used only to complete sign-in, maintain authorization, or revoke authorization (such as revoking Apple sign-in authorization when you delete your account); Apple refresh tokens are stored encrypted.
+      </p>
+
+      <h3>1.2 User Content You Upload or Publish</h3>
+      <p>When you upload, sync, or publish photos, videos, or Live Photos, or manage a gallery, we store:</p>
+      <ul>
+        <li>Photos, videos, Live Photos, thumbnails, compressed images, blurhash placeholders, and Open Graph share images;</li>
+        <li>EXIF data, capture timestamps, camera and lens information, titles, tags, ratings, site configuration, map coordinates, and other metadata;</li>
+        <li>Comments, replies, emoji reactions, content reports, and user block records;</li>
+        <li>Public gallery profile details, gallery subscription relationships, and file or reference information submitted through the app, API, or sync tasks.</li>
+      </ul>
+      <p>
+        Photo metadata may contain precise GPS coordinates. Afilmory does not access your device’s real-time location for map display; location data is processed only when your chosen media or its metadata contains location information. Location information in a public gallery may be displayed publicly with the photo, so review and remove metadata you do not wish to publish before making it public.
+      </p>
+      <p>
+        If your Workspace uses object storage you configured yourself (bring-your-own storage, such as S3, OSS, COS, B2, or GitHub), photo files are stored in the storage service you configured, and we use the connection credentials you provide to upload, sync, and display them; those credentials are used only to provide the Service and are stored securely. If you use Afilmory managed storage, files are stored in the object storage configured by the Operator, and we record storage keys, sizes, content types, ETags, usage statistics, and file reference information.
+      </p>
+      <p>
+        When you use comments, reactions, reports, or blocking, we process your user ID, comment content, report reason and details, a content snapshot, the reported user’s ID, block relationships, and the IP address and user agent automatically recorded by the server when a comment is submitted, for abuse prevention, moderation, and security.
+      </p>
+
+      <h3>1.3 Billing and Subscription Information</h3>
+      <p>
+        Web paid plans, storage packs, and photo packs are processed by <strong>Creem</strong> as Merchant of Record. We do <strong>not</strong> collect or store your credit card numbers, bank details, or billing address. From Creem’s checkout flow and webhooks, we store only:
+      </p>
+      <ul>
+        <li>Creem customer ID and subscription ID;</li>
+        <li>Product, plan, storage pack, or photo pack identifiers and subscription status (such as active, past due, paused, or cancelled);</li>
+        <li>Current billing period start and end dates and whether the subscription cancels at period end;</li>
+        <li>Webhook event IDs and timestamps for deduplication, and billing-owner user ID and workspace association.</li>
+      </ul>
+      <p>
+        Subscriptions and optional sponsorship items in the iOS app are handled by <strong>Apple</strong> through the App Store and StoreKit. We may receive and verify signed transaction data from Apple, including product ID, transaction ID and original transaction ID, App Account Token, purchase, renewal, and expiration dates, environment (production or sandbox), and revocation or refund status, to synchronize plan entitlements. We do not receive or store full payment card details. Apple retains payment and tax records under its policies.
+      </p>
+
+      <h3>1.4 Usage, Quotas, and Security Logs</h3>
+      <p>To enforce plan quotas, prevent abuse, and keep the Service reliable, we record:</p>
+      <ul>
+        <li>
+          <strong>Aggregate usage metrics: </strong>photo and file counts, managed storage bytes and file counts, monthly photo processing counts, upload or sync file sizes, active days, last active time and surface, app version, and subscription changes;
+        </li>
+        <li>
+          <strong>Account activity events: </strong>event type, time, surface (web, mobile, or dashboard), session ID, app version, and necessary metadata (such as uploads, publishing, comments, reports, and subscription changes) associated with your account or Workspace, used for quotas, security, troubleshooting, and improving the Service;
+        </li>
+        <li>
+          <strong>Infrastructure and error logs: </strong>servers, reverse proxies, edge networks, and error monitoring may temporarily process IP addresses, user agents, request paths, request times, and error diagnostics solely for DDoS protection, rate limiting, debugging, and protecting the Service;
+        </li>
+        <li>
+          <strong>Public view and interaction requests: </strong>views, reactions, and other requests on public galleries may be logged by servers or edge infrastructure for rate limiting, security, and aggregate statistics.
+        </li>
+      </ul>
+
+      <h3>1.5 Product Usage and Analytics</h3>
+      <p>
+        We currently do not use Google Analytics or third-party advertising trackers, and we do not track you across websites. The account activity, quota, and security logs described above are first-party operational data used only to run, protect, manage quotas for, and improve the Service; they are not used for cross-company advertising or to train AI or machine-learning models.
+      </p>
+      <p>
+        The Afilmory website may load Google Fonts, and map features load base tiles from the CARTO map tile service. These third-party requests process technical information necessary for the request, such as your IP address and browser or device type.
+      </p>
+      <p>
+        If we introduce optional product usage analytics or third-party analytics tools in the future, we will update this policy and provide an opt-out where applicable.
+      </p>
+
+      <h3>1.6 Push Notifications and Device Information</h3>
+      <p>
+        When you subscribe to a public gallery and enable notifications, we process the Apple Push Notification service (APNs) device token, notification environment, locale, app version, subscription relationship, device enabled status, and last-seen time to send you updates for galleries you subscribe to. You can disable notifications in system settings.
+      </p>
+      <p>
+        The iOS app may also store your sign-in session and app state in the system Keychain or App Group and cache images and interface data locally on your device for offline access and performance.
+      </p>
+    </section>
+
+    <section>
+      <h2>2. Cookies and Local Storage</h2>
+      <p>Afilmory sets only essential first-party cookies and currently uses no third-party advertising cookies. The main cookies are:</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Cookie</th>
+              <th scope="col">Purpose</th>
+              <th scope="col">Duration</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <code>__Secure-afilmory-tenant.session_token</code><br />
+                (or <code>afilmory-tenant.session_token</code> on non-HTTPS local environments)
+              </td>
+              <td>Keeps your browser signed in (<code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code>, host-only)</td>
+              <td>7 days</td>
+            </tr>
+            <tr>
+              <td>
+                <code>afilmory-tenant.session_data</code><br />
+                <code>afilmory-tenant.account_data</code>
+              </td>
+              <td>Briefly caches session and account data to reduce database queries</td>
+              <td>5 minutes</td>
+            </tr>
+            <tr>
+              <td>Short-lived OAuth state and CSRF cookies used during sign-in</td>
+              <td>Protects GitHub, Google, and Apple sign-in flows against CSRF and state forgery</td>
+              <td>Expires after sign-in or after a short period</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Your browser may use localStorage or sessionStorage for interface preferences, filters, language, or local interaction state; the iOS app uses the system Keychain and App Group for sign-in sessions and share-extension state. You can clear this local data in your browser or system settings, though doing so may require you to sign in again or lose preferences.
+      </p>
+      <p>
+        Because sign-in cookies are isolated by host (such as <code>your-name.afilmory.art</code> versus a custom domain), you may need to sign in separately when visiting different galleries or domains in the same browser; this prevents session mixing across workspaces.
+      </p>
+    </section>
+
+    <section>
+      <h2>3. How We Use Information</h2>
+      <ul>
+        <li>Authenticate your account and manage browser, iOS app, and API sessions;</li>
+        <li>Host, store, process, compress, index, synchronize, preview, and display your photography content according to the visibility settings you choose;</li>
+        <li>Provide public galleries, maps, comments, reactions, reports, blocking, gallery subscriptions, and push notifications;</li>
+        <li>Enforce plan quotas for photo counts, managed storage, monthly processing, upload or sync sizes, and custom domains;</li>
+        <li>Synchronize subscription status and plan entitlements through Creem and Apple;</li>
+        <li>Send account and service notices (such as comment notifications, content report notifications, subscription status changes, and policy updates);</li>
+        <li>Understand feature usage, improve the Service, and diagnose technical issues;</li>
+        <li>Prevent spam, abuse, fraud, and security incidents;</li>
+        <li>Comply with applicable legal obligations.</li>
+      </ul>
+      <p>We currently do not send marketing or promotional emails. If we do so in the future, we will provide an unsubscribe method and obtain your consent first where required by applicable law.</p>
+      <p>
+        <strong>We do not sell your personal information, we do not use your photos or content to train AI or machine-learning models, and we do not use information for cross-company advertising tracking.</strong>
+      </p>
+    </section>
+
+    <section>
+      <h2>4. Third-Party Infrastructure and Service Providers</h2>
+      <p>To operate the Service, we rely on the following third-party infrastructure and service providers, each processing data under its own privacy and security policies:</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Provider</th>
+              <th scope="col">Role</th>
+              <th scope="col">Data Processed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Creem</strong> (<a href="https://www.creem.io" target="_blank" rel="noopener noreferrer">creem.io</a>)</td>
+              <td>Merchant of Record and billing portal for web payments</td>
+              <td>Payment details, tax and billing information, invoices, subscription lifecycle, customer ID; we receive only subscription metadata, not full card numbers</td>
+            </tr>
+            <tr>
+              <td><strong>Apple</strong></td>
+              <td>Sign in with Apple, App Store and StoreKit transactions, APNs notifications, app distribution, and authorization revocation</td>
+              <td>Apple account identifier, email and name (if provided), transaction and subscription data, APNs device tokens, encrypted authorization refresh tokens</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub</strong></td>
+              <td>Sign-in, avatar delivery, and public technical issue support</td>
+              <td>OAuth sign-in authorization, GitHub ID, username, email, public avatar, and content you submit in GitHub Issues</td>
+            </tr>
+            <tr>
+              <td><strong>Google</strong></td>
+              <td>Sign-in, avatar delivery, and Google Fonts</td>
+              <td>Google sign-in (OpenID Connect), account ID, email, profile picture; IP address and browser technical information in font requests</td>
+            </tr>
+            <tr>
+              <td><strong>Resend</strong></td>
+              <td>Transactional email delivery (such as comment and content-report notifications)</td>
+              <td>Recipient email address, email subject, and message content</td>
+            </tr>
+            <tr>
+              <td><strong>Cloudflare</strong></td>
+              <td>Website hosting, edge network, custom domains, and HTTPS certificates</td>
+              <td>Domain and DNS configuration, request metadata (such as IP address, request path, and headers)</td>
+            </tr>
+            <tr>
+              <td><strong>Object storage providers</strong> (such as S3-compatible storage, Alibaba Cloud OSS, Tencent Cloud COS, Backblaze B2, Cloudflare R2, or your own storage, depending on deployment and Workspace configuration)</td>
+              <td>Object storage and delivery of photos, thumbnails, and other files</td>
+              <td>User-uploaded photos and files, storage keys, sizes, content types, ETags, usage, and file reference information</td>
+            </tr>
+            <tr>
+              <td><strong>CARTO / OpenStreetMap data</strong></td>
+              <td>Map base layers and tile delivery</td>
+              <td>IP address, browser, and device technical information in map requests</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>We may replace or add providers according to deployment configuration; if there is a material change, we will update this policy.</p>
+      <p>
+        We may also disclose information if required by valid legal process or to protect the safety, rights, and integrity of the Service and its users.
+      </p>
+    </section>
+
+    <section>
+      <h2>5. International Data Transfers</h2>
+      <p>
+        Afilmory’s website is hosted on global infrastructure such as Cloudflare Pages and interacts with services including GitHub, Google, Apple, Creem, Resend, CARTO, and object storage. Your information may therefore be processed and stored in countries outside your country of residence, including the United States, the European Union, or other locations where these providers operate.
+      </p>
+      <p>
+        These transfers are necessary to provide sign-in, payments, push notifications, email, and content delivery. They are subject to the respective providers’ data processing terms. Where required by applicable law, we use contractual, organizational, and technical safeguards to protect cross-border transfers.
+      </p>
+    </section>
+
+    <section>
+      <h2>6. Data Retention and Deletion</h2>
+      <ul>
+        <li>
+          <strong>Photos and content: </strong>retained until you delete them or delete your account. Deleting a photo or gallery removes the related database records, object storage files, thumbnails, and cache; CDN caches, backup copies, and logs expire through routine rotation. Public gallery content may already have been cached or archived by third parties, and we cannot recall copies outside the Service.
+        </li>
+        <li>
+          <strong>Sessions: </strong>expire automatically or can be revoked anytime by signing out or through account settings; IP addresses and user agents in session records are removed when the session expires or is deleted.
+        </li>
+        <li>
+          <strong>Account deletion: </strong>you may request account deletion in the app via <strong>Profile → Delete Account</strong> or account settings; we may require you to re-verify your identity first. The deletion flow immediately revokes access, revokes Apple sign-in authorization, cancels cancellable Creem subscriptions, deletes workspaces you own that have no other active members and their managed storage content, transfers workspaces that still have other members to another active member, and deletes your user record, sign-in methods, sessions, push device tokens, memberships, and related content. App Store subscriptions must be cancelled by you in Apple subscription settings.
+        </li>
+        <li>
+          <strong>Free accounts and inactivity cleanup: </strong>Free accounts and Workspaces may be cleaned up under section 9.3 of the <a href="/en/terms/">Terms of Service</a> and the <a href="/en/account-cleanup/">Account Cleanup Policy</a>: after 3 consecutive months without recorded activity and with 0 photos and 0 bytes of managed storage, the account is deactivated and permanently deleted after at least 14 days of deactivation; signing in once before deletion restores the account and cancels deletion. The exact durations and thresholds are published on the Account Cleanup Policy page.
+        </li>
+        <li>
+          <strong>Exceptions: </strong>we may retain records reasonably necessary to comply with legal, tax, or accounting obligations, investigate abuse, enforce these Terms, defend or pursue legal claims, prevent fraud, or maintain security (such as banned account identifiers, security and operation logs, report and moderation records, super-admin audit logs, and backup copies). Creem and Apple retain payment and transaction records under their financial, tax, and policy obligations.
+        </li>
+        <li>
+          <strong>Backups: </strong>copies in backups are deleted through normal backup rotation; we recommend that you always keep local copies of your photos and content.
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>7. Security</h2>
+      <p>
+        We apply security measures suited to the Service, including HTTPS/TLS encryption in transit, <code>HttpOnly</code> / <code>Secure</code> / <code>SameSite</code> sign-in cookies, host-isolated session cookies, hashed password storage, encrypted Apple refresh tokens (AES-256-GCM), workspace-scoped storage prefixes, least-privilege access controls, session revocation, and operational monitoring. However, no internet transmission or storage is 100% secure, so please keep local backups and avoid uploading highly sensitive confidential information.
+      </p>
+    </section>
+
+    <section>
+      <h2>8. Your Privacy Rights</h2>
+      <p>Depending on where you live (including the EEA, UK, California, or other jurisdictions with data protection laws), you may have the right to:</p>
+      <ul>
+        <li>Access, correct, or export personal data we hold about you;</li>
+        <li>Delete your account and associated data (available directly in the app via <strong>Profile → Delete Account</strong> or account settings);</li>
+        <li>Object to or restrict certain processing;</li>
+        <li>Withdraw consent you previously gave;</li>
+        <li>Lodge a complaint with your local data protection authority.</li>
+      </ul>
+      <p>
+        You can manage your account, visibility, notification permissions, comment, and block settings in the app. For privacy requests you cannot complete directly in the app, contact us through the <a href="/en/support/">Afilmory Support page</a>; we will respond within a reasonable timeframe (and within any period required by applicable law). Please do not disclose passwords, access tokens, identity documents, or unreleased private photos in public issues; we will arrange a private channel for sensitive requests.
+      </p>
+    </section>
+
+    <section>
+      <h2>9. Children’s Privacy</h2>
+      <p>
+        The Service is not directed to children under 13 (or the applicable age of digital consent in your jurisdiction), and we do not knowingly collect personal information from them. If you believe a child has provided personal data to us, please contact us through the support page so we can delete it.
+      </p>
+    </section>
+
+    <section>
+      <h2>10. Changes to This Privacy Policy</h2>
+      <p>
+        We may update this Privacy Policy to reflect feature, legal, or processing changes. Any updates will be posted on this page with an updated “Last updated” date. If changes are material, we will provide notice via email, an in-app notice, or other reasonable means.
+      </p>
+    </section>
+
+    <section>
+      <h2>11. Contact</h2>
+      <p>If you have questions or requests regarding this Privacy Policy or your personal data, contact us through:</p>
+      <ul>
+        <li>
+          <strong>Support and privacy requests: </strong><a href="/en/support/">Afilmory Support page</a>
+        </li>
+        <li>
+          <strong>Public technical issues: </strong><a href="https://github.com/Afilmory/afilmory/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
+        </li>
+      </ul>
+      <p>Please do not disclose sensitive personal information in public issues; we will arrange a private channel for sensitive requests.</p>
     </section>
   </LegalPage>
 </Base>

@@ -3,18 +3,20 @@ interface Props {
   eyebrow: string
   title: string
   description: string
+  effectiveAt?: string
   updatedAt: string
   locale?: 'zh' | 'en'
   alternateHref?: string
 }
 
-const { eyebrow, title, description, updatedAt, locale = 'zh', alternateHref } = Astro.props
+const { eyebrow, title, description, effectiveAt, updatedAt, locale = 'zh', alternateHref } = Astro.props
 
 const isEn = locale === 'en'
 const homeHref = isEn ? '/en/' : '/'
 const supportHref = isEn ? '/en/support/' : '/support/'
 const privacyHref = isEn ? '/en/privacy/' : '/privacy/'
 const termsHref = isEn ? '/en/terms/' : '/terms/'
+const effectiveLabel = isEn ? 'Effective: ' : '生效日期：'
 const lastUpdatedLabel = isEn ? 'Last updated: ' : '最后更新：'
 const backHomeLabel = isEn ? 'Back to home' : '返回首页'
 const langSwitchLabel = isEn ? '中文' : 'English'
@@ -39,9 +41,16 @@ const langSwitchLabel = isEn ? '中文' : 'English'
     <p class="mb-4 text-sm text-dim">{eyebrow}</p>
     <h1 class="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">{title}</h1>
     <p class="mt-6 max-w-2xl text-base leading-7 text-muted">{description}</p>
-    <p class="mt-5 text-sm text-dim">
-      {lastUpdatedLabel}{updatedAt}
-    </p>
+    <div class="mt-5 flex flex-wrap gap-x-6 gap-y-1 text-sm text-dim">
+      {effectiveAt && (
+        <p>
+          {effectiveLabel}{effectiveAt}
+        </p>
+      )}
+      <p>
+        {lastUpdatedLabel}{updatedAt}
+      </p>
+    </div>
   </header>
 
   <article class="legal-copy">
@@ -86,14 +95,68 @@ const langSwitchLabel = isEn ? '中文' : 'English'
     margin: 0.9rem 0;
   }
 
-  .legal-copy :global(ul) {
+  .legal-copy :global(ul),
+  .legal-copy :global(ol) {
     margin: 1rem 0;
     padding-left: 1.3rem;
+  }
+
+  .legal-copy :global(ul) {
+    list-style: disc;
+  }
+
+  .legal-copy :global(ol) {
+    list-style: decimal;
   }
 
   .legal-copy :global(li) {
     margin: 0.55rem 0;
     padding-left: 0.35rem;
+  }
+
+  .legal-copy :global(code) {
+    border: 1px solid var(--color-line);
+    background: var(--color-card);
+    padding: 0.1em 0.35em;
+    color: var(--color-fg);
+    font-size: 0.85em;
+    word-break: break-word;
+  }
+
+  .legal-copy :global(.table-wrap) {
+    margin: 1.25rem 0;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+  }
+
+  .legal-copy :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  .legal-copy :global(th),
+  .legal-copy :global(td) {
+    padding: 0.75rem 0.9rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .legal-copy :global(th) {
+    color: var(--color-fg);
+    font-weight: 500;
+    background: var(--color-card);
+    white-space: nowrap;
+  }
+
+  .legal-copy :global(td) {
+    color: var(--color-muted);
+  }
+
+  .legal-copy :global(tbody tr:last-child td) {
+    border-bottom: 0;
   }
 
   .legal-copy :global(strong) {

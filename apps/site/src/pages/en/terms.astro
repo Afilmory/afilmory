@@ -3,154 +3,318 @@ import Base from '../../layouts/Base.astro'
 import LegalPage from '../../components/LegalPage.astro'
 ---
 
-<Base title="Terms of Service · Afilmory" description="Terms applicable to your use of Afilmory website, mobile apps, public galleries, and related services.">
+<Base title="Terms of Service · Afilmory" description="Terms applicable to your use of Afilmory websites, iOS app, Studio, public galleries, and related services.">
   <LegalPage
     eyebrow="Terms of Service"
     title="Terms of Service"
-    description="These terms govern your rights and responsibilities when using Afilmory websites, mobile apps, public galleries, and related services."
-    updatedAt="September 3, 2026"
+    description="These terms govern your rights and responsibilities when using Afilmory websites, iOS app, Studio, public galleries, managed storage, and related services."
+    effectiveAt="December 30, 2026"
+    updatedAt="December 30, 2026"
     locale="en"
     alternateHref="/terms/"
   >
-    <div class="notice">Using Afilmory signifies your agreement to these terms and our Privacy Policy. If you do not agree, please do not use the service.</div>
+    <div class="notice">
+      Welcome to <strong>Afilmory</strong> (<code>https://afilmory.art</code>). These Terms of Service (“Terms”) govern your access to and use of the Afilmory website, iOS app, Studio workspace, public galleries, managed storage, custom domains, and related services (collectively, the “Service”). By registering, signing in, publishing content, or otherwise using the Service, you agree to be bound by these Terms. If you do not agree, do not use the Service.
+    </div>
+
+    <p>Afilmory is an independent software service operated by an individual developer (“Operator”, “we”, “us”, or “our”) with no corporate entity. Your use of the Service is also governed by our <a href="/en/privacy/">Privacy Policy</a>.</p>
+
+    <p>
+      <strong>What changes on December 30, 2026: </strong>we rewrote these Terms to describe more fully the difference between the hosted Service and self-hosted deployments (section 1), eligibility and free-account rules (section 2), public galleries and third-party copies (section 3), acceptable use (section 4), Creem and App Store subscriptions, refunds, and chargebacks (section 5), emergency traffic and cost protection (section 7), third-party infrastructure disclaimers and limitation of liability (sections 8 and 11), inactivity cleanup (section 9), and cost recovery and law-enforcement cooperation (section 10).
+    </p>
+
+    <div class="notice">
+      <strong>Language: </strong>in the event of any conflict between the English version of these Terms and the Chinese version, the English version prevails.
+    </div>
 
     <section>
-      <h2>1. Scope of Service & Entity</h2>
-      <p>Afilmory is an independent project developed, maintained, and operated by an individual software developer (referred to as the "Developer" or "we"). Afilmory provides photography content uploading, management, browsing, public galleries, comments and interactions, notifications, and related creator tools. Certain features require an account, a Workspace, compatible object storage, or specific service tiers.</p>
-      <p>Afilmory also provides open-source software. Self-hosted instances deployed by you are governed by their respective open-source licenses; instance operators are solely responsible for their deployment, data processing, security, and availability.</p>
+      <h2>1. Description of the Service</h2>
+      <p>
+        Afilmory lets you create, publish, host, browse, and share a personal photography gallery, and manage photos, videos, Live Photos, EXIF capture details, tags, ratings, map locations, comments and reactions, gallery subscriptions, and push notifications. The Service includes public galleries hosted on <code>afilmory.art</code> subdomains or custom domains, together with the Studio workspace, managed storage, paid plans, and related cloud services.
+      </p>
+      <p>
+        The open-source Afilmory software that you run on your own machine or server is a local or self-hosted deployment, separate from the hosted Service operated by the Operator. Self-hosted instances are governed by their respective open-source licenses, and the instance operator is solely responsible for its deployment, data processing, security, and availability. The hosted Service only receives content that you explicitly upload, sync, publish, or transmit through the app or API, plus the client information and usage data described in the Privacy Policy.
+      </p>
+      <p>Public galleries can be browsed without signing in; creating a gallery or managing content generally requires an account and an available Workspace.</p>
     </section>
 
     <section>
-      <h2>2. Account & Security</h2>
+      <h2>2. Eligibility and Accounts</h2>
       <ul>
-        <li>You must provide accurate information and maintain the confidentiality of your account credentials;</li>
-        <li>You are responsible for all activities and operations occurring within your account and Workspace;</li>
-        <li>You must immediately notify us and terminate relevant sessions upon discovering any unauthorized access;</li>
-        <li>You may not resell, rent, lease, or otherwise abuse account access rights.</li>
+        <li>
+          <strong>Minimum Age: </strong>You must be at least 13 years old (or the minimum age required to consent to online services or data processing in your jurisdiction, such as 16 in certain regions) to use the Service.
+        </li>
+        <li>
+          <strong>Sign-In: </strong>The Service supports email and password, GitHub, Google, and Apple sign-in (subject to the options actually offered). Access, gallery creation, or certain features may be subject to plan quotas, availability, or automated eligibility checks. We reserve the right to grant, delay, or decline a Workspace or access at our discretion. On the Free plan, each account may create one free gallery; paid galleries do not count against this limit.
+        </li>
+        <li>
+          <strong>Account Responsibility: </strong>You are responsible for maintaining the security of your login credentials, browser sessions, CLI and API tokens, share links, custom-domain DNS configuration, and devices, and for all activity occurring under your account and Workspace. Workspace owners are responsible for workspace configuration, member permissions, and billing; members are responsible for their own actions.
+        </li>
+        <li>
+          <strong>Free Accounts: </strong>For Free accounts, we reserve the right to suspend, ban, or permanently delete your account and all associated galleries and data at any time, for any reason or no reason, with or without prior notice, and without liability. Where there is no violation, abuse, or security risk, we normally only clean up long-inactive free accounts under section 9 and the Account Cleanup Policy.
+        </li>
+        <li>
+          <strong>Inactive Free Accounts: </strong>If a Free account or Workspace has no recorded account activity (such as signing in, uploading or editing content, or accessing authenticated features through the app or API) for more than 3 consecutive months, and has 0 photos and 0 bytes of managed storage in use, we may include it in dormant cleanup without prior notice: the account or Workspace is first deactivated, and after being deactivated for at least 14 days, the account, Workspace, and all stored content are permanently deleted. Automated background synchronization alone does not count as activity. Signing in once before deletion takes effect restores the account and cancels the cleanup. Current durations and thresholds are published on the <a href="/en/account-cleanup/">Account Cleanup Policy</a> page and may be adjusted with advance notice there. Accounts with an active subscription, sponsorship perk, or paid storage plan, and Workspaces with a verified custom domain attached, are exempt from this dormant cleanup.
+        </li>
       </ul>
     </section>
 
     <section>
-      <h2>3. Your Content & Copyright</h2>
-      <p>You retain full ownership, copyright, and all other intellectual property rights to the photos, videos, Live Photos, text, and other materials you upload (collectively, "User Content"). Afilmory acts solely as a neutral technical service and software tool provider, and asserts no ownership over your content. To operate the service, you grant us a non-exclusive, worldwide, royalty-free, and service-limited license to host, store, reproduce, process, transcode, transmit, and display your content.</p>
-      <p>You represent and warrant that you possess all necessary rights, licenses, consents, and permissions to upload and publish your content, including copyrights, portrait/model releases, property releases, trademarks, and other proprietary rights. Setting a gallery to public means you understand that such content can be viewed, shared, and accessed by the public. You bear full, independent legal liability for any consequences arising from your uploaded content.</p>
-    </section>
-
-    <section>
-      <h2>4. Intellectual Property Protection & Infringement Takedown</h2>
-      <p>We respect intellectual property rights and adhere to applicable notice-and-takedown safe harbor principles. If you are a copyright owner or authorized representative and believe that any content hosted on Afilmory infringes your rights, you may submit an infringement notice via our <a href="/en/support/">Support page</a> containing the following information:</p>
+      <h2>3. Your Content and Visibility</h2>
       <ul>
-        <li>Identification of the copyrighted work or proof of proprietary rights;</li>
-        <li>The specific URL or precise location of the allegedly infringing material;</li>
-        <li>Your legal identity and valid contact information (name, address, telephone number, email);</li>
-        <li>A statement that you have a good faith belief that the disputed use is not authorized by the copyright owner, its agent, or the law, and a statement under penalty of perjury that the notice is accurate.</li>
+        <li>
+          <strong>Ownership: </strong>You retain all ownership and intellectual property rights in the photos, videos, Live Photos, EXIF metadata, text, comments, reactions, and other content you upload or publish to the Service (“User Content”).
+        </li>
+        <li>
+          <strong>License to Operate the Service: </strong>By uploading, syncing, or publishing User Content, you grant us a limited, non-exclusive, worldwide, royalty-free license to host, store, copy, process, compress, transcode, extract EXIF and metadata, generate thumbnails, blurhash placeholders, or Open Graph images, transmit, render, display, and synchronize that content according to the visibility settings you choose, and to maintain an index visible only to you or your Workspace. This license ends when you delete the relevant content or your account, subject to routine cache expiration and backup rotation.
+        </li>
+        <li>
+          <strong>Visibility and Sharing: </strong>Private Workspaces, unpublished content, and administrative information are restricted to you and authorized Workspace members, unless you make them public or generate a share link. Photos, related metadata, profile details, and public interactions in a public gallery can be opened by anyone with the link, may be indexed by search engines, and may appear in gallery subscriptions, discovery, or recommendation lists. Published galleries are served by default from a <code>your-name.afilmory.art</code> subdomain (subject to your gallery settings), and may also use a custom domain or be delivered through managed storage or a CDN. Choose visibility settings carefully, and never publish secrets, credentials, API tokens, or confidential information. EXIF data in photos may include precise GPS coordinates; remove any content or location you do not wish to make public before publishing.
+        </li>
+        <li>
+          <strong>Public Links and Third-Party Copies: </strong>Share links work on a bearer basis — anyone holding a valid link can access the content. Public galleries may also be indexed, cached, archived, or copied by search engines, crawlers, archiving services, or visitors. Once content is shared publicly or accessed by others, the Operator cannot control or recall copies held outside the Service.
+        </li>
+        <li>
+          <strong>Content Responsibility: </strong>You are solely responsible for reviewing, verifying, and taking responsibility for all content you upload, publish, or share, including content generated or processed by external tools or AI. Setting a gallery to public means you understand that such content can be viewed and shared by the public, and you bear full, independent legal liability for the consequences.
+        </li>
+        <li>
+          <strong>Neutral Hosting and No Monitoring Obligation: </strong>Afilmory acts solely as a passive technical hosting and transmission platform. We have no obligation to pre-screen, review, or monitor User Content, do not endorse any User Content, and assume no responsibility or liability for content published by users, while reserving the right to remove, unpublish, or disable content upon notice or detection.
+        </li>
+        <li>
+          <strong>Backups: </strong>The hosted Afilmory Service is a publishing, display, and sharing layer, not a primary backup service. Always keep local or otherwise controlled copies of your project files, original photos, and content.
+        </li>
       </ul>
-      <p>Upon receipt of a valid notice meeting these criteria, we reserve the right to remove, disable access to, or block the allegedly infringing material immediately without prior notice to the uploader. We also reserve the right to terminate accounts of repeat infringers in appropriate circumstances.</p>
-      <p>If an uploader believes their content was removed in error, they may submit a counter-notice with supporting evidence. However, pending resolution between the disputing parties or an authoritative court order, we have no legal obligation to restore the removed content.</p>
     </section>
 
     <section>
-      <h2>5. Acceptable Use</h2>
-      <p>You agree not to use Afilmory to:</p>
-      <ul>
-        <li>Infringe any third-party intellectual property, privacy, publicity, or other legal rights;</li>
-        <li>Publish unlawful, fraudulent, defamatory, harassing, hateful, obscene, child-exploitative, or harmful content;</li>
-        <li>Distribute malware, bypass security controls, probe, scan, or interfere with system integrity;</li>
-        <li>Impersonate others, manipulate engagement, transmit spam, or engage in unauthorized commercial harvesting;</li>
-        <li>Batch-register accounts or create empty Workspaces solely to squat on handles, conduct tests, or circumvent quotas;</li>
-        <li>Use automated scripts, bots, or scrapers to bulk-download photographs from public galleries, or use such scraped content for AI model training or unauthorized commercial purposes without creator consent;</li>
+      <h2>4. Acceptable Use</h2>
+      <p>You agree not to use the Service to:</p>
+      <ol>
+        <li>Upload, host, or share content that is illegal, infringing, defamatory, harassing, hateful, violent, sexually explicit, or exploits minors in any way;</li>
+        <li>Host malware, phishing pages, credential-harvesting forms, deceptive clones of other websites, malicious scripts, or anything designed to harm or deceive viewers;</li>
+        <li>Infringe copyrights, trademarks, trade secrets, privacy rights, portrait or publicity rights, or other rights of any third party;</li>
+        <li>Abuse storage, bandwidth, view quotas, photo processing allowances, upload/sync limits, or rate limits, or use Afilmory as a general-purpose image host, CDN, hotlink mirror, or bulk file dump;</li>
+        <li>Attempt to bypass authentication, sandboxing, origin isolation, access controls, or plan limits, or probe, disrupt, or overload the Service or its underlying infrastructure;</li>
+        <li>Impersonate another person or entity or misrepresent your affiliation, manipulate comments, reactions, or other engagement, or transmit spam;</li>
+        <li>Create or operate multiple accounts (including multiple GitHub, Google, or Apple accounts) to circumvent plan quotas, rate limits, inactivity rules, or a ban; use automated scripts, bots, or scrapers to bulk-download photographs from public galleries without the creator’s permission, or use such scraped content for AI model training or unauthorized commercial purposes; batch-register accounts or create empty Workspaces solely for squatting, testing, or circumventing limits. We may suspend, ban, and delete all associated accounts and data;</li>
         <li>Violate applicable laws or assist third parties in doing so.</li>
+      </ol>
+      <p>
+        We reserve the right to inspect reported content, restrict visibility, remove or disable photos and galleries, and suspend or permanently ban any account (and delete all data on Free accounts) that violates these Terms or poses a security, legal, financial, or operational risk, with or without prior notice. If a paid account is suspended or permanently banned for violating these Terms, fees already paid are non-refundable (though future automatic renewals will be stopped; App Store subscriptions must still be cancelled in your Apple subscription settings). User reports serve as leads for manual review rather than automated deletion triggers.
+      </p>
+      <p>
+        Because the Operator is an individual, we cannot guarantee total prevention of unauthorized third-party scraping; the Operator disclaims liability to the fullest extent permitted by law for any unauthorized third-party copying or scraping of publicly accessible content.
+      </p>
+    </section>
+
+    <section>
+      <h2>5. Plans, Payments, and Refunds</h2>
+      <ul>
+        <li>
+          <strong>Plans and Quotas: </strong>The Service offers a Free tier and paid plans (such as Pro), plus optional paid storage packs and photo packs. Plans differ in photo count, per-file and total storage, monthly processing allowance, custom domains, and sharing features. The current Free tier includes 30 photos, 100 MB of managed storage, and 60 processing operations per month by default; current quotas, pricing, and available products are displayed on the Billing and purchase pages. If prices change in the future, we will notify active subscribers in advance, and the change will only affect subsequent renewal periods.
+        </li>
+        <li>
+          <strong>Merchant of Record and Payment Processing: </strong>Checkout, tax calculation (such as VAT, GST, or sales tax), invoicing, and payment processing for web subscriptions, storage plans, and photo packs are handled by our Merchant of Record partner <strong>Creem</strong> (<a href="https://www.creem.io" target="_blank" rel="noopener noreferrer">creem.io</a>), and your purchase is also subject to Creem’s terms. Paid subscriptions and any optional one-time sponsorship items in the iOS app are processed through the Apple App Store and StoreKit and are subject to Apple’s terms and policies; pricing, payment, taxes, refunds, and purchase history are managed by Apple, and we do not receive or store full payment card details.
+        </li>
+        <li>
+          <strong>Auto-Renewal and Cancellation: </strong>Paid subscriptions renew automatically at the end of each billing cycle (monthly or annual) unless you cancel beforehand through the billing management portal (web) or App Store subscription settings (iOS). You may cancel at any time; after cancellation you can continue to use the applicable benefits for the current paid period, and you will not be charged further after it ends. Deleting your account or app does not by itself cancel an App Store subscription.
+        </li>
+        <li>
+          <strong>Downgrading to Free: </strong>When a paid subscription ends, the Workspace reverts to the Free plan. Existing photos and content are not immediately deleted upon downgrade, and existing public links generally continue to work; however, managed storage, photo counts, custom domains, uploading, and synchronization that exceed Free limits will be restricted or unavailable until your usage is within Free limits or you re-subscribe. Once on the Free plan, the account and Workspace are subject to all Free rules, including dormant cleanup under section 9, and the inactivity period restarts from the date the subscription ends or is cancelled.
+        </li>
+        <li>
+          <strong>Upgrades and Downgrades: </strong>Upgrades or purchases of storage packs or photo packs take effect after payment succeeds, as shown on the purchase page. Downgrades between paid plans generally take effect on the next billing cycle, and amounts already paid for the current period are not refunded. Upgrades, downgrades, renewals, and cancellations of App Store subscriptions are governed by Apple’s rules and App Store subscription settings.
+        </li>
+        <li>
+          <strong>Failed Payments: </strong>If a renewal charge fails, your subscription may enter a past-due or paused state, and your effective limits may revert to Free until payment is updated.
+        </li>
+        <li>
+          <strong>Refund Policy: </strong>
+          <strong>All subscription fees are non-refundable once processed, including for unused time and partial billing periods. </strong>We refund a payment only (a) where mandatory applicable law requires it (including any non-waivable statutory consumer withdrawal rights handled under Creem’s or Apple’s terms), (b) where we verify a billing error or duplicate charge, or (c) at our sole discretion, for example to resolve a dispute.
+          <strong>Any refund is reduced by the payment processing fees charged on the original payment, which our payment provider does not return when a payment is refunded, and by the provider’s fee for processing the refund; you bear these fees</strong>, except where applicable law prohibits the deduction. No refunds are issued for accounts suspended or banned for violating these Terms. App Store purchases and refund requests are handled by Apple under its policies. To request a refund or report a billing error, contact us through the <a href="/en/support/">Afilmory Support page</a>.
+        </li>
+        <li>
+          <strong>Chargebacks: </strong>If you have a concern about a charge, contact us first. If you file a chargeback or payment dispute with your bank or card issuer without first contacting us, or the chargeback turns out to be unfounded, we may suspend your account until the dispute is resolved; disputes involving Apple purchases may also be handled by Apple under its rules.
+        </li>
+        <li>
+          <strong>Sponsorship In-App Purchases: </strong>If the app offers one-time sponsorship items, they are consumable purchases made to support the project and do not unlock digital content or ongoing service benefits, as described on the purchase page.
+        </li>
       </ul>
-      <p>We reserve the right to restrict visibility, remove content, suspend accounts, or take other reasonable enforcement actions to investigate complaints or comply with law. Because the Developer operates this service as an individual, we cannot guarantee total prevention of unauthorized third-party scraping; the Developer disclaims liability to the fullest extent permitted by law for any unauthorized third-party copying or scraping of publicly accessible content.</p>
     </section>
 
     <section>
-      <h2>6. Sponsorship In-App Purchases</h2>
-      <p>The mobile app may offer one-time sponsorship options processed via Apple StoreKit. Sponsorships are consumable purchases made to support project development and do not unlock digital content or ongoing subscription features. Pricing, taxes, billing, refunds, and purchase history are managed by Apple in accordance with Apple's terms and policies.</p>
+      <h2>6. Intellectual Property &amp; Copyright Complaints</h2>
+      <p>
+        The Afilmory platform, branding, wordmark, UI design, and underlying cloud software (excluding open-source components governed by their respective licenses and your User Content) belong to the Operator.
+      </p>
+      <p>
+        We respect intellectual property rights and adhere to applicable notice-and-takedown safe harbor principles. If you believe content hosted on Afilmory infringes your copyright or other legal rights, please submit a notice through the <a href="/en/support/">Afilmory Support page</a> including:
+      </p>
+      <ul>
+        <li>The specific URL(s) of the allegedly infringing photo(s), gallery, or content;</li>
+        <li>A description of the copyrighted work or right claimed to be infringed, together with proof of ownership or authorization;</li>
+        <li>Your legal identity and valid contact information (name, address, telephone number, email) for us to respond;</li>
+        <li>A good-faith statement that the disputed use is not authorized by the rights holder, its agent, or the law, and a statement under penalty of perjury that the notice is accurate.</li>
+      </ul>
+      <p>
+        Upon receipt of a valid notice meeting these criteria, we will review promptly and remove, disable access to, or block the allegedly infringing content where appropriate, and may take necessary measures immediately without prior notice to the uploader and notify the uploader when reasonably feasible. We also reserve the right to terminate accounts of repeat infringers.
+      </p>
+      <p>
+        If an uploader believes their content was removed in error, they may submit a counter-notice with supporting evidence through our support channels. However, pending resolution between the disputing parties or an authoritative court order, we have no legal obligation to restore the removed content.
+      </p>
     </section>
 
     <section>
-      <h2>7. Service Changes & Availability</h2>
-      <p>We continuously improve the service and may add, modify, suspend, or discontinue features. We do not guarantee uninterrupted service or availability across all devices, regions, deployment modes, or storage providers. Scheduled maintenance or substantial modifications will be announced in advance when reasonably feasible.</p>
+      <h2>7. Service Availability, Changes, and Third-Party Services</h2>
+      <ul>
+        <li>
+          <strong>Best-Effort Operation: </strong>Afilmory is operated by a solo independent developer on a best-effort basis. We do not guarantee uninterrupted uptime, zero latency, or any Service Level Agreement (SLA). We may suspend or interrupt part of the Service for scheduled maintenance, feature changes, or events beyond our reasonable control.
+        </li>
+        <li>
+          <strong>Emergency Traffic and Cost Protection: </strong>If any gallery, photo, or account (including paid accounts) generates abnormal traffic spikes, automated scraping, or DDoS load, or threatens platform stability or infrastructure costs, we may immediately throttle, unpublish, switch to private, or disable access to that content — or temporarily pause public access across the Service — with or without prior notice.
+        </li>
+        <li>
+          <strong>Changes and Discontinuation: </strong>We may add, modify, pause, or discontinue any part of the Service at any time. If we decide to permanently shut down the hosted Service, we will make reasonable efforts to provide advance notice (e.g., via email, on the site, or in-app) so you can retrieve your data, and stop future subscription renewals.
+        </li>
+        <li>
+          <strong>Your Right to Leave: </strong>You may delete your photos and galleries at any time, or permanently delete your account in the app via <strong>Profile → Delete Account</strong> / account settings (active paid subscriptions must be cancelled first under section 5 so you are not billed further). The account deletion flow attempts to revoke Apple sign-in authorization and cancel cancellable Creem subscriptions, but App Store subscriptions must still be cancelled in your Apple subscription settings.
+        </li>
+        <li>
+          <strong>Third-Party Services: </strong>Afilmory may integrate with Apple, GitHub, Google, Creem, Resend, Cloudflare, object storage, map tile services, and other third-party providers. Third-party services are governed by their respective terms and privacy policies, and we have no control over their independent operation or availability. See our <a href="/en/privacy/">Privacy Policy</a> for more information.
+        </li>
+      </ul>
     </section>
 
     <section>
-      <h2>8. Third-Party Services</h2>
-      <p>Afilmory may integrate with third-party providers including Apple, GitHub, Google, object storage, and content delivery networks. Third-party services are governed by their respective terms and privacy policies, and we have no control over their independent operation or availability.</p>
+      <h2>8. Disclaimer of Warranties</h2>
+      <p>
+        THE SERVICE IS PROVIDED <strong>“AS IS”</strong> AND <strong>“AS AVAILABLE”</strong>, WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS, IMPLIED, OR STATUTORY, INCLUDING IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, OR DATA DURABILITY. YOUR USE OF THE SERVICE IS AT YOUR OWN RISK.
+      </p>
+      <p>
+        Afilmory is a photography gallery and creative workspace and does not guarantee that photos, metadata, or other content will not be lost or corrupted; always keep your own copies of content you cannot afford to lose.
+      </p>
     </section>
 
     <section>
-      <h2>9. Account Termination, Deactivation & Dormant Cleanup</h2>
+      <h2>9. Account Termination, Deactivation, and Dormant Cleanup</h2>
 
       <h3>9.1 User-Initiated Termination</h3>
-      <p>You may initiate account deletion at any time in the app via <strong>Profile → Delete Account</strong>, or discontinue using the service.</p>
+      <p>
+        You may initiate account deletion at any time in the app via <strong>Profile → Delete Account</strong> / account settings, or simply stop using the Service. If you have an active paid subscription, cancel it first under section 5 so you are not billed further.
+      </p>
 
-      <h3>9.2 Developer-Initiated Suspension or Termination</h3>
+      <h3>9.2 Operator-Initiated Suspension or Termination</h3>
       <p>We may restrict, deactivate (temporarily freeze access), or terminate (permanently delete) your account or Workspace under the following circumstances:</p>
       <ul>
-        <li>Severe or repeated violation of these terms, particularly Section 5 (Acceptable Use);</li>
-        <li>Your use creates security, legal, financial, or operational risks for the service, users, or third parties;</li>
-        <li>Required by applicable laws, regulatory authorities, or legal process;</li>
-        <li>The account enters dormant status as defined in Section 9.3;</li>
-        <li>We discontinue providing the service altogether.</li>
+        <li>Severe or repeated violation of these Terms, particularly section 4 (Acceptable Use);</li>
+        <li>Your use creates security, legal, financial, or operational risks for the Service, other users, or third parties;</li>
+        <li>Required by applicable laws, regulatory authorities, or valid legal process;</li>
+        <li>The account or Workspace enters dormant status as defined in section 9.3;</li>
+        <li>We discontinue providing the Service altogether.</li>
       </ul>
 
       <h3>9.3 Dormant Accounts</h3>
       <p>To control storage and operational overhead and maintain service sustainability, we periodically clean up long-inactive free accounts and Workspaces.</p>
-      <p>"Active" refers to signing in, uploading or editing content, accessing your Workspace via the app or API, or performing any action requiring user authentication. Automated background synchronization alone does not constitute activity.</p>
+      <p>
+        “Active” refers to signing in, uploading or editing content, accessing authenticated features via the app or API, or performing any other action requiring user authentication. Automated background synchronization alone does not constitute activity.
+      </p>
       <p>Accounts or Workspaces meeting all of the following criteria may be scheduled for cleanup:</p>
       <ul>
         <li>Continuous absence of active records for the published duration threshold;</li>
-        <li>Free-tier plan without active subscriptions, sponsorship perks, or verified custom domains;</li>
+        <li>Free-tier plan without an active subscription, sponsorship perk, or paid storage plan;</li>
         <li>Stored content below the published threshold.</li>
       </ul>
-      <p>The current thresholds for inactivity periods and content minimums are published on the <a href="/en/account-cleanup/">Account Cleanup Policy</a> page. Any adjustments will be posted there in advance.</p>
+      <p>
+        The current thresholds for inactivity periods and content minimums are published on the <a href="/en/account-cleanup/">Account Cleanup Policy</a> page. Any adjustments will be posted there in advance.
+      </p>
 
       <h3>9.4 Cleanup Procedure</h3>
-      <p>Cleanup occurs in two phases: first, the account or Workspace is <strong>deactivated</strong> and public galleries are taken offline. After being deactivated for at least 14 days, the account, Workspace, and associated content are <strong>permanently deleted</strong> and cannot be restored.</p>
+      <p>
+        Cleanup occurs in two phases: first, the account or Workspace is <strong>deactivated</strong> and public galleries are taken offline. After being deactivated for at least 14 days, the account, Workspace, and associated content are <strong>permanently deleted</strong> and cannot be restored.
+      </p>
       <p>Logging in once before permanent deletion takes place will automatically restore the account and cancel the scheduled cleanup.</p>
       <p>We do not guarantee individual notifications before cleanup. Please ensure your account remains active or maintain independent backups of your content.</p>
 
-      <h3>9.5 Abusive & Low-Quality Accounts</h3>
-      <p>Accounts created to circumvent quotas, batch-registered, containing spam, or created without genuine creative content may be deactivated or deleted immediately without the 14-day grace period in Section 9.4. User reports serve as investigation leads rather than automated deletion triggers.</p>
+      <h3>9.5 Abusive &amp; Low-Quality Accounts</h3>
+      <p>
+        Accounts created to circumvent quotas, batch-registered, containing spam, created for squatting or testing, or created without genuine creative content may be deactivated or deleted immediately without the 14-day grace period in section 9.4. User reports serve as investigation leads rather than automated deletion triggers.
+      </p>
 
       <h3>9.6 Appeals</h3>
-      <p>You may appeal a suspension or pending deletion via the <a href="/en/support/">Afilmory Support page</a>. Appeals submitted prior to deletion will pause the deletion process while under review.</p>
+      <p>
+        You may appeal a suspension or pending deletion via the <a href="/en/support/">Afilmory Support page</a>. Appeals submitted prior to deletion will pause the deletion process while under review.
+      </p>
 
       <h3>9.7 Effects of Termination</h3>
-      <p>Upon termination or deletion, access rights, gallery links, sharing links, and embeds immediately become invalid. Data required to be retained for security, fraud prevention, accounting, or legal obligations may be stored for a limited period; backup copies will be purged in accordance with standard rotation cycles. Fees paid are non-refundable except where required by law.</p>
+      <p>
+        Upon termination or deletion, access rights, gallery links, sharing links, and embeds immediately become invalid. Data required to be retained for security, fraud prevention, accounting, or legal obligations may be stored for a limited period; backup copies will be purged in accordance with standard rotation cycles. Fees paid are non-refundable except where required by law.
+      </p>
 
       <h3>9.8 Paid Accounts</h3>
-      <p>Accounts with active subscriptions or paid perks are exempt from dormant cleanup under Section 9.3. Upon expiration or cancellation, the account transitions to the free tier and inactivity calculation starts anew from that date.</p>
-    </section>
-
-    <section>
-      <h2>10. User Indemnification</h2>
-      <p>You agree to defend, indemnify, and hold harmless the Developer from and against any and all third-party claims, demands, liabilities, damages, losses, fines, penalties, costs, and expenses (including reasonable attorneys' fees, court costs, and investigation expenses) arising out of or relating to: (a) User Content uploaded or published by you; (b) your use of or access to the service; (c) your violation of these terms; or (d) your infringement of any third-party intellectual property, privacy, publicity, or other rights. You agree to reimburse the Developer for any direct or indirect damages incurred as a result.</p>
-    </section>
-
-    <section>
-      <h2>11. Disclaimer of Warranties & Limitation of Liability</h2>
-      <p>To the maximum extent permitted by applicable law, the service is provided on an "AS IS" and "AS AVAILABLE" basis. As an independent individual project, the Developer makes no representations or warranties of any kind, whether express, implied, or statutory, regarding uninterrupted operation, error-free performance, security, or fitness for a particular purpose. The Developer disclaims all liability for losses resulting from third-party services, self-hosted deployments, user-generated content, network outages, technical failures, or force majeure events.</p>
-      <p>To the maximum extent permitted by law, in no event shall the Developer be liable for any indirect, incidental, special, exemplary, punitive, or consequential damages arising from or in connection with your use of or inability to use the service. The Developer's total aggregate liability to you for all claims arising out of these terms or the service shall not exceed the amount actually paid by you to the Developer for the service in the twelve (12) months preceding the claim (or $0 / 100 RMB if you are using free-tier services).</p>
-      <p>Nothing in these terms limits or excludes statutory consumer rights that cannot be waived by law.</p>
-    </section>
-
-    <section>
-      <h2>12. Governing Law & Dispute Resolution</h2>
-      <p>These terms and any disputes arising out of or related to them or the service shall be governed by and construed in accordance with the laws of the People's Republic of China, without regard to conflict of law principles. Any dispute that cannot be resolved through friendly consultation shall be submitted to the competent People's Court in the locality of the Developer.</p>
-    </section>
-
-    <section>
-      <h2>13. Changes to Terms</h2>
-      <p>We may update these terms periodically. Material changes will be communicated via this page, within the app, or through other reasonable means. Continued use of the service following such changes constitutes your acceptance of the updated terms.</p>
-    </section>
-
-    <section>
-      <h2>14. Contact Us</h2>
       <p>
-        For support, copyright infringement notices, or inquiries regarding these terms, please visit the <a href="/en/support/">Afilmory Support page</a>.
+        Accounts with an active subscription, sponsorship perk, or paid storage plan are exempt from dormant cleanup under section 9.3. Upon expiration or cancellation, the account transitions to the free tier and inactivity calculation restarts from that date.
       </p>
+    </section>
+
+    <section>
+      <h2>10. Indemnification, Cost Recovery, and Legal Remedies</h2>
+      <ul>
+        <li>
+          <strong>Indemnification: </strong>You agree to defend, indemnify, and hold harmless the Operator from any third-party claims, regulatory actions, fines, penalties, damages, settlements, and reasonable attorneys’ fees or legal expenses arising out of or relating to (a) your User Content, (b) your abuse or misuse of the Service, (c) your violation of these Terms or applicable law, or (d) your infringement of any third-party right (including copyright, trademark, portrait, reputation, or privacy rights).
+        </li>
+        <li>
+          <strong>Recovery of Abuse and Infrastructure Costs: </strong>To the extent permitted by applicable law, you are liable to reimburse the Operator for actual financial losses caused by your intentional abuse, malicious content, unauthorized automated load or attacks, or bad-faith payment disputes or chargebacks — including abnormal cloud, bandwidth, storage, or compute overage charges, incident response and mitigation costs, and payment dispute fees.
+        </li>
+        <li>
+          <strong>Reservation of Remedies and Law Enforcement Cooperation: </strong>Suspending, banning, or deleting an account does not waive any legal rights or remedies available to the Operator, including pursuing civil damages or injunctive relief. Where conduct involves suspected illegal activity (such as phishing, malware, fraud, DDoS attacks, exploitation, or severe infringement), we reserve the right to preserve relevant account records, logs, and content and to report or disclose them to law enforcement, regulatory authorities, upstream service providers (such as GitHub, Google, Apple, Creem, or Cloudflare), or affected rights holders.
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>11. Limitation of Liability</h2>
+      <p>
+        TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE OPERATOR SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF DATA, PROFITS, REVENUE, OR BUSINESS OPPORTUNITY, ARISING OUT OF OR RELATING TO YOUR USE OF OR INABILITY TO USE THE SERVICE.
+      </p>
+      <p>
+        The Service runs on third-party infrastructure and services, including hosting, storage, database, network, sign-in, email, map, and payment providers (such as Cloudflare, GitHub, Google, Apple, Creem, Resend, object storage, and map tile providers). To the maximum extent permitted by applicable law, the Operator is not liable for any loss, including the loss or corruption of photos, metadata, or other content and any interruption of the Service, caused by the failure, outage, data loss, security incident, policy change or discontinuation of any such provider, or by events beyond the Operator’s reasonable control, such as natural disasters, power or network failures, cyberattacks, acts of government, war, or labor disputes. You are responsible for keeping your own copies of any content you cannot afford to lose.
+      </p>
+      <p>
+        TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE OPERATOR’S TOTAL AGGREGATE LIABILITY FOR ALL CLAIMS RELATING TO THE SERVICE SHALL NOT EXCEED THE TOTAL FEES YOU ACTUALLY PAID FOR THE SERVICE IN THE TWELVE (12) MONTHS PRECEDING THE CLAIM (WHICH IS RMB 100 FOR FREE ACCOUNTS).
+      </p>
+      <p>
+        Nothing in these Terms excludes or limits liability that cannot legally be excluded or limited under applicable law, or any non-waivable statutory consumer rights.
+      </p>
+    </section>
+
+    <section>
+      <h2>12. Governing Law and Disputes</h2>
+      <p>
+        These Terms and any disputes arising out of or related to them or the Service shall be governed by and construed in accordance with the laws of the People’s Republic of China, without regard to conflict-of-law principles. Nothing in these Terms deprives you of any mandatory consumer protection or privacy rights granted by the laws of the jurisdiction where you reside. Before initiating any formal dispute, you agree to contact us through the <a href="/en/support/">Afilmory Support page</a> to try to resolve the issue informally. Any dispute that cannot be resolved through friendly consultation shall be submitted to the competent People’s Court in the locality of the Developer.
+      </p>
+    </section>
+
+    <section>
+      <h2>13. Changes to These Terms</h2>
+      <p>
+        We may update these Terms from time to time. When we make material changes, we will update the “Last updated” date at the top of this page and, where appropriate, notify active users via this page, an in-app notice, or email. Continued use of the Service after updated Terms take effect constitutes acceptance of the revised Terms.
+      </p>
+    </section>
+
+    <section>
+      <h2>14. Contact</h2>
+      <p>For questions, abuse reports, copyright notices, or billing inquiries, contact:</p>
+      <ul>
+        <li>
+          <strong>Support and legal requests: </strong><a href="/en/support/">Afilmory Support page</a>
+        </li>
+        <li>
+          <strong>Public technical issues: </strong><a href="https://github.com/Afilmory/afilmory/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
+        </li>
+        <li>
+          <strong>Privacy requests: </strong>see section 11 of the <a href="/en/privacy/">Privacy Policy</a>.
+        </li>
+      </ul>
     </section>
   </LegalPage>
 </Base>
