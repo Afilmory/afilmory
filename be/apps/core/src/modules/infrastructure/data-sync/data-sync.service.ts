@@ -12,6 +12,7 @@ import { PhotoStorageService } from '@core/modules/content/photo/storage/photo-s
 import { formatBytesToMb } from '@core/modules/content/photo/storage/storage.utils'
 import { BillingPlanService } from '@core/modules/platform/billing/plan/billing-plan.service'
 import type { QuotaReason } from '@core/modules/platform/billing/quota/billing-quota.error'
+import { resolveLibraryItemLimit } from '@core/modules/platform/billing/quota/billing-quota.policy'
 import { BILLING_USAGE_EVENT } from '@core/modules/platform/billing/usage/billing-usage.constants'
 import { BillingUsageService } from '@core/modules/platform/billing/usage/billing-usage.service'
 import { selectGalleryPushPreview } from '@core/modules/platform/push-notifications/gallery-push.payload'
@@ -106,11 +107,11 @@ export class DataSyncService {
     const tenant = requireTenantContext()
     const runStartedAt = new Date()
     const planQuota = await this.billingPlanService.getQuotaForTenant(tenant.tenant.id)
+    const { builderConfig, storageConfig } = await this.resolveBuilderConfigForTenant(tenant.tenant.id, options)
     const syncLimits = {
       maxObjectBytes: this.convertMbToBytes(planQuota.maxSyncObjectSizeMb),
-      libraryLimit: planQuota.libraryItemLimit,
+      libraryLimit: resolveLibraryItemLimit(planQuota.libraryItemLimit, storageConfig.provider === 'managed'),
     }
-    const { builderConfig, storageConfig } = await this.resolveBuilderConfigForTenant(tenant.tenant.id, options)
     const context = await this.prepareSyncContext(tenant.tenant.id, builderConfig, storageConfig)
     const importBudget = this.resolveImportBudget(
       syncLimits.libraryLimit === null ? null : syncLimits.libraryLimit - context.records.length,

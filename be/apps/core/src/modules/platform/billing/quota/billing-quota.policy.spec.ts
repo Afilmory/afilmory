@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { summarizeQuotas } from './billing-quota.policy'
+import { resolveLibraryItemLimit, summarizeQuotas } from './billing-quota.policy'
 
 const base = {
   customDomains: { limit: null, used: 0 },
@@ -37,5 +37,17 @@ describe('summarizeQuotas', () => {
     const dimensions = summarizeQuotas({ ...base, storage: { limit: 100, used: 10 } })
     expect(dimensions.find(d => d.reason === 'storage')?.unit).toBe('bytes')
     expect(dimensions.find(d => d.reason === 'monthly_process')?.unit).toBe('count')
+  })
+})
+
+describe('resolveLibraryItemLimit', () => {
+  it('keeps the plan photo limit on managed storage', () => {
+    expect(resolveLibraryItemLimit(30, true)).toBe(30)
+    expect(resolveLibraryItemLimit(null, true)).toBeNull()
+  })
+
+  it('drops the photo limit when the workspace brings its own storage', () => {
+    expect(resolveLibraryItemLimit(30, false)).toBeNull()
+    expect(resolveLibraryItemLimit(null, false)).toBeNull()
   })
 })

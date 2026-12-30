@@ -40,3 +40,12 @@ export function summarizeQuotas(input: QuotaUsageInput): QuotaDimension[] {
     toDimension('custom_domain', 'count', input.customDomains),
   ]
 }
+
+/**
+ * The photo count quota bounds what Afilmory hosts. A workspace that brings its own storage
+ * (S3, B2, GitHub, ...) owns those bytes, so only the other quotas (monthly processing, upload and
+ * sync object size, custom domains) apply to it.
+ */
+export function resolveLibraryItemLimit(planLimit: number | null, usesManagedStorage: boolean): number | null {
+  return usesManagedStorage ? planLimit : null
+}

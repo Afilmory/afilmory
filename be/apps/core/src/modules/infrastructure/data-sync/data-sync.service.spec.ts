@@ -18,6 +18,8 @@ interface HarnessQuota {
   existingPhotos?: number
   libraryItemLimit: number | null
   remainingThisMonth?: number | null
+  /** Where the photos live; the library limit only counts managed storage. */
+  storageProvider?: 'managed' | 's3'
 }
 
 function createHarness(storageObjects: StoredObject[], quota: HarnessQuota) {
@@ -71,7 +73,10 @@ function createHarness(storageObjects: StoredObject[], quota: HarnessQuota) {
       }),
     } as never,
     {
-      resolveConfigForTenant: async () => ({ builderConfig: {}, storageConfig: { provider: 's3' } }),
+      resolveConfigForTenant: async () => ({
+        builderConfig: {},
+        storageConfig: { provider: quota.storageProvider ?? 'managed' },
+      }),
     } as never,
     billingPlanService as never,
     { recordEvent } as never,
@@ -196,6 +201,32 @@ describe('dataSyncService plan limits', () => {
     await service.runSync({ dryRun: false })
 
     expect(importedKeys).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'])
+  })
+
+  it('ignores the library limit when the workspace brings its own storage', async () => {
+    const { importedKeys, service } = createHarness(bucket, {
+      existingPhotos: 5,
+      libraryItemLimit: 3,
+      storageProvider: 's3',
+    })
+
+    const { summary } = await service.runSync({ dryRun: false })
+
+    expect(importedKeys).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'])
+    expect(summary).toMatchObject({ inserted: 4, skipped: 0 })
+  })
+
+  it('still holds own storage to the monthly allowance', async () => {
+    const { importedKeys, service } = createHarness(bucket, {
+      libraryItemLimit: 3,
+      remainingThisMonth: 2,
+      storageProvider: 's3',
+    })
+
+    const { actions } = await service.runSync({ dryRun: false })
+
+    expect(importedKeys).toEqual(['a.jpg', 'b.jpg'])
+    expect(actions[2]).toMatchObject({ quotaReason: 'monthly_process', storageKey: 'c.jpg' })
   })
 
   it('previews the same cut-off without using up any allowance', async () => {
