@@ -1,3 +1,5 @@
+import type { Buffer } from 'node:buffer'
+
 import { StorageFactory } from './factory.js'
 import type {
   StorageConfig,
@@ -7,6 +9,13 @@ import type {
   StorageUploadProgress,
   StorageUploadProgressHandler,
 } from './interfaces.js'
+
+/** The builder writes thumbnails and OG cards under this directory; it never holds source photos. */
+const RESERVED_DIRECTORY = '.afilmory'
+
+function isReservedKey(key: string): boolean {
+  return key.replaceAll('\\', '/').split('/').includes(RESERVED_DIRECTORY)
+}
 
 export class StorageManager {
   protected provider: StorageProvider
@@ -47,14 +56,12 @@ export class StorageManager {
   }
 
   private applyExcludes<T extends StorageObject>(objects: T[]): T[] {
-    if (this.excludeFilters.length === 0) {
-      return objects
-    }
-
     return objects.filter((obj) => {
       const { key } = obj
-      if (!key) return true
-      return !this.excludeFilters.some((filter) => filter(key))
+      if (!key) {
+        return true
+      }
+      return !isReservedKey(key) && !this.excludeFilters.some(filter => filter(key))
     })
   }
 
@@ -143,7 +150,8 @@ export class StorageManager {
         })
       }
       return uploaded
-    } catch (error) {
+    }
+    catch (error) {
       if (progressHandler) {
         await progressHandler({
           key,
@@ -184,10 +192,12 @@ export class StorageManager {
     const uploaded = await this.provider.uploadFile(targetKey, fileBuffer, options)
     try {
       await this.provider.deleteFile(sourceKey)
-    } catch (error) {
+    }
+    catch (error) {
       try {
         await this.provider.deleteFile(targetKey)
-      } catch {
+      }
+      catch {
         // ignore rollback error, rethrow original failure
       }
       throw error
@@ -206,7 +216,7 @@ export class StorageManager {
     }
 
     const effectivePrefix = normalized.endsWith('/') ? normalized : `${normalized}/`
-    this.addExcludeFilter((key) => key.startsWith(effectivePrefix))
+    this.addExcludeFilter(key => key.startsWith(effectivePrefix))
   }
 
   /**
