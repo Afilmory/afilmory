@@ -484,6 +484,28 @@ export class S3StorageProvider implements StorageProvider {
     }
   }
 
+  async copyFile(sourceKey: string, targetKey: string, options?: StorageUploadOptions): Promise<StorageObject> {
+    const response = await this.client.copyObject(
+      sourceKey,
+      targetKey,
+      options?.contentType ? { 'content-type': options.contentType } : undefined,
+    )
+    if (!response.ok) {
+      const text = await response.text().catch(() => '')
+      throw new Error(
+        `复制 S3 对象失败：${sourceKey} -> ${targetKey} (status ${response.status}) ${formatS3ErrorBody(text)}`,
+      )
+    }
+    const head = await this.client.headObject(targetKey)
+    const size = head.ok ? head.headers.get('content-length') : null
+    return {
+      key: targetKey,
+      size: size ? Number(size) : undefined,
+      lastModified: new Date(),
+      etag: head.ok ? sanitizeS3Etag(head.headers.get('etag')) : undefined,
+    }
+  }
+
   async moveFile(sourceKey: string, targetKey: string, options?: StorageUploadOptions): Promise<StorageObject> {
     if (sourceKey === targetKey) {
       const object = await this.getFile(sourceKey)

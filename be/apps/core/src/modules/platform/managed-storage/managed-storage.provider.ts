@@ -103,6 +103,19 @@ export class ManagedStorageProvider implements StorageProvider {
     return this.normalizeResult(uploaded)
   }
 
+  async copyFile(sourceKey: string, targetKey: string, options?: StorageUploadOptions): Promise<StorageObject> {
+    const source = this.prepareKeyForUpstream(sourceKey)
+    const target = this.prepareKeyForUpstream(targetKey)
+    if (typeof this.upstream.copyFile === 'function') {
+      return this.normalizeResult(await this.upstream.copyFile(source, target, options))
+    }
+    const data = await this.upstream.getFile(source)
+    if (!data) {
+      throw new Error(`copyFile failed: source ${sourceKey} does not exist`)
+    }
+    return this.normalizeResult(await this.upstream.uploadFile(target, data, options))
+  }
+
   async moveFile(sourceKey: string, targetKey: string, options?: StorageUploadOptions): Promise<StorageObject> {
     const source = this.prepareKeyForUpstream(sourceKey)
     const target = this.prepareKeyForUpstream(targetKey)

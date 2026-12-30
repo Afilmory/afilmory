@@ -114,6 +114,7 @@ function createHarness(world: PhotoWorld, options: UploadHarnessOptions = {}) {
     { recordDraftsOn: async () => [], emitChanged: () => {} } as never,
     {} as never,
     new PhotoCommitRecorder(outbox, managedStorageService),
+    {} as never,
   )
   // Runs the outbox worker as if the upload grace period had passed.
   const drain = async () => {

@@ -128,6 +128,18 @@ export class StorageManager {
     await this.provider.deleteFile(key)
   }
 
+  /** Copies an object, server-side where the provider can, by download and upload otherwise. */
+  async copyFile(sourceKey: string, targetKey: string, options?: StorageUploadOptions): Promise<StorageObject> {
+    if (typeof this.provider.copyFile === 'function') {
+      return await this.provider.copyFile(sourceKey, targetKey, options)
+    }
+    const data = await this.provider.getFile(sourceKey)
+    if (!data) {
+      throw new Error(`copyFile failed: source ${sourceKey} does not exist`)
+    }
+    return await this.provider.uploadFile(targetKey, data, options)
+  }
+
   async deleteFolder(prefix: string): Promise<void> {
     await this.provider.deleteFolder(prefix)
   }

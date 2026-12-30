@@ -252,6 +252,17 @@ describe('b2StorageProvider deletes every version', () => {
     expect(b2.versionsOf('photo.jpg')).toEqual([])
   })
 
+  it('copies a file and keeps the source', async () => {
+    const b2 = versionedB2()
+    vi.stubGlobal('fetch', b2.fetchMock)
+    const provider = createProvider()
+    await provider.uploadFile('a/photo.jpg', Buffer.from('v1'))
+
+    await provider.copyFile('a/photo.jpg', 'b/photo.jpg')
+
+    expect(b2.names()).toEqual(['a/photo.jpg', 'b/photo.jpg'])
+  })
+
   it('moves a file without leaving older versions at the source key', async () => {
     const b2 = versionedB2()
     vi.stubGlobal('fetch', b2.fetchMock)

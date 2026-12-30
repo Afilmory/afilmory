@@ -93,6 +93,7 @@ function createHarness(world: PhotoWorld, current: 'managed' | 's3') {
     manifestSyncService as never,
     deletionService,
     {} as never,
+    {} as never,
   )
   // Runs the outbox worker, each time as if two more hours (every retry delay) had passed.
   let clock = Date.now()

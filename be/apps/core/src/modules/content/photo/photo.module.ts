@@ -8,6 +8,7 @@ import { Module } from '@tsuki-hono/common'
 import { ManifestSyncModule } from '../manifest-sync/manifest-sync.module'
 import { PhotoController } from './assets/photo.controller'
 import { PhotoAssetService } from './assets/photo-asset.service'
+import { PhotoRetagService } from './assets/photo-retag.service'
 import { PhotoUploadParser } from './assets/photo-upload.parser'
 import { PhotoUploadLimitInterceptor } from './assets/photo-upload-limit.interceptor'
 import { PhotoBuilderService } from './builder/photo-builder.service'
@@ -28,6 +29,7 @@ import { PhotoStorageService } from './storage/photo-storage.service'
     PhotoBuilderService,
     PhotoStorageService,
     PhotoAssetService,
+    PhotoRetagService,
     PhotoUploadLimitInterceptor,
     PhotoUploadParser,
     BuilderConfigService,

@@ -554,7 +554,7 @@ export class B2StorageProvider implements StorageProvider {
     return text ? (JSON.parse(text) as B2FileInfo) : { fileName: remoteKey, fileId: '', contentLength: data.byteLength }
   }
 
-  private async copyFile(
+  private async copyFileVersion(
     sourceFile: B2FileInfo,
     targetRemoteKey: string,
     options?: StorageUploadOptions,
@@ -696,6 +696,19 @@ export class B2StorageProvider implements StorageProvider {
     return storageObject
   }
 
+  async copyFile(sourceKey: string, targetKey: string, options?: StorageUploadOptions): Promise<StorageObject> {
+    const sourceFile = await this.resolveFile(this.toRemoteKey(sourceKey))
+    if (!sourceFile) {
+      throw new Error(`B2 copy 失败：源文件不存在 ${sourceKey}`)
+    }
+    const copied = await this.copyFileVersion(sourceFile, this.toRemoteKey(targetKey), options)
+    const storageObject = this.toStorageObject({ ...copied })
+    if (!storageObject) {
+      throw new Error(`B2 copy 失败：无法解析目标文件 ${targetKey}`)
+    }
+    return storageObject
+  }
+
   async moveFile(sourceKey: string, targetKey: string, options?: StorageUploadOptions): Promise<StorageObject> {
     const sourceRemote = this.toRemoteKey(sourceKey)
     const targetRemote = this.toRemoteKey(targetKey)
@@ -717,7 +730,7 @@ export class B2StorageProvider implements StorageProvider {
       throw new Error(`B2 move 失败：源文件不存在 ${sourceKey}`)
     }
 
-    const copied = await this.copyFile(sourceFile, targetRemote, options)
+    const copied = await this.copyFileVersion(sourceFile, targetRemote, options)
     await this.deleteVersions(await this.listVersionsOf(sourceRemote))
 
     const storageObject = this.toStorageObject({

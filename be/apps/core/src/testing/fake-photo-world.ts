@@ -64,7 +64,8 @@ export function createPhotoWorld() {
     const rows = table(query.table)
     switch (query.kind) {
       case 'select': {
-        return rows.filter(row => matchesWhere(query, row))
+        // Copies, as a real driver returns: callers must not see later writes through old reads.
+        return rows.filter(row => matchesWhere(query, row)).map(row => structuredClone(row))
       }
       case 'insert': {
         if (failingTables.has(query.table)) {
@@ -104,11 +105,14 @@ export function createPhotoWorld() {
         return inserted
       }
       case 'update': {
+        if (failingTables.has(query.table)) {
+          throw new Error(`update of ${query.table} failed`)
+        }
         const updated = rows.filter(row => matchesWhere(query, row))
         for (const row of updated) {
           Object.assign(row, query.set)
         }
-        return updated
+        return updated.map(row => structuredClone(row))
       }
       case 'delete': {
         const removed = rows.filter(row => matchesWhere(query, row))
@@ -178,6 +182,18 @@ export function createPhotoWorld() {
             target.deleted.push(key)
           }
         }
+      },
+      async copyFile(sourceKey: string, targetKey: string) {
+        const object = target.objects.get(sourceKey)
+        if (!object) {
+          throw new Error(`copy failed: ${sourceKey} does not exist`)
+        }
+        if (target.failingUploads.delete(targetKey)) {
+          throw new Error(`copy failed: ${targetKey}`)
+        }
+        target.objects.set(targetKey, { ...object })
+        target.uploaded.push(targetKey)
+        return toObject(targetKey)
       },
       async moveFile(sourceKey: string, targetKey: string) {
         const object = target.objects.get(sourceKey)

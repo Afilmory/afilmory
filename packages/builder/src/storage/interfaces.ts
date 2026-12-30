@@ -104,6 +104,12 @@ export interface StorageProvider {
   moveFile: (sourceKey: string, targetKey: string, options?: StorageUploadOptions) => Promise<StorageObject>
 
   /**
+   * Copies an object to a new key and leaves the source in place. Callers that must not lose the
+   * file on a failure copy first and delete the source only once nothing can fail any more.
+   */
+  copyFile?: (sourceKey: string, targetKey: string, options?: StorageUploadOptions) => Promise<StorageObject>
+
+  /**
    * Whether an object exists, checked directly rather than through a listing. Unlike `getFile`,
    * a provider error throws instead of reading as "missing", so callers can rely on `false`.
    */

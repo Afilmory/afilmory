@@ -2,7 +2,6 @@ import { Buffer } from 'node:buffer'
 import path from 'node:path'
 
 import type { BuilderConfig, PhotoManifestItem, StorageConfig, StorageObject } from '@afilmory/builder'
-import { createStorageKeyNormalizer } from '@afilmory/builder/photo/index.js'
 import { StorageManager } from '@afilmory/builder/storage/index.js'
 import type { GitHubConfig, ManagedStorageConfig, S3CompatibleConfig } from '@afilmory/builder/storage/interfaces.js'
 import type { PhotoAssetManifest } from '@afilmory/db'
@@ -45,16 +44,13 @@ import { formatBytesForDisplay, formatBytesToMb, normalizeKeyPath } from '../sto
 import type { TransactionalUploadProgressEvent } from '../storage/transactional-storage.manager'
 import { TransactionalStorageManager } from '../storage/transactional-storage.manager'
 import type { PhotoAssetListItem, PhotoAssetSummary, UploadAssetInput } from './photo-asset.types'
+import { PhotoRetagService } from './photo-retag.service'
 import { fitUploadsToLimit } from './photo-upload-fit'
-import { inferContentTypeFromKey } from './storage.utils'
 
 const VIDEO_EXTENSIONS = new Set(['mov', 'mp4'])
 
 const BASE_PATH_SUFFIX_PATTERN = /^(.*?)(?:-(\d+))?$/
 const SURROUNDING_SLASHES_PATTERN = /^\/+|\/+$/g
-const PATH_SEPARATORS_PATTERN = /[\\/]+/g
-const WHITESPACE_RUN_PATTERN = /\s+/g
-const TRAILING_SLASHES_PATTERN = /\/+$/
 
 type PreparedUploadPlan = {
   original: UploadAssetInput
@@ -95,6 +91,7 @@ export class PhotoAssetService {
     private readonly manifestSyncService: ManifestSyncService,
     private readonly photoAssetDeletionService: PhotoAssetDeletionService,
     private readonly photoCommitRecorder: PhotoCommitRecorder,
+    private readonly photoRetagService: PhotoRetagService,
   ) {}
 
   async listAssets(): Promise<PhotoAssetListItem[]> {
@@ -1160,158 +1157,7 @@ export class PhotoAssetService {
   }
 
   async updateAssetTags(assetId: string, tagsInput: readonly string[]): Promise<PhotoAssetListItem> {
-    const tenant = requireTenantContext()
-    const db = this.dbAccessor.get()
-
-    if (!assetId) {
-      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, { message: '缺少资源 ID' })
-    }
-
-    const record = await db
-      .select()
-      .from(photoAssets)
-      .where(and(eq(photoAssets.tenantId, tenant.tenant.id), eq(photoAssets.id, assetId)))
-      .limit(1)
-      .then(rows => rows[0])
-
-    if (!record) {
-      throw new BizException(ErrorCode.COMMON_NOT_FOUND, { message: '未找到指定的图片资源' })
-    }
-
-    if (!record.manifest?.data) {
-      throw new BizException(ErrorCode.PHOTO_MANIFEST_GENERATION_FAILED, { message: '该资源缺少有效的清单数据' })
-    }
-
-    if (record.storageProvider === DATABASE_ONLY_PROVIDER) {
-      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, { message: '数据库占位资源不支持修改标签' })
-    }
-
-    const normalizedTags = this.normalizeTagList(tagsInput)
-    const { builderConfig, storageConfig } = await this.photoStorageService.resolveConfigForTenant(tenant.tenant.id)
-    const storageManager = await this.createStorageManager(builderConfig, storageConfig)
-    const sanitizeKey = normalizeKeyPath(record.storageKey)
-    const normalizeStorageKey = createStorageKeyNormalizer(storageConfig)
-    const relativeKey = normalizeStorageKey(sanitizeKey)
-    const fileName = path.basename(relativeKey || sanitizeKey)
-    if (!fileName) {
-      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, { message: '无法解析当前图片文件名' })
-    }
-
-    const prefixSegment = this.extractStoragePrefix(sanitizeKey, relativeKey)
-    const tagDirectory = normalizedTags.length > 0 ? this.joinStorageSegments(...normalizedTags) : null
-    const newRelativeKey = tagDirectory ? `${tagDirectory}/${fileName}` : fileName
-    const normalizedRelativeKey = normalizeKeyPath(newRelativeKey)
-    const newStorageKey = prefixSegment
-      ? this.joinStorageSegments(prefixSegment, normalizedRelativeKey)
-      : normalizedRelativeKey
-
-    const manifest = structuredClone(record.manifest)
-    const photoData = manifest.data
-    const previousVideoKey = photoData.video?.type === 'live-photo' ? photoData.video.s3Key : null
-    let storageSnapshot: ReturnType<typeof this.createStorageSnapshot> | null = null
-    let movedVideoKey: string | null = null
-
-    if (newStorageKey !== record.storageKey) {
-      const moved = this.normalizeStorageObjectKey(
-        await storageManager.moveFile(record.storageKey, newStorageKey, {
-          contentType: inferContentTypeFromKey(newStorageKey),
-        }),
-        newStorageKey,
-      )
-      storageSnapshot = this.createStorageSnapshot(moved)
-      const livePhotoUpdate = await this.relocateLivePhotoVideo(photoData, storageManager, newStorageKey)
-      if (livePhotoUpdate) {
-        movedVideoKey = livePhotoUpdate.s3Key
-        photoData.video = {
-          ...photoData.video,
-          type: 'live-photo',
-          videoUrl: livePhotoUpdate.videoUrl,
-          s3Key: livePhotoUpdate.s3Key,
-        }
-      }
-
-      if (storageSnapshot.size !== null) {
-        photoData.size = storageSnapshot.size
-      }
-      if (storageSnapshot.lastModified) {
-        photoData.lastModified = storageSnapshot.lastModified
-      }
-    }
-
-    const originalUrl = await Promise.resolve(storageManager.generatePublicUrl(newStorageKey))
-    photoData.tags = normalizedTags
-    photoData.originalUrl = originalUrl
-    photoData.s3Key = newStorageKey
-
-    const now = new Date().toISOString()
-    const updatePayload: Partial<typeof photoAssets.$inferInsert> = {
-      storageKey: newStorageKey,
-      manifest,
-      updatedAt: now,
-      syncStatus: 'synced',
-    }
-
-    if (storageSnapshot) {
-      updatePayload.size = storageSnapshot.size
-      updatePayload.etag = storageSnapshot.etag
-      updatePayload.lastModified = storageSnapshot.lastModified
-      updatePayload.metadataHash = storageSnapshot.metadataHash
-      updatePayload.syncedAt = now
-    }
-
-    const publicUrl = await this.resolvePublicUrlForRecord({
-      storageManager,
-      storageKey: newStorageKey,
-      storageProvider: record.storageProvider,
-    })
-
-    const committed = await db.transaction(async (tx) => {
-      const [saved] = await tx
-        .update(photoAssets)
-        .set(updatePayload)
-        .where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenant.tenant.id)))
-        .returning()
-
-      if (!saved) {
-        return null
-      }
-
-      const [change] = await this.manifestSyncService.recordDraftsOn(tx, tenant.tenant.id, [
-        { operation: 'upsert', record: saved, publicUrl },
-      ])
-      return { saved, change }
-    })
-
-    if (!committed) {
-      throw new BizException(ErrorCode.COMMON_INTERNAL_SERVER_ERROR, { message: '更新标签失败，请稍后再试' })
-    }
-
-    this.manifestSyncService.emitChanged(tenant.tenant.id, [committed.change])
-
-    // Moving the files must move their quota references too, or the moved photos stop counting and
-    // their old keys are counted forever.
-    const managedProviderKey = this.resolveManagedProviderKey(storageConfig)
-    if (managedProviderKey && newStorageKey !== record.storageKey) {
-      await this.managedStorageService.renameFileReferences(managedProviderKey, tenant.tenant.id, [
-        { from: record.storageKey, to: newStorageKey },
-        ...(previousVideoKey && movedVideoKey ? [{ from: previousVideoKey, to: movedVideoKey }] : []),
-      ])
-    }
-
-    return {
-      id: committed.saved.id,
-      photoId: committed.saved.photoId,
-      storageKey: committed.saved.storageKey,
-      storageProvider: committed.saved.storageProvider,
-      manifest: committed.saved.manifest,
-      syncedAt: committed.saved.syncedAt,
-      updatedAt: committed.saved.updatedAt,
-      createdAt: committed.saved.createdAt,
-      publicUrl,
-      size: committed.saved.size ?? null,
-      syncStatus: committed.saved.syncStatus,
-      change: committed.change,
-    }
+    return await this.photoRetagService.updateAssetTags(assetId, tagsInput)
   }
 
   private createUploadSummary(pendingCount: number, existingRecords: number): DataSyncResultSummary {
@@ -1614,51 +1460,6 @@ export class PhotoAssetService {
     return base.trim().toLowerCase()
   }
 
-  private normalizeTagList(input: readonly string[] | undefined): string[] {
-    if (!Array.isArray(input) || input.length === 0) {
-      return []
-    }
-
-    const seen = new Set<string>()
-    const normalized: string[] = []
-
-    for (const raw of input) {
-      if (typeof raw !== 'string') {
-        continue
-      }
-      const sanitized = raw.replaceAll(PATH_SEPARATORS_PATTERN, '-').replaceAll(WHITESPACE_RUN_PATTERN, ' ').trim()
-      if (!sanitized || sanitized === '.' || sanitized === '..') {
-        continue
-      }
-      const truncated = sanitized.slice(0, 64)
-      const key = truncated.toLowerCase()
-      if (seen.has(key)) {
-        continue
-      }
-      seen.add(key)
-      normalized.push(truncated)
-      if (normalized.length >= 32) {
-        break
-      }
-    }
-
-    return normalized
-  }
-
-  private extractStoragePrefix(fullKey: string, relativeKey: string): string | null {
-    if (!fullKey || fullKey === relativeKey) {
-      return null
-    }
-
-    const diffLength = fullKey.length - relativeKey.length
-    if (diffLength <= 0) {
-      return null
-    }
-
-    const prefix = fullKey.slice(0, diffLength).replace(TRAILING_SLASHES_PATTERN, '')
-    return prefix.length > 0 ? prefix : null
-  }
-
   private resolveManagedProviderKey(storageConfig: StorageConfig): string | null {
     if (storageConfig.provider !== 'managed') {
       return null
@@ -1775,43 +1576,6 @@ export class PhotoAssetService {
       totalBytes: usage.totalBytes,
       fileCount: usage.fileCount,
     })
-  }
-
-  private async relocateLivePhotoVideo(
-    manifest: PhotoManifestItem,
-    storageManager: StorageManager,
-    newPhotoKey: string,
-  ): Promise<{ s3Key: string, videoUrl: string } | null> {
-    const { video } = manifest
-    if (!video || video.type !== 'live-photo' || !video.s3Key) {
-      return null
-    }
-
-    const normalizedVideoKey = normalizeKeyPath(video.s3Key)
-    const { basePath: newPhotoBase } = this.splitStorageKey(newPhotoKey)
-    if (!newPhotoBase) {
-      return null
-    }
-
-    const extension = path.extname(normalizedVideoKey) || '.mov'
-    const nextVideoKey = `${newPhotoBase}${extension}`
-
-    if (nextVideoKey === normalizedVideoKey) {
-      const videoUrl = await Promise.resolve(storageManager.generatePublicUrl(nextVideoKey))
-      return { s3Key: nextVideoKey, videoUrl }
-    }
-
-    const moved = this.normalizeStorageObjectKey(
-      await storageManager.moveFile(normalizedVideoKey, nextVideoKey, {
-        contentType: inferContentTypeFromKey(nextVideoKey),
-      }),
-      nextVideoKey,
-    )
-    const videoUrl = await Promise.resolve(storageManager.generatePublicUrl(moved.key ?? nextVideoKey))
-    return {
-      s3Key: moved.key ?? nextVideoKey,
-      videoUrl,
-    }
   }
 
   private async resolvePublicUrlForRecord(params: {
