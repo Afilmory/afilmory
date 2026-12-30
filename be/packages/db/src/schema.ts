@@ -741,6 +741,42 @@ export const managedStorageFileReferences = pgTable(
   ],
 )
 
+export type StorageDeletionObjectKind = 'original' | 'video' | 'thumbnail' | 'prefix'
+export type StorageDeletionReason
+  = 'photo.delete' | 'sync.missing' | 'upload.intent' | 'upload.rollback' | 'tag.move' | 'tenant.purge'
+export type StorageDeletionStatus = 'pending' | 'failed'
+
+/**
+ * Objects to delete from storage, written in the same transaction that removes or moves the rows
+ * pointing at them, so a crash or a failed request never leaves files without a record. A worker
+ * deletes each entry against the storage it names (provider id, not the tenant's current setting).
+ * Upload intents are entries due an hour later that the upload's commit removes; they only fire for
+ * uploads that never committed. `tenant_id` has no foreign key: a tenant purge must outlive the tenant.
+ */
+export const storageDeletionOutbox = pgTable(
+  'storage_deletion_outbox',
+  {
+    id: snowflakeId,
+    tenantId: text('tenant_id').notNull(),
+    storageProvider: text('storage_provider').notNull(),
+    providerKey: text('provider_key').notNull(),
+    objectKind: text('object_kind').$type<StorageDeletionObjectKind>().notNull(),
+    storageKey: text('storage_key').notNull(),
+    photoId: text('photo_id'),
+    reason: text('reason').$type<StorageDeletionReason>().notNull(),
+    status: text('status').$type<StorageDeletionStatus>().notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    nextAttemptAt: timestamp('next_attempt_at', { mode: 'string' }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'string' }).defaultNow().notNull(),
+  },
+  t => [
+    index('idx_storage_deletion_outbox_due').on(t.status, t.nextAttemptAt),
+    index('idx_storage_deletion_outbox_tenant_key').on(t.tenantId, t.storageKey),
+  ],
+)
+
 export const photoAssets = pgTable(
   'photo_asset',
   {
@@ -998,6 +1034,7 @@ export const dbSchema = {
   userBlocks,
   managedStorageUsages,
   managedStorageFileReferences,
+  storageDeletionOutbox,
   photoAssets,
   tenantManifestStates,
   tenantManifestChanges,

@@ -1,6 +1,7 @@
 import type { ManagedStorageMetadata } from '@afilmory/db'
 import { managedStorageFileReferences, managedStorageUsages } from '@afilmory/db'
 import { DbAccessor } from '@core/database/database.provider'
+import type { DrizzleDb } from '@core/database/tokens'
 import { BizException, ErrorCode } from '@core/errors'
 import {
   normalizeDate,
@@ -10,7 +11,7 @@ import {
   requireString,
 } from '@core/helpers/normalize.helper'
 import { requireTenantContext } from '@core/modules/platform/tenant/tenant.context'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 export interface ManagedStorageUsageSnapshotInput {
@@ -38,6 +39,9 @@ export interface ManagedStorageFileReferenceInput {
 }
 
 const LEADING_SLASHES = /^\/+/
+
+/** Reference types that belong to a photo row; their `reference_id` is the photo id. */
+export const PHOTO_REFERENCE_TYPES = ['photo.asset', 'photo.asset.video'] as const
 
 @injectable()
 export class ManagedStorageService {
@@ -133,7 +137,12 @@ export class ManagedStorageService {
     return totals
   }
 
-  async deleteFileReferences(providerKey: string, storageKeys: string[], tenantId?: string | null): Promise<void> {
+  async deleteFileReferences(
+    providerKey: string,
+    storageKeys: string[],
+    tenantId?: string | null,
+    executor?: DrizzleDb,
+  ): Promise<void> {
     const resolvedTenantId = this.resolveTenantId(tenantId)
     const normalizedProviderKey = requireString(providerKey, 'providerKey')
     const normalizedKeys = storageKeys
@@ -144,7 +153,7 @@ export class ManagedStorageService {
       return
     }
 
-    const db = this.dbAccessor.get()
+    const db = executor ?? this.dbAccessor.get()
     await db
       .delete(managedStorageFileReferences)
       .where(
@@ -156,15 +165,46 @@ export class ManagedStorageService {
       )
   }
 
+  /**
+   * Drops every quota reference of deleted photos: by key, and by photo id so a reference left at an
+   * old key (a move that never renamed it) goes too. Runs on the caller's transaction.
+   */
+  async deletePhotoReferences(
+    executor: DrizzleDb,
+    tenantId: string,
+    target: { storageKeys: readonly string[], photoIds: readonly string[] },
+  ): Promise<void> {
+    const storageKeys = target.storageKeys
+      .filter(key => typeof key === 'string' && key.trim().length > 0)
+      .map(key => this.normalizeStorageKey(key))
+    const photoIds = target.photoIds.filter(id => typeof id === 'string' && id.length > 0)
+    const conditions = [
+      storageKeys.length > 0 ? inArray(managedStorageFileReferences.storageKey, storageKeys) : undefined,
+      photoIds.length > 0
+        ? and(
+            inArray(managedStorageFileReferences.referenceType, [...PHOTO_REFERENCE_TYPES]),
+            inArray(managedStorageFileReferences.referenceId, photoIds),
+          )
+        : undefined,
+    ].filter(condition => condition !== undefined)
+    if (conditions.length === 0) {
+      return
+    }
+    await executor
+      .delete(managedStorageFileReferences)
+      .where(and(eq(managedStorageFileReferences.tenantId, tenantId), or(...conditions)))
+  }
+
   /** Points references at the keys their files were moved to, keeping size and metadata. */
   async renameFileReferences(
     providerKey: string,
     tenantId: string,
     renames: ReadonlyArray<{ from: string, to: string }>,
+    executor?: DrizzleDb,
   ): Promise<void> {
     const resolvedTenantId = this.resolveTenantId(tenantId)
     const normalizedProviderKey = requireString(providerKey, 'providerKey')
-    const db = this.dbAccessor.get()
+    const db = executor ?? this.dbAccessor.get()
     const now = new Date().toISOString()
 
     for (const rename of renames) {
@@ -189,7 +229,7 @@ export class ManagedStorageService {
     }
   }
 
-  async upsertFileReference(input: ManagedStorageFileReferenceInput): Promise<void> {
+  async upsertFileReference(input: ManagedStorageFileReferenceInput, executor?: DrizzleDb): Promise<void> {
     const tenantId = this.resolveTenantId(input.tenantId)
     const now = new Date().toISOString()
     const storageKey = this.normalizeStorageKey(input.storageKey)
@@ -236,7 +276,7 @@ export class ManagedStorageService {
       updatePayload.metadata = insertPayload.metadata
     }
 
-    const db = this.dbAccessor.get()
+    const db = executor ?? this.dbAccessor.get()
     await db
       .insert(managedStorageFileReferences)
       .values(insertPayload)

@@ -301,6 +301,12 @@ export class SystemSettingService {
     return (settings.managedStorageProviders ?? []).find(provider => provider.id === providerKey) ?? null
   }
 
+  /** A managed provider by id, including one that is no longer the active managed provider. */
+  async getManagedStorageProviderById(providerId: string): Promise<BuilderStorageProvider | null> {
+    const settings = await this.getSettings()
+    return (settings.managedStorageProviders ?? []).find(provider => provider.id === providerId) ?? null
+  }
+
   async getOverview(): Promise<SystemSettingOverview> {
     const settings = await this.getSettings()
     const totalUsers = await this.getTotalUserCount()

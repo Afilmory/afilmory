@@ -8,6 +8,7 @@ import type {
   RemoteStorageConfig,
   S3CompatibleConfig,
 } from '@afilmory/builder/storage/interfaces.js'
+import { DATABASE_ONLY_PROVIDER } from '@afilmory/db'
 import { BizException, ErrorCode } from '@core/errors'
 import {
   normalizeStringToUndefined,
@@ -30,6 +31,15 @@ type ResolveOverrides = {
 }
 
 const MANAGED_ACTIVE_PROVIDER_ID = 'managed'
+
+/** A concrete storage: the one a record lives in, independent of the tenant's current setting. */
+export interface StorageTarget {
+  /** What `photo_asset.storage_provider` holds: `managed`, or the provider type of the tenant's own storage. */
+  storageProvider: string
+  /** The managed provider id, or the id of the tenant's own provider; stable across setting changes. */
+  providerKey: string
+  storageConfig: StorageConfig
+}
 
 @injectable()
 export class PhotoStorageService {
@@ -90,22 +100,93 @@ export class PhotoStorageService {
     return (await this.storagePlanService.getActivePlanSummaryForTenant(tenantId)) !== null
   }
 
-  private async resolveManagedStorageConfig(tenantId: string): Promise<ManagedStorageConfig> {
-    const provider = await this.systemSettingService.getManagedStorageProvider()
+  /**
+   * The storage a record lives in. A `managed` record is always handled by managed storage, whatever
+   * the tenant uses now or whether its plan is active; a record on the tenant's own storage by the
+   * tenant's provider of that type. Deletes and moves resolve through this, never through the
+   * tenant's current setting, so they cannot reach the wrong bucket after a switch.
+   */
+  async resolveRecordStorageTarget(tenantId: string, storageProvider: string): Promise<StorageTarget> {
+    if (storageProvider === MANAGED_ACTIVE_PROVIDER_ID) {
+      const provider = await this.requireManagedProvider()
+      return {
+        storageProvider: MANAGED_ACTIVE_PROVIDER_ID,
+        providerKey: provider.id,
+        storageConfig: this.buildManagedStorageConfig(tenantId, provider),
+      }
+    }
 
+    if (storageProvider === DATABASE_ONLY_PROVIDER) {
+      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, { message: '数据库占位资源没有对应的存储。' })
+    }
+
+    const providers = await this.settingService.getStorageProvidersRaw({ tenantId })
+    const candidates = providers.filter(provider => provider.type === storageProvider)
+    const activeId = await this.settingService.get('builder.storage.activeProvider', { tenantId })
+    const provider
+      = candidates.find(candidate => candidate.id === activeId) ?? (candidates.length === 1 ? candidates[0] : null)
+    if (!provider) {
+      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, {
+        message: `找不到照片所在的存储（${storageProvider}），请检查存储设置。`,
+      })
+    }
+
+    return { storageProvider, providerKey: provider.id, storageConfig: this.mapProviderToStorageConfig(provider) }
+  }
+
+  /** The storage new photos go to now, as a target that stays valid if the setting changes later. */
+  async resolveCurrentStorageTarget(tenantId: string): Promise<StorageTarget> {
+    if (await this.isManagedStorageActiveForTenant(tenantId)) {
+      return await this.resolveRecordStorageTarget(tenantId, MANAGED_ACTIVE_PROVIDER_ID)
+    }
+    const provider = await this.settingService.getActiveStorageProvider({ tenantId })
+    if (!provider) {
+      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, {
+        message: 'Active storage provider is not configured. Configure storage settings before running sync.',
+      })
+    }
+    return {
+      storageProvider: provider.type,
+      providerKey: provider.id,
+      storageConfig: this.mapProviderToStorageConfig(provider),
+    }
+  }
+
+  /** The storage a deletion entry names; null once that provider is no longer configured. */
+  async resolveStorageConfigByProviderKey(
+    tenantId: string,
+    storageProvider: string,
+    providerKey: string,
+  ): Promise<StorageConfig | null> {
+    if (storageProvider === MANAGED_ACTIVE_PROVIDER_ID) {
+      const provider = await this.systemSettingService.getManagedStorageProviderById(providerKey)
+      return provider ? this.buildManagedStorageConfig(tenantId, provider) : null
+    }
+    const providers = await this.settingService.getStorageProvidersRaw({ tenantId })
+    const provider = providers.find(candidate => candidate.id === providerKey && candidate.type === storageProvider)
+    return provider ? this.mapProviderToStorageConfig(provider) : null
+  }
+
+  private async resolveManagedStorageConfig(tenantId: string): Promise<ManagedStorageConfig> {
+    return this.buildManagedStorageConfig(tenantId, await this.requireManagedProvider())
+  }
+
+  private async requireManagedProvider(): Promise<BuilderStorageProvider> {
+    const provider = await this.systemSettingService.getManagedStorageProvider()
     if (!provider) {
       throw new BizException(ErrorCode.COMMON_BAD_REQUEST, {
         message: '托管存储尚未启用或未配置 Provider。',
       })
     }
+    return provider
+  }
 
-    const upstream = this.mapProviderToStorageConfig(provider) as RemoteStorageConfig
-
+  private buildManagedStorageConfig(tenantId: string, provider: BuilderStorageProvider): ManagedStorageConfig {
     return {
       provider: 'managed',
       providerKey: provider.id,
       tenantId,
-      upstream,
+      upstream: this.mapProviderToStorageConfig(provider) as RemoteStorageConfig,
       basePrefix: null,
     }
   }

@@ -3,10 +3,6 @@ import path from 'node:path'
 
 import type { BuilderConfig, PhotoManifestItem, StorageConfig, StorageObject } from '@afilmory/builder'
 import { createStorageKeyNormalizer } from '@afilmory/builder/photo/index.js'
-import {
-  DEFAULT_CONTENT_TYPE,
-  DEFAULT_DIRECTORY as DEFAULT_THUMBNAIL_DIRECTORY,
-} from '@afilmory/builder/plugins/thumbnail-storage/shared.js'
 import { StorageManager } from '@afilmory/builder/storage/index.js'
 import type { GitHubConfig, ManagedStorageConfig, S3CompatibleConfig } from '@afilmory/builder/storage/interfaces.js'
 import type { PhotoAssetManifest } from '@afilmory/db'
@@ -39,17 +35,14 @@ import { injectable } from 'tsyringe'
 import { ManifestSyncService } from '../../manifest-sync/manifest-sync.service'
 import type { PhotoChange } from '../../manifest-sync/manifest-sync.types'
 import { PhotoBuilderService } from '../builder/photo-builder.service'
+import { PhotoAssetDeletionService } from '../deletion/photo-asset-deletion.service'
 import { PhotoStorageService } from '../storage/photo-storage.service'
 import { formatBytesForDisplay, formatBytesToMb, normalizeKeyPath } from '../storage/storage.utils'
 import type { TransactionalUploadProgressEvent } from '../storage/transactional-storage.manager'
 import { TransactionalStorageManager } from '../storage/transactional-storage.manager'
-import type { PhotoAssetListItem, PhotoAssetRecord, PhotoAssetSummary, UploadAssetInput } from './photo-asset.types'
+import type { PhotoAssetListItem, PhotoAssetSummary, UploadAssetInput } from './photo-asset.types'
 import { fitUploadsToLimit } from './photo-upload-fit'
 import { inferContentTypeFromKey } from './storage.utils'
-
-const DEFAULT_THUMBNAIL_EXTENSION = {
-  'image/jpeg': '.jpg',
-}[DEFAULT_CONTENT_TYPE]
 
 const VIDEO_EXTENSIONS = new Set(['mov', 'mp4'])
 
@@ -93,6 +86,7 @@ export class PhotoAssetService {
     private readonly managedStorageService: ManagedStorageService,
     private readonly galleryPushQueue: GalleryPushQueue,
     private readonly manifestSyncService: ManifestSyncService,
+    private readonly photoAssetDeletionService: PhotoAssetDeletionService,
   ) {}
 
   async listAssets(): Promise<PhotoAssetListItem[]> {
@@ -169,12 +163,6 @@ export class PhotoAssetService {
     return this.convertMbToBytes(planQuota.maxUploadSizeMb)
   }
 
-  async isManagedStorage(): Promise<boolean> {
-    const tenant = requireTenantContext()
-    const { storageConfig } = await this.photoStorageService.resolveConfigForTenant(tenant.tenant.id)
-    return storageConfig.provider === 'managed'
-  }
-
   async findPhotosByIds(photoIds: string[]): Promise<PhotoManifestItem[]> {
     if (photoIds.length === 0) {
       return []
@@ -211,101 +199,23 @@ export class PhotoAssetService {
       return []
     }
 
-    const shouldDeleteFromStorage = options?.deleteFromStorage === true
-    let storageConfigForDeletion: StorageConfig | null = null
-    let managedProviderKey: string | null = null
-    const managedKeysToDelete = new Set<string>()
-
-    if (shouldDeleteFromStorage) {
-      const { builderConfig, storageConfig } = await this.photoStorageService.resolveConfigForTenant(tenant.tenant.id)
-      storageConfigForDeletion = storageConfig
-      managedProviderKey = this.resolveManagedProviderKey(storageConfig)
-      const storageManager = await this.createStorageManager(builderConfig, storageConfig)
-      const thumbnailRemotePrefix = this.resolveThumbnailRemotePrefix(storageConfig)
-      const deletedThumbnailKeys = new Set<string>()
-      const deletedVideoKeys = new Set<string>()
-
-      for (const record of records) {
-        if (record.storageProvider === DATABASE_ONLY_PROVIDER) {
-          continue
-        }
-
-        try {
-          await storageManager.deleteFile(record.storageKey)
-          if (managedProviderKey) {
-            managedKeysToDelete.add(normalizeKeyPath(record.storageKey))
-          }
-        }
-        catch (error) {
-          throw new BizException(ErrorCode.IMAGE_PROCESSING_FAILED, {
-            message: `无法删除存储中的文件 ${record.storageKey}: ${String(error)}`,
-          })
-        }
-
-        for (const videoKey of this.deriveVideoStorageKeys(record.storageKey)) {
-          if (!videoKey || videoKey === record.storageKey || deletedVideoKeys.has(videoKey)) {
-            continue
-          }
-          try {
-            await storageManager.deleteFile(videoKey)
-            deletedVideoKeys.add(videoKey)
-            if (managedProviderKey) {
-              managedKeysToDelete.add(normalizeKeyPath(videoKey))
-            }
-          }
-          catch {
-            // 忽略缺失的 Live Photo 视频文件
-            deletedVideoKeys.add(videoKey)
-          }
-        }
-
-        const thumbnailKey = this.resolveThumbnailStorageKey(record, thumbnailRemotePrefix)
-        if (thumbnailKey && !deletedThumbnailKeys.has(thumbnailKey)) {
-          try {
-            await storageManager.deleteFile(thumbnailKey)
-            deletedThumbnailKeys.add(thumbnailKey)
-          }
-          catch (error) {
-            throw new BizException(ErrorCode.IMAGE_PROCESSING_FAILED, {
-              message: `无法删除缩略图文件 ${thumbnailKey}: ${String(error)}`,
-            })
-          }
-        }
-      }
-    }
-
-    const changes = await db.transaction(async (tx) => {
-      await tx.delete(photoAssets).where(and(eq(photoAssets.tenantId, tenant.tenant.id), inArray(photoAssets.id, ids)))
-      return await this.manifestSyncService.recordDraftsOn(
-        tx,
-        tenant.tenant.id,
-        records.map(record => ({
-          operation: 'delete' as const,
-          photoId: record.photoId,
-          assetId: record.id,
-        })),
-      )
+    const deleteFromStorage = options?.deleteFromStorage === true
+    const changes = await this.photoAssetDeletionService.deleteRecords({
+      tenantId: tenant.tenant.id,
+      records,
+      deleteFromStorage,
+      reason: 'photo.delete',
+      recordManifestChanges: true,
     })
-    this.manifestSyncService.emitChanged(tenant.tenant.id, changes)
 
-    if (managedProviderKey && storageConfigForDeletion) {
-      const keys = [...managedKeysToDelete].filter(key => key.length > 0)
-      if (keys.length > 0) {
-        await this.managedStorageService.deleteFileReferences(managedProviderKey, keys, tenant.tenant.id)
-      }
-      await this.recordManagedStorageSnapshot(storageConfigForDeletion, tenant.tenant.id, 'delete')
-    }
-
-    if (records.length > 0) {
-      await this.billingUsageService.recordEvent({
-        eventType: BILLING_USAGE_EVENT.PHOTO_ASSET_DELETED,
-        quantity: -records.length,
-        metadata: {
-          count: records.length,
-          mode: shouldDeleteFromStorage ? 'db+storage' : 'db-only',
-        },
-      })
-    }
+    await this.billingUsageService.recordEvent({
+      eventType: BILLING_USAGE_EVENT.PHOTO_ASSET_DELETED,
+      quantity: -records.length,
+      metadata: {
+        count: records.length,
+        mode: deleteFromStorage ? 'db+storage' : 'db-only',
+      },
+    })
     return changes
   }
 
@@ -1676,57 +1586,6 @@ export class PhotoAssetService {
     return normalized.length > 0 ? normalized : null
   }
 
-  private resolveThumbnailStorageKey(record: PhotoAssetRecord, remotePrefix: string | null): string | null {
-    const thumbnailUrl = record.manifest?.data?.thumbnailUrl
-    if (!thumbnailUrl) {
-      return null
-    }
-
-    const photoId = record.photoId ?? record.manifest?.data?.id
-    if (!photoId) {
-      return null
-    }
-
-    const fileName = `${photoId}${DEFAULT_THUMBNAIL_EXTENSION}`
-    if (!remotePrefix) {
-      return fileName
-    }
-
-    return this.joinStorageSegments(remotePrefix, fileName)
-  }
-
-  private resolveThumbnailRemotePrefix(storageConfig: StorageConfig): string | null {
-    const directory = this.normalizeStorageSegment(DEFAULT_THUMBNAIL_DIRECTORY)
-    if (!directory) {
-      return null
-    }
-
-    if (storageConfig.provider === 's3' || storageConfig.provider === 'oss' || storageConfig.provider === 'cos') {
-      const base = this.normalizeStorageSegment((storageConfig as S3CompatibleConfig).prefix)
-      return this.joinStorageSegments(base, directory)
-    }
-
-    if (storageConfig.provider === 'github') {
-      return directory
-    }
-
-    return directory
-  }
-
-  private normalizeStorageSegment(value?: string | null): string | null {
-    if (typeof value !== 'string') {
-      return null
-    }
-
-    const trimmed = value.trim()
-    if (!trimmed) {
-      return null
-    }
-
-    const normalized = trimmed.replaceAll('\\', '/').replaceAll(SURROUNDING_SLASHES_PATTERN, '')
-    return normalized.length > 0 ? normalized : null
-  }
-
   private joinStorageSegments(...segments: Array<string | null | undefined>): string {
     const filtered: string[] = []
     for (const segment of segments) {
@@ -1741,17 +1600,6 @@ export class PhotoAssetService {
     }
 
     return filtered.join('/')
-  }
-
-  private deriveVideoStorageKeys(storageKey: string): string[] {
-    const ext = path.extname(storageKey)
-    const base = ext ? storageKey.slice(0, -ext.length) : storageKey
-    if (!base) {
-      return []
-    }
-
-    const variants = ['.mov', '.MOV', '.mp4', '.MP4']
-    return variants.map(variant => `${base}${variant}`)
   }
 
   private normalizeStorageObjectKey(object: StorageObject, fallbackKey: string): StorageObject {
