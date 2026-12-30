@@ -8,12 +8,11 @@ import { Module } from '@tsuki-hono/common'
 
 import { DataSyncController } from './data-sync.controller'
 import { DataSyncService } from './data-sync.service'
-import { SyncImportRecorder } from './sync-import-recorder'
 import { SyncMissingResolver } from './sync-missing-resolver'
 
 @Module({
   imports: [SystemSettingModule, BillingModule, PushNotificationModule, ManifestSyncModule, StorageDeletionModule],
   controllers: [DataSyncController],
-  providers: [DataSyncService, BuilderConfigService, SyncImportRecorder, SyncMissingResolver],
+  providers: [DataSyncService, BuilderConfigService, SyncMissingResolver],
 })
 export class DataSyncModule {}

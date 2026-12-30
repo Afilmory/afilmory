@@ -9,6 +9,7 @@ import type { DrizzleDb } from '@core/database/tokens'
 import { BizException, ErrorCode } from '@core/errors'
 import { ManifestSyncService } from '@core/modules/content/manifest-sync/manifest-sync.service'
 import { PhotoBuilderService } from '@core/modules/content/photo/builder/photo-builder.service'
+import { PhotoCommitRecorder } from '@core/modules/content/photo/storage/photo-commit-recorder'
 import type { StorageTarget } from '@core/modules/content/photo/storage/photo-storage.service'
 import { PhotoStorageService } from '@core/modules/content/photo/storage/photo-storage.service'
 import { formatBytesToMb } from '@core/modules/content/photo/storage/storage.utils'
@@ -42,7 +43,6 @@ import type {
   SyncObjectSnapshot,
 } from './data-sync.types'
 import { ConflictResolutionStrategy } from './data-sync.types'
-import { SyncImportRecorder } from './sync-import-recorder'
 import { findRecordsMissingInStorage } from './sync-missing-records'
 import { SyncMissingResolver } from './sync-missing-resolver'
 
@@ -109,7 +109,7 @@ export class DataSyncService {
     private readonly billingUsageService: BillingUsageService,
     private readonly galleryPushQueue: GalleryPushQueue,
     private readonly manifestSyncService: ManifestSyncService,
-    private readonly syncImportRecorder: SyncImportRecorder,
+    private readonly photoCommitRecorder: PhotoCommitRecorder,
     private readonly syncMissingResolver: SyncMissingResolver,
   ) {}
 
@@ -547,7 +547,7 @@ export class DataSyncService {
 
       // Processing writes the thumbnail at the photo id's key, so a clash must be caught before it:
       // otherwise the incoming object overwrites the thumbnail of the photo that already has the id.
-      const expectedPhotoId = this.syncImportRecorder.predictPhotoId(storageObject.key, context.builderConfig)
+      const expectedPhotoId = this.photoCommitRecorder.predictPhotoId(storageObject.key, context.builderConfig)
       if (context.claimedPhotoIds.has(expectedPhotoId)) {
         await this.handlePhotoIdConflictDuringInsert(context, summary, actions, {
           storageObject,
@@ -560,7 +560,7 @@ export class DataSyncService {
         })
         continue
       }
-      await this.syncImportRecorder.reserveThumbnail(db as DrizzleDb, tenantId, context.target, expectedPhotoId)
+      await this.photoCommitRecorder.reserveThumbnail(db as DrizzleDb, tenantId, context.target, expectedPhotoId)
 
       const result = await this.safeProcessStorageObject(storageObject, builder, {
         livePhotoMap,
@@ -631,7 +631,7 @@ export class DataSyncService {
                 updatedAt: now,
               },
             })
-          await this.syncImportRecorder.commitOn(tx as unknown as DrizzleDb, {
+          await this.photoCommitRecorder.commitOn(tx as unknown as DrizzleDb, {
             tenantId,
             target: context.target,
             record: { storageKey: storageObject.key, size: storageSnapshot.size, etag: storageSnapshot.etag },
@@ -1776,7 +1776,7 @@ export class DataSyncService {
               updatedAt: now,
             })
             .where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenantId)))
-          await this.syncImportRecorder.commitOn(tx as unknown as DrizzleDb, {
+          await this.photoCommitRecorder.commitOn(tx as unknown as DrizzleDb, {
             tenantId,
             target,
             record: { storageKey: targetStorageKey, size: storageSnapshot.size, etag: storageSnapshot.etag },
@@ -1842,7 +1842,7 @@ export class DataSyncService {
             updatedAt: now,
           })
           .where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenantId)))
-        await this.syncImportRecorder.commitOn(tx as unknown as DrizzleDb, {
+        await this.photoCommitRecorder.commitOn(tx as unknown as DrizzleDb, {
           tenantId,
           target,
           record: { storageKey: record.storageKey, size: storageSnapshot.size, etag: storageSnapshot.etag },

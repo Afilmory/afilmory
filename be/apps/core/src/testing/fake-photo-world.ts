@@ -40,6 +40,8 @@ export function createPhotoWorld() {
   let sequence = 0
   /** Storage keys whose `photo_asset` insert fails, as a database outage would. */
   const failingInserts = new Set<string>()
+  /** Tables whose every insert fails. */
+  const failingTables = new Set<string>()
 
   const table = (name: string): Row[] => {
     tables[name] ??= []
@@ -65,6 +67,9 @@ export function createPhotoWorld() {
         return rows.filter(row => matchesWhere(query, row))
       }
       case 'insert': {
+        if (failingTables.has(query.table)) {
+          throw new Error(`insert into ${query.table} failed`)
+        }
         if (
           query.table === 'photo_asset'
           && query.values.some(values => failingInserts.has(values.storageKey as string))
@@ -198,6 +203,7 @@ export function createPhotoWorld() {
     bucket,
     storageManager,
     failingInserts,
+    failingTables,
     /** Puts objects into a bucket. */
     put(bucketId: string, ...keys: string[]) {
       for (const key of keys) {

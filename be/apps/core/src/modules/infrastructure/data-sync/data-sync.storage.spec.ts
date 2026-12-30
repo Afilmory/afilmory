@@ -4,10 +4,10 @@ import type { PhotoWorld } from '../../../testing/fake-photo-world'
 import { createPhotoWorld, photoRow } from '../../../testing/fake-photo-world'
 import { PhotoAssetDeletionService } from '../../content/photo/deletion/photo-asset-deletion.service'
 import { StorageDeletionOutboxService } from '../../content/photo/deletion/storage-deletion-outbox.service'
+import { PhotoCommitRecorder } from '../../content/photo/storage/photo-commit-recorder'
 import { ManagedStorageService } from '../../platform/managed-storage/managed-storage.service'
 import { DataSyncService } from './data-sync.service'
 import { ConflictResolutionStrategy } from './data-sync.types'
-import { SyncImportRecorder } from './sync-import-recorder'
 import { SyncMissingResolver } from './sync-missing-resolver'
 
 vi.mock('@afilmory/env', () => ({ env: { NODE_ENV: 'test' } }))
@@ -122,7 +122,7 @@ function createHarness(world: PhotoWorld, options: HarnessOptions = {}) {
     { recordEvent: async () => {} } as never,
     { enqueueGalleryPublished: async () => {} } as never,
     { recordAppliedActions: async () => [] } as never,
-    new SyncImportRecorder(outbox, managedStorageService),
+    new PhotoCommitRecorder(outbox, managedStorageService),
     new SyncMissingResolver(
       world.dbAccessor as never,
       photoStorageService as never,
