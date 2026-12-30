@@ -5,9 +5,11 @@ import type { BuilderConfig, PhotoManifestItem, StorageConfig, StorageManager, S
 import type { PhotoAssetConflictPayload, PhotoAssetConflictSnapshot, PhotoAssetManifest } from '@afilmory/db'
 import { CURRENT_PHOTO_MANIFEST_VERSION, DATABASE_ONLY_PROVIDER, photoAssets, photoSyncRuns } from '@afilmory/db'
 import { DbAccessor } from '@core/database/database.provider'
+import type { DrizzleDb } from '@core/database/tokens'
 import { BizException, ErrorCode } from '@core/errors'
 import { ManifestSyncService } from '@core/modules/content/manifest-sync/manifest-sync.service'
 import { PhotoBuilderService } from '@core/modules/content/photo/builder/photo-builder.service'
+import type { StorageTarget } from '@core/modules/content/photo/storage/photo-storage.service'
 import { PhotoStorageService } from '@core/modules/content/photo/storage/photo-storage.service'
 import { formatBytesToMb } from '@core/modules/content/photo/storage/storage.utils'
 import { BillingPlanService } from '@core/modules/platform/billing/plan/billing-plan.service'
@@ -40,6 +42,9 @@ import type {
   SyncObjectSnapshot,
 } from './data-sync.types'
 import { ConflictResolutionStrategy } from './data-sync.types'
+import { SyncImportRecorder } from './sync-import-recorder'
+import { findRecordsMissingInStorage } from './sync-missing-records'
+import { SyncMissingResolver } from './sync-missing-resolver'
 
 const UNIQUE_VIOLATION_CODE = '23505'
 const UNIQUE_CONSTRAINT_PHOTO_ID = 'uq_photo_asset_tenant_photo_id'
@@ -67,6 +72,13 @@ interface SyncPreparation {
   builder: ReturnType<PhotoBuilderService['createBuilder']>
   storageManager: StorageManager
   effectiveStorageConfig: StorageConfig
+  builderConfig: BuilderConfig
+  /** The storage being synced, as a target that names its provider id. */
+  target: StorageTarget
+  /** Photo ids held by a record or by an object imported earlier in this run. */
+  claimedPhotoIds: Set<string>
+  /** Set when records were not checked for missing files, and why. */
+  missingCheckNote: string | null
   storageObjects: StorageObject[]
   records: PhotoAssetRecord[]
   storageByKey: Map<string, StorageObject>
@@ -97,6 +109,8 @@ export class DataSyncService {
     private readonly billingUsageService: BillingUsageService,
     private readonly galleryPushQueue: GalleryPushQueue,
     private readonly manifestSyncService: ManifestSyncService,
+    private readonly syncImportRecorder: SyncImportRecorder,
+    private readonly syncMissingResolver: SyncMissingResolver,
   ) {}
 
   private async emitManifestChanged(tenantId: string): Promise<void> {
@@ -107,7 +121,7 @@ export class DataSyncService {
     const tenant = requireTenantContext()
     const runStartedAt = new Date()
     const planQuota = await this.billingPlanService.getQuotaForTenant(tenant.tenant.id)
-    const { builderConfig, storageConfig } = await this.resolveBuilderConfigForTenant(tenant.tenant.id, options)
+    const { builderConfig, storageConfig } = await this.resolveBuilderConfigForTenant(tenant.tenant.id)
     const syncLimits = {
       maxObjectBytes: this.convertMbToBytes(planQuota.maxSyncObjectSizeMb),
       libraryLimit: resolveLibraryItemLimit(planQuota.libraryItemLimit, storageConfig.provider === 'managed'),
@@ -122,6 +136,9 @@ export class DataSyncService {
     const totals = this.buildStageTotals(context)
 
     await this.emitStart(onProgress, summary, totals, options)
+    if (context.missingCheckNote) {
+      await this.emitLog(onProgress, { level: 'warn', message: context.missingCheckNote, stage: 'orphan-in-db' })
+    }
 
     await this.emitStageProgress(onProgress, {
       stage: 'missing-in-db',
@@ -308,7 +325,15 @@ export class DataSyncService {
     const dryRun = options.dryRun ?? false
 
     if (options.strategy === ConflictResolutionStrategy.PREFER_STORAGE) {
-      const action = await this.resolveByStorage(record, conflictPayload, options, dryRun, tenant.tenant.id, db)
+      const action
+        = conflictPayload.type === 'missing-in-storage'
+          ? await this.syncMissingResolver.resolveByStorage(
+              record,
+              this.createRecordSnapshot(record),
+              dryRun,
+              tenant.tenant.id,
+            )
+          : await this.resolveByStorage(record, conflictPayload, dryRun, tenant.tenant.id, db)
       if (!dryRun && action.applied) {
         await this.manifestSyncService.recordAppliedActions(tenant.tenant.id, [action])
       }
@@ -359,21 +384,13 @@ export class DataSyncService {
   private async prepareSyncContext(
     tenantId: string,
     builderConfig: BuilderConfig,
-    storageConfig?: StorageConfig,
+    storageConfig: StorageConfig,
   ): Promise<SyncPreparation> {
     const builder = this.photoBuilderService.createBuilder(builderConfig)
-    const effectiveStorageConfig = storageConfig ?? builderConfig.user?.storage
-
-    if (!effectiveStorageConfig) {
-      throw new BizException(ErrorCode.COMMON_BAD_REQUEST, {
-        message: 'Storage configuration is missing for the active tenant. Configure storage settings and retry.',
-      })
-    }
+    const effectiveStorageConfig = storageConfig
 
     this.logger.verbose('effectiveStorageConfig', effectiveStorageConfig)
-    if (storageConfig) {
-      this.photoBuilderService.applyStorageConfig(builder, storageConfig)
-    }
+    this.photoBuilderService.applyStorageConfig(builder, storageConfig)
     // Ensure plugin hooks (like thumbnail storage exclude filters) run before listing objects
     await builder.ensurePluginsReady()
 
@@ -381,21 +398,26 @@ export class DataSyncService {
     const storageObjects = await storageManager.listImages()
     const db = this.dbAccessor.get()
     const records = await db.select().from(photoAssets).where(eq(photoAssets.tenantId, tenantId))
+    const target = await this.photoStorageService.resolveCurrentStorageTarget(tenantId)
 
     const storageByKey = new Map(storageObjects.map(object => [object.key, object]))
     const recordByKey = new Map(records.map(record => [record.storageKey, record]))
 
     const missingInDb = storageObjects.filter(object => !recordByKey.has(object.key))
-    const orphanInDb = records.filter(
-      record => record.storageProvider !== DATABASE_ONLY_PROVIDER && !storageByKey.has(record.storageKey),
-    )
+    const { missing: orphanInDb, skippedReason } = await findRecordsMissingInStorage({
+      records,
+      listedKeys: new Set(storageByKey.keys()),
+      storageConfig: effectiveStorageConfig,
+      storageManager,
+    })
 
     const conflictCandidates: ConflictCandidate[] = []
     const statusReconciliation: StatusReconciliationEntry[] = []
 
     for (const [storageKey, record] of recordByKey) {
       const storageObject = storageByKey.get(storageKey)
-      if (!storageObject) {
+      // Only records of the storage being listed can be compared with its objects.
+      if (!storageObject || record.storageProvider !== effectiveStorageConfig.provider) {
         continue
       }
 
@@ -417,6 +439,10 @@ export class DataSyncService {
       builder,
       storageManager,
       effectiveStorageConfig,
+      builderConfig,
+      target,
+      claimedPhotoIds: new Set(records.map(record => record.photoId)),
+      missingCheckNote: skippedReason,
       storageObjects,
       records,
       storageByKey,
@@ -431,9 +457,8 @@ export class DataSyncService {
 
   private async resolveBuilderConfigForTenant(
     tenantId: string,
-    overrides: Pick<DataSyncOptions, 'builderConfig' | 'storageConfig'>,
   ): Promise<{ builderConfig: BuilderConfig, storageConfig: StorageConfig }> {
-    return await this.photoStorageService.resolveConfigForTenant(tenantId, overrides)
+    return await this.photoStorageService.resolveConfigForTenant(tenantId)
   }
 
   private createSummary(context: SyncPreparation): DataSyncResult['summary'] {
@@ -520,6 +545,23 @@ export class DataSyncService {
         continue
       }
 
+      // Processing writes the thumbnail at the photo id's key, so a clash must be caught before it:
+      // otherwise the incoming object overwrites the thumbnail of the photo that already has the id.
+      const expectedPhotoId = this.syncImportRecorder.predictPhotoId(storageObject.key, context.builderConfig)
+      if (context.claimedPhotoIds.has(expectedPhotoId)) {
+        await this.handlePhotoIdConflictDuringInsert(context, summary, actions, {
+          storageObject,
+          storageSnapshot,
+          photoId: expectedPhotoId,
+          manifestItem: null,
+          index: processed,
+          total,
+          onProgress,
+        })
+        continue
+      }
+      await this.syncImportRecorder.reserveThumbnail(db as DrizzleDb, tenantId, context.target, expectedPhotoId)
+
       const result = await this.safeProcessStorageObject(storageObject, builder, {
         livePhotoMap,
         progress: {
@@ -555,38 +597,49 @@ export class DataSyncService {
       const manifestPayload = this.createManifestPayload(result.item)
       const { metadataHash } = storageSnapshot
       const now = this.nowIso()
+      const importedItem = result.item
       try {
-        await db
-          .insert(photoAssets)
-          .values(
-            this.buildInsertPayload({
-              tenantId,
-              storageObject,
-              manifest: manifestPayload,
-              metadataHash,
-              storageProvider: effectiveStorageConfig.provider,
-              photoId: result.item.id,
-              syncedAt: now,
-            }),
-          )
-          .onConflictDoUpdate({
-            target: [photoAssets.tenantId, photoAssets.storageKey],
-            set: {
-              photoId: result.item.id,
-              storageProvider: effectiveStorageConfig.provider,
-              size: storageSnapshot.size,
-              etag: storageSnapshot.etag,
-              lastModified: storageSnapshot.lastModified,
-              metadataHash,
-              manifestVersion: CURRENT_PHOTO_MANIFEST_VERSION,
-              manifest: manifestPayload,
-              syncStatus: 'synced',
-              conflictReason: null,
-              conflictPayload: null,
-              syncedAt: now,
-              updatedAt: now,
-            },
+        await db.transaction(async (tx) => {
+          await tx
+            .insert(photoAssets)
+            .values(
+              this.buildInsertPayload({
+                tenantId,
+                storageObject,
+                manifest: manifestPayload,
+                metadataHash,
+                storageProvider: effectiveStorageConfig.provider,
+                photoId: importedItem.id,
+                syncedAt: now,
+              }),
+            )
+            .onConflictDoUpdate({
+              target: [photoAssets.tenantId, photoAssets.storageKey],
+              set: {
+                photoId: importedItem.id,
+                storageProvider: effectiveStorageConfig.provider,
+                size: storageSnapshot.size,
+                etag: storageSnapshot.etag,
+                lastModified: storageSnapshot.lastModified,
+                metadataHash,
+                manifestVersion: CURRENT_PHOTO_MANIFEST_VERSION,
+                manifest: manifestPayload,
+                syncStatus: 'synced',
+                conflictReason: null,
+                conflictPayload: null,
+                syncedAt: now,
+                updatedAt: now,
+              },
+            })
+          await this.syncImportRecorder.commitOn(tx as unknown as DrizzleDb, {
+            tenantId,
+            target: context.target,
+            record: { storageKey: storageObject.key, size: storageSnapshot.size, etag: storageSnapshot.etag },
+            item: importedItem,
+            videoObject: livePhotoMap?.get(storageObject.key) ?? null,
           })
+        })
+        context.claimedPhotoIds.add(importedItem.id)
 
         summary.inserted += 1
         const action: DataSyncAction = {
@@ -615,6 +668,7 @@ export class DataSyncService {
             await this.handlePhotoIdConflictDuringInsert(context, summary, actions, {
               storageObject,
               storageSnapshot,
+              photoId: result.item.id,
               manifestItem: result.item,
               index: processed,
               total,
@@ -650,7 +704,9 @@ export class DataSyncService {
     payload: {
       storageObject: StorageObject
       storageSnapshot: SyncObjectSnapshot
-      manifestItem: PhotoManifestItem
+      photoId: string
+      /** Null when the clash was caught before processing the object. */
+      manifestItem: PhotoManifestItem | null
       index: number
       total: number
       onProgress?: DataSyncProgressEmitter
@@ -661,13 +717,13 @@ export class DataSyncService {
     const [existingRecord] = await db
       .select()
       .from(photoAssets)
-      .where(and(eq(photoAssets.tenantId, tenantId), eq(photoAssets.photoId, payload.manifestItem.id)))
+      .where(and(eq(photoAssets.tenantId, tenantId), eq(photoAssets.photoId, payload.photoId)))
       .limit(1)
 
     if (!existingRecord) {
       this.logger.error('Detected photoId unique constraint violation but no existing record found. Skipping import.', {
         tenantId,
-        photoId: payload.manifestItem.id,
+        photoId: payload.photoId,
         storageKey: payload.storageObject.key,
       })
 
@@ -675,7 +731,7 @@ export class DataSyncService {
       const action: DataSyncAction = {
         type: 'conflict',
         storageKey: payload.storageObject.key,
-        photoId: payload.manifestItem.id,
+        photoId: payload.photoId,
         applied: false,
         reason: 'Photo ID conflict detected but existing record could not be loaded.',
         conflictId: null,
@@ -719,7 +775,7 @@ export class DataSyncService {
     const action: DataSyncAction = {
       type: 'conflict',
       storageKey: payload.storageObject.key,
-      photoId: payload.manifestItem.id,
+      photoId: payload.photoId,
       applied: true,
       reason: 'Photo ID already exists for this tenant.',
       conflictId: existingRecord.id,
@@ -1654,55 +1710,19 @@ export class DataSyncService {
   private async resolveByStorage(
     record: PhotoAssetRecord,
     payload: PhotoAssetConflictPayload,
-    options: ResolveConflictOptions,
     dryRun: boolean,
     tenantId: string,
     db: ReturnType<DbAccessor['get']>,
   ): Promise<DataSyncAction> {
-    const { builderConfig, storageConfig } = await this.resolveBuilderConfigForTenant(tenantId, options)
+    const { builderConfig, storageConfig } = await this.resolveBuilderConfigForTenant(tenantId)
+    const target = await this.photoStorageService.resolveCurrentStorageTarget(tenantId)
 
     const builder = this.photoBuilderService.createBuilder(builderConfig)
-    const effectiveStorageConfig = options.storageConfig ?? storageConfig
-    if (options.storageConfig) {
-      this.photoBuilderService.applyStorageConfig(builder, options.storageConfig)
-    }
+    const effectiveStorageConfig = storageConfig
+    this.photoBuilderService.applyStorageConfig(builder, storageConfig)
 
     await builder.ensurePluginsReady()
     const storageManager = builder.getStorageManager()
-
-    if (payload.type === 'missing-in-storage') {
-      if (dryRun) {
-        return {
-          type: 'delete',
-          storageKey: record.storageKey,
-          photoId: record.photoId,
-          applied: false,
-          resolution: ConflictResolutionStrategy.PREFER_STORAGE,
-          reason: 'Preview - would remove database record to match storage.',
-          snapshots: {
-            before: this.createRecordSnapshot(record),
-          },
-          manifestBefore: record.manifest.data,
-          manifestAfter: null,
-        }
-      }
-
-      await db.delete(photoAssets).where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenantId)))
-
-      return {
-        type: 'delete',
-        storageKey: record.storageKey,
-        photoId: record.photoId,
-        applied: true,
-        resolution: ConflictResolutionStrategy.PREFER_STORAGE,
-        reason: 'Removed database record to align with storage.',
-        snapshots: {
-          before: this.createRecordSnapshot(record),
-        },
-        manifestBefore: record.manifest.data,
-        manifestAfter: null,
-      }
-    }
 
     if (payload.type === 'photo-id-conflict') {
       const targetStorageKey = payload.incomingStorageKey
@@ -1735,25 +1755,34 @@ export class DataSyncService {
       const now = this.nowIso()
 
       if (!dryRun) {
-        await db
-          .update(photoAssets)
-          .set({
-            photoId: processResult.item.id,
-            storageKey: targetStorageKey,
-            storageProvider: effectiveStorageConfig.provider,
-            size: storageSnapshot.size,
-            etag: storageSnapshot.etag,
-            lastModified: storageSnapshot.lastModified,
-            metadataHash: storageSnapshot.metadataHash,
-            manifestVersion: CURRENT_PHOTO_MANIFEST_VERSION,
-            manifest: manifestPayload,
-            syncStatus: 'synced',
-            conflictReason: null,
-            conflictPayload: null,
-            syncedAt: now,
-            updatedAt: now,
+        const savedItem = processResult.item
+        await db.transaction(async (tx) => {
+          await tx
+            .update(photoAssets)
+            .set({
+              photoId: savedItem.id,
+              storageKey: targetStorageKey,
+              storageProvider: effectiveStorageConfig.provider,
+              size: storageSnapshot.size,
+              etag: storageSnapshot.etag,
+              lastModified: storageSnapshot.lastModified,
+              metadataHash: storageSnapshot.metadataHash,
+              manifestVersion: CURRENT_PHOTO_MANIFEST_VERSION,
+              manifest: manifestPayload,
+              syncStatus: 'synced',
+              conflictReason: null,
+              conflictPayload: null,
+              syncedAt: now,
+              updatedAt: now,
+            })
+            .where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenantId)))
+          await this.syncImportRecorder.commitOn(tx as unknown as DrizzleDb, {
+            tenantId,
+            target,
+            record: { storageKey: targetStorageKey, size: storageSnapshot.size, etag: storageSnapshot.etag },
+            item: savedItem,
           })
-          .where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenantId)))
+        })
       }
 
       return {
@@ -1793,24 +1822,33 @@ export class DataSyncService {
     const now = this.nowIso()
 
     if (!dryRun) {
-      await db
-        .update(photoAssets)
-        .set({
-          photoId: processResult.item.id,
-          storageProvider: effectiveStorageConfig.provider,
-          size: storageSnapshot.size,
-          etag: storageSnapshot.etag,
-          lastModified: storageSnapshot.lastModified,
-          metadataHash: storageSnapshot.metadataHash,
-          manifestVersion: CURRENT_PHOTO_MANIFEST_VERSION,
-          manifest: manifestPayload,
-          syncStatus: 'synced',
-          conflictReason: null,
-          conflictPayload: null,
-          syncedAt: now,
-          updatedAt: now,
+      const savedItem = processResult.item
+      await db.transaction(async (tx) => {
+        await tx
+          .update(photoAssets)
+          .set({
+            photoId: savedItem.id,
+            storageProvider: effectiveStorageConfig.provider,
+            size: storageSnapshot.size,
+            etag: storageSnapshot.etag,
+            lastModified: storageSnapshot.lastModified,
+            metadataHash: storageSnapshot.metadataHash,
+            manifestVersion: CURRENT_PHOTO_MANIFEST_VERSION,
+            manifest: manifestPayload,
+            syncStatus: 'synced',
+            conflictReason: null,
+            conflictPayload: null,
+            syncedAt: now,
+            updatedAt: now,
+          })
+          .where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenantId)))
+        await this.syncImportRecorder.commitOn(tx as unknown as DrizzleDb, {
+          tenantId,
+          target,
+          record: { storageKey: record.storageKey, size: storageSnapshot.size, etag: storageSnapshot.etag },
+          item: savedItem,
         })
-        .where(and(eq(photoAssets.id, record.id), eq(photoAssets.tenantId, tenantId)))
+      })
     }
 
     return {

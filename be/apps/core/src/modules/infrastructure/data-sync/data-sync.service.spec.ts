@@ -30,7 +30,9 @@ function createHarness(storageObjects: StoredObject[], quota: HarnessQuota) {
     storageProvider: DATABASE_ONLY_PROVIDER,
     syncStatus: 'synced',
   }))
-  const db = {
+  const db: Record<string, unknown> = {
+    transaction: async (fn: (tx: unknown) => Promise<unknown>) => await fn(db),
+    delete: () => ({ where: async () => [] }),
     select: () => ({ from: () => ({ where: async () => records }) }),
     insert: (table: unknown) => ({
       values: (row: { storageKey: string }) => {
@@ -77,11 +79,22 @@ function createHarness(storageObjects: StoredObject[], quota: HarnessQuota) {
         builderConfig: {},
         storageConfig: { provider: quota.storageProvider ?? 'managed' },
       }),
+      resolveCurrentStorageTarget: async () => ({
+        storageProvider: quota.storageProvider ?? 'managed',
+        providerKey: 'provider-1',
+        storageConfig: { provider: quota.storageProvider ?? 'managed' },
+      }),
     } as never,
     billingPlanService as never,
     { recordEvent } as never,
     { enqueueGalleryPublished: async () => {} } as never,
     { recordAppliedActions: async () => {} } as never,
+    {
+      predictPhotoId: (key: string) => `photo:${key}`,
+      reserveThumbnail: async () => {},
+      commitOn: async () => {},
+    } as never,
+    {} as never,
   )
 
   return { importedKeys, recordEvent, service }

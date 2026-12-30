@@ -1,4 +1,4 @@
-import type { BuilderConfig, PhotoManifestItem, StorageConfig } from '@afilmory/builder'
+import type { PhotoManifestItem } from '@afilmory/builder'
 import type { PhotoAssetConflictPayload, PhotoAssetManifest } from '@afilmory/db'
 import type { PhotoChange } from '@core/modules/content/manifest-sync/manifest-sync.types'
 import type { QuotaReason } from '@core/modules/platform/billing/quota/billing-quota.error'
@@ -74,8 +74,6 @@ export interface DataSyncStatus {
 }
 
 export interface DataSyncOptions {
-  builderConfig?: BuilderConfig
-  storageConfig?: StorageConfig
   dryRun: boolean
 }
 
@@ -94,8 +92,6 @@ export interface DataSyncConflict {
 
 export interface ResolveConflictOptions {
   strategy: ConflictResolutionStrategy
-  builderConfig?: BuilderConfig
-  storageConfig?: StorageConfig
   dryRun?: boolean
 }
 

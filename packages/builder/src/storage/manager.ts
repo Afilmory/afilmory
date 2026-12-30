@@ -113,6 +113,17 @@ export class StorageManager {
     return this.provider.detectLivePhotos(filtered)
   }
 
+  /**
+   * Whether an object exists, checked directly. Providers without a direct check fall back to
+   * downloading it, which can read an outage as "missing"; the remote providers all implement it.
+   */
+  async exists(key: string): Promise<boolean> {
+    if (typeof this.provider.exists === 'function') {
+      return await this.provider.exists(key)
+    }
+    return (await this.provider.getFile(key)) !== null
+  }
+
   async deleteFile(key: string): Promise<void> {
     await this.provider.deleteFile(key)
   }

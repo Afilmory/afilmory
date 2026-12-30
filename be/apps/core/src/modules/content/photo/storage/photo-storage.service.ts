@@ -25,11 +25,6 @@ import { injectable } from 'tsyringe'
 
 import { parseRetryMode } from './storage-config-parser.utils'
 
-type ResolveOverrides = {
-  builderConfig?: BuilderConfig
-  storageConfig?: StorageConfig
-}
-
 const MANAGED_ACTIVE_PROVIDER_ID = 'managed'
 
 /** A concrete storage: the one a record lives in, independent of the tenant's current setting. */
@@ -52,18 +47,7 @@ export class PhotoStorageService {
 
   async resolveConfigForTenant(
     tenantId: string,
-    overrides: ResolveOverrides = {},
   ): Promise<{ builderConfig: BuilderConfig, storageConfig: StorageConfig }> {
-    if (overrides.builderConfig) {
-      const storageConfig = overrides.storageConfig ?? overrides.builderConfig.user?.storage
-      if (!storageConfig) {
-        throw new BizException(ErrorCode.COMMON_BAD_REQUEST, {
-          message: 'Builder config override is missing storage configuration.',
-        })
-      }
-      return { builderConfig: overrides.builderConfig, storageConfig }
-    }
-
     if (await this.isManagedStorageActiveForTenant(tenantId)) {
       const managedConfig = await this.resolveManagedStorageConfig(tenantId)
       const builderConfig = await this.builderConfigService.getConfigForTenant(tenantId)

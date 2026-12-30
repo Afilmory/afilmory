@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import path from 'node:path'
 
 import { getGlobalLoggers } from '@afilmory/builder/photo/logger-adapter.js'
@@ -60,12 +61,12 @@ export class GitHubStorageProvider implements StorageProvider {
 
   private getAuthHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
-      Accept: 'application/vnd.github.v3+json',
+      'Accept': 'application/vnd.github.v3+json',
       'User-Agent': 'PhotoGallery/1.0',
     }
 
     if (this.githubConfig.token) {
-      headers['Authorization'] = `Bearer ${this.githubConfig.token}`
+      headers.Authorization = `Bearer ${this.githubConfig.token}`
     }
 
     return headers
@@ -143,10 +144,12 @@ export class GitHubStorageProvider implements StorageProvider {
         }
         const arrayBuffer = await fileResponse.arrayBuffer()
         fileBuffer = Buffer.from(arrayBuffer)
-      } else if (data.content && data.encoding === 'base64') {
+      }
+      else if (data.content && data.encoding === 'base64') {
         // 从 API 响应中解码 base64 内容
         fileBuffer = Buffer.from(data.content, 'base64')
-      } else {
+      }
+      else {
         throw new Error('无法获取文件内容')
       }
 
@@ -155,7 +158,8 @@ export class GitHubStorageProvider implements StorageProvider {
       logger.success(`下载完成：${key} (${sizeKB}KB, ${duration}ms)`)
 
       return fileBuffer
-    } catch (error) {
+    }
+    catch (error) {
       logger.error(`下载失败：${key}`, error)
       return null
     }
@@ -217,15 +221,21 @@ export class GitHubStorageProvider implements StorageProvider {
             lastModified: new Date(),
             etag: item.sha,
           })
-        } else if (item.type === 'dir') {
+        }
+        else if (item.type === 'dir') {
           // 递归处理子目录
           await this.listFilesRecursive(item.path, files, progressCallback)
         }
       }
-    } catch (error) {
+    }
+    catch (error) {
       console.error(`列出目录 ${dirPath} 失败:`, error)
       throw error
     }
+  }
+
+  async exists(key: string): Promise<boolean> {
+    return (await this.fetchContentMetadata(key)) !== null
   }
 
   async deleteFile(key: string): Promise<void> {
@@ -261,7 +271,7 @@ export class GitHubStorageProvider implements StorageProvider {
     const targetPrefix = normalizedPrefix ? `${normalizedPrefix}/` : ''
     const allFiles = await this.listAllFiles()
     const keysToDelete = allFiles
-      .map((file) => file.key)
+      .map(file => file.key)
       .filter((key): key is string => Boolean(key) && (!targetPrefix || key.startsWith(targetPrefix)))
 
     for (const key of keysToDelete) {
@@ -327,10 +337,12 @@ export class GitHubStorageProvider implements StorageProvider {
     const uploaded = await this.uploadFile(targetKey, buffer, options)
     try {
       await this.deleteFile(sourceKey)
-    } catch (error) {
+    }
+    catch (error) {
       try {
         await this.deleteFile(targetKey)
-      } catch {
+      }
+      catch {
         // ignore rollback failure
       }
       throw error
@@ -350,7 +362,8 @@ export class GitHubStorageProvider implements StorageProvider {
     if (this.githubConfig.useRawUrl) {
       // 使用 raw.githubusercontent.com 获取文件
       return `https://raw.githubusercontent.com/${this.githubConfig.owner}/${this.githubConfig.repo}/${this.githubConfig.branch}/${fullPath}`
-    } else {
+    }
+    else {
       // 使用 GitHub 的 blob URL
       return `https://github.com/${this.githubConfig.owner}/${this.githubConfig.repo}/blob/${this.githubConfig.branch}/${fullPath}`
     }
@@ -363,7 +376,9 @@ export class GitHubStorageProvider implements StorageProvider {
     const fileGroups = new Map<string, StorageObject[]>()
 
     for (const obj of allObjects) {
-      if (!obj.key) continue
+      if (!obj.key) {
+        continue
+      }
 
       const dir = path.dirname(obj.key)
       // use path.parse to safely get the filename without extension (case-insensitive extension handling)
@@ -382,7 +397,9 @@ export class GitHubStorageProvider implements StorageProvider {
       let videoFile: StorageObject | null = null
 
       for (const file of files) {
-        if (!file.key) continue
+        if (!file.key) {
+          continue
+        }
 
         const ext = path.extname(file.key).toLowerCase()
 

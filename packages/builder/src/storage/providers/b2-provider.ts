@@ -663,6 +663,10 @@ export class B2StorageProvider implements StorageProvider {
     return map
   }
 
+  async exists(key: string): Promise<boolean> {
+    return (await this.resolveFile(this.toRemoteKey(key))) !== null
+  }
+
   async deleteFile(key: string): Promise<void> {
     const remoteKey = this.toRemoteKey(key)
     await this.deleteVersions(await this.listVersionsOf(remoteKey))

@@ -1,3 +1,5 @@
+import type { Buffer } from 'node:buffer'
+
 // 扫描进度接口
 export interface ScanProgress {
   currentPath: string
@@ -100,6 +102,12 @@ export interface StorageProvider {
    * @param options 上传选项（供部分存储在复制时复用）
    */
   moveFile: (sourceKey: string, targetKey: string, options?: StorageUploadOptions) => Promise<StorageObject>
+
+  /**
+   * Whether an object exists, checked directly rather than through a listing. Unlike `getFile`,
+   * a provider error throws instead of reading as "missing", so callers can rely on `false`.
+   */
+  exists?: (key: string) => Promise<boolean>
 }
 
 type BaseS3LikeConfig = {
@@ -194,28 +202,28 @@ export type LocalConfig = {
   maxFileLimit?: number // 最大文件数量限制
 }
 
-export type EagleRule =
+export type EagleRule
+  = | {
+    type: 'tag'
+    name: string
+  }
   | {
-      type: 'tag'
-      name: string
-    }
+    type: 'folder'
+    /**
+     * Only a folder name, not the full path.
+     */
+    name: string
+    /**
+     * Defaults to `false`.
+     */
+    includeSubfolder?: boolean
+  }
   | {
-      type: 'folder'
-      /**
-       * Only a folder name, not the full path.
-       */
-      name: string
-      /**
-       * Defaults to `false`.
-       */
-      includeSubfolder?: boolean
-    }
-  | {
-      /**
-       * Smart folders are not yet supported.
-       */
-      type: 'smartFolder'
-    }
+    /**
+     * Smart folders are not yet supported.
+     */
+    type: 'smartFolder'
+  }
 
 export type EagleConfig = {
   provider: 'eagle'

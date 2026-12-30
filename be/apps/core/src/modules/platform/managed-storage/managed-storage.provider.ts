@@ -1,3 +1,5 @@
+import type { Buffer } from 'node:buffer'
+
 import { StorageFactory } from '@afilmory/builder/storage/index.js'
 import type {
   ManagedStorageConfig,
@@ -31,14 +33,22 @@ export class ManagedStorageProvider implements StorageProvider {
 
     const scopedConfig = this.applyTenantPrefix(config.upstream, this.effectivePrefix)
 
-    this.needsManualPrefix =
-      scopedConfig.provider === 's3' || scopedConfig.provider === 'oss' || scopedConfig.provider === 'cos'
+    this.needsManualPrefix
+      = scopedConfig.provider === 's3' || scopedConfig.provider === 'oss' || scopedConfig.provider === 'cos'
     this.upstream = StorageFactory.createProvider(scopedConfig)
   }
 
   async getFile(key: string): Promise<Buffer | null> {
     const targetKey = this.prepareKeyForUpstream(key)
     return await this.upstream.getFile(targetKey)
+  }
+
+  async exists(key: string): Promise<boolean> {
+    const targetKey = this.prepareKeyForUpstream(key)
+    if (typeof this.upstream.exists === 'function') {
+      return await this.upstream.exists(targetKey)
+    }
+    return (await this.upstream.getFile(targetKey)) !== null
   }
 
   async listImages(): Promise<StorageObject[]> {
@@ -82,8 +92,8 @@ export class ManagedStorageProvider implements StorageProvider {
 
   async deleteFolder(prefix: string): Promise<void> {
     const normalizedPrefix = normalizePath(prefix)
-    const targetPrefix =
-      this.needsManualPrefix && !normalizedPrefix ? this.effectivePrefix : this.prepareKeyForUpstream(normalizedPrefix)
+    const targetPrefix
+      = this.needsManualPrefix && !normalizedPrefix ? this.effectivePrefix : this.prepareKeyForUpstream(normalizedPrefix)
     await this.upstream.deleteFolder(targetPrefix)
   }
 
@@ -203,7 +213,7 @@ export class ManagedStorageProvider implements StorageProvider {
 }
 
 export function registerManagedStorageProvider(): void {
-  StorageFactory.registerProvider('managed', (config) => new ManagedStorageProvider(config as ManagedStorageConfig), {
+  StorageFactory.registerProvider('managed', config => new ManagedStorageProvider(config as ManagedStorageConfig), {
     category: 'remote',
   })
 }

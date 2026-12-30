@@ -199,6 +199,28 @@ function versionedB2() {
   }
 }
 
+describe('b2StorageProvider exists', () => {
+  it('tells a missing key from a present one without downloading it', async () => {
+    const b2 = versionedB2()
+    vi.stubGlobal('fetch', b2.fetchMock)
+    const provider = createProvider()
+    b2.addVersion('a.jpg', 1)
+
+    expect(await provider.exists('a.jpg')).toBe(true)
+    expect(await provider.exists('b.jpg')).toBe(false)
+  })
+
+  it('throws instead of reporting a key missing when B2 fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"code":"service_unavailable"}', { status: 503 })),
+    )
+    const provider = createProvider()
+
+    await expect(provider.exists('a.jpg')).rejects.toThrow()
+  })
+})
+
 describe('b2StorageProvider deletes every version', () => {
   it('deletes all versions of a key that was written more than once', async () => {
     const b2 = versionedB2()

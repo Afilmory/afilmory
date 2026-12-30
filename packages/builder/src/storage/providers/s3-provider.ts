@@ -399,6 +399,17 @@ export class S3StorageProvider implements StorageProvider {
     }
   }
 
+  async exists(key: string): Promise<boolean> {
+    const response = await this.client.headObject(key)
+    if (response.status === 404) {
+      return false
+    }
+    if (!response.ok) {
+      throw new Error(`检查 S3 对象失败：${key} (status ${response.status})`)
+    }
+    return true
+  }
+
   async deleteFile(key: string): Promise<void> {
     const response = await this.client.deleteObject(key)
 

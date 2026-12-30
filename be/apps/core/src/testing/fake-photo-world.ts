@@ -38,6 +38,8 @@ export function createPhotoWorld() {
   const tables: Record<string, Row[]> = {}
   const buckets = new Map<string, FakeBucket>()
   let sequence = 0
+  /** Storage keys whose `photo_asset` insert fails, as a database outage would. */
+  const failingInserts = new Set<string>()
 
   const table = (name: string): Row[] => {
     tables[name] ??= []
@@ -63,6 +65,12 @@ export function createPhotoWorld() {
         return rows.filter(row => matchesWhere(query, row))
       }
       case 'insert': {
+        if (
+          query.table === 'photo_asset'
+          && query.values.some(values => failingInserts.has(values.storageKey as string))
+        ) {
+          throw new Error('connection terminated')
+        }
         const inserted: Row[] = []
         for (const values of query.values) {
           const keys = CONFLICT_KEYS[query.table]
@@ -123,6 +131,9 @@ export function createPhotoWorld() {
     const target = bucket(config.provider)
     const toObject = (key: string): StorageObject => ({ key, size: target.objects.get(key)?.size })
     const manager = {
+      async exists(key: string) {
+        return target.objects.has(key)
+      },
       async getFile(key: string) {
         return target.objects.has(key) ? Buffer.from(key) : null
       },
@@ -186,6 +197,7 @@ export function createPhotoWorld() {
     table,
     bucket,
     storageManager,
+    failingInserts,
     /** Puts objects into a bucket. */
     put(bucketId: string, ...keys: string[]) {
       for (const key of keys) {
