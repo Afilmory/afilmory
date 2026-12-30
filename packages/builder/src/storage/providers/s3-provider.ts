@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import path from 'node:path'
 
 import { XMLParser } from 'fast-xml-parser'
@@ -42,7 +43,9 @@ function formatS3ErrorBody(body?: string | null): string {
   }
 
   const pickCodeAndMessage = (payload: Record<string, unknown>): string | null => {
-    if (!payload || typeof payload !== 'object') return null
+    if (!payload || typeof payload !== 'object') {
+      return null
+    }
 
     const code = pickStringField(payload, ['Code', 'code', 'ErrorCode'])
     const message = pickStringField(payload, ['Message', 'message', 'ErrorMessage'])
@@ -51,12 +54,20 @@ function formatS3ErrorBody(body?: string | null): string {
 
     if (code || message) {
       const parts: string[] = []
-      if (code) parts.push(`[${code}]`)
-      if (message) parts.push(message)
+      if (code) {
+        parts.push(`[${code}]`)
+      }
+      if (message) {
+        parts.push(message)
+      }
 
       const extraDetails: string[] = []
-      if (requestId) extraDetails.push(`RequestId=${requestId}`)
-      if (hostId) extraDetails.push(`HostId=${hostId}`)
+      if (requestId) {
+        extraDetails.push(`RequestId=${requestId}`)
+      }
+      if (hostId) {
+        extraDetails.push(`HostId=${hostId}`)
+      }
       if (extraDetails.length > 0) {
         parts.push(`(${extraDetails.join(', ')})`)
       }
@@ -72,13 +83,18 @@ function formatS3ErrorBody(body?: string | null): string {
       const parsed = JSON.parse(trimmed)
       if (parsed && typeof parsed === 'object') {
         const direct = pickCodeAndMessage(parsed as Record<string, unknown>)
-        if (direct) return direct
+        if (direct) {
+          return direct
+        }
         if ('error' in parsed && typeof parsed.error === 'object' && parsed.error) {
           const nested = pickCodeAndMessage(parsed.error as Record<string, unknown>)
-          if (nested) return nested
+          if (nested) {
+            return nested
+          }
         }
       }
-    } catch {
+    }
+    catch {
       // ignore JSON parse errors
     }
     return null
@@ -88,15 +104,18 @@ function formatS3ErrorBody(body?: string | null): string {
     try {
       const parsed = xmlParser.parse(trimmed)
       if (parsed && typeof parsed === 'object') {
-        const errorNode =
-          (parsed.Error as Record<string, unknown> | undefined) ??
-          (parsed.ErrorResponse as Record<string, unknown> | undefined) ??
-          (parsed as Record<string, unknown>)
+        const errorNode
+          = (parsed.Error as Record<string, unknown> | undefined)
+            ?? (parsed.ErrorResponse as Record<string, unknown> | undefined)
+            ?? (parsed as Record<string, unknown>)
 
         const formatted = pickCodeAndMessage(errorNode)
-        if (formatted) return formatted
+        if (formatted) {
+          return formatted
+        }
       }
-    } catch {
+    }
+    catch {
       // ignore XML parse errors
     }
     return null
@@ -129,7 +148,7 @@ export class S3StorageProvider implements StorageProvider {
     response: Response,
     controller: AbortController,
     idleTimeoutMs: number,
-  ): Promise<{ buffer: Buffer; firstByteAt: number | null }> {
+  ): Promise<{ buffer: Buffer, firstByteAt: number | null }> {
     if (!response.body) {
       return { buffer: Buffer.alloc(0), firstByteAt: null }
     }
@@ -140,7 +159,9 @@ export class S3StorageProvider implements StorageProvider {
     let firstByteAt: number | null = null
 
     const resetIdle = () => {
-      if (idleTimer) clearTimeout(idleTimer)
+      if (idleTimer) {
+        clearTimeout(idleTimer)
+      }
       idleTimer = setTimeout(() => {
         controller.abort()
       }, idleTimeoutMs)
@@ -205,7 +226,8 @@ export class S3StorageProvider implements StorageProvider {
           const sizeKB = Math.round(buffer.length / 1024)
           logger.s3.success(`下载完成：${key} (${sizeKB}KB, ${duration}ms, TTFB ${ttfb}ms, attempt ${attempt})`)
           return buffer
-        } catch (error) {
+        }
+        catch (error) {
           const elapsed = Date.now() - startTime
           logger.s3.warn(`下载失败：${key} (attempt ${attempt}/${maxAttempts}, ${elapsed}ms)`, error)
           clearTimeout(totalTimer)
@@ -231,8 +253,12 @@ export class S3StorageProvider implements StorageProvider {
 
     // 过滤出图片文件并转换为通用格式
     const imageObjects = objects.filter((obj) => {
-      if (!obj.key) return false
-      if (excludeRegex && excludeRegex.test(obj.key)) return false
+      if (!obj.key) {
+        return false
+      }
+      if (excludeRegex && excludeRegex.test(obj.key)) {
+        return false
+      }
 
       const ext = path.extname(obj.key).toLowerCase()
       return SUPPORTED_FORMATS.has(ext)
@@ -261,7 +287,9 @@ export class S3StorageProvider implements StorageProvider {
     const fileGroups = new Map<string, StorageObject[]>()
 
     for (const obj of allObjects) {
-      if (!obj.key) continue
+      if (!obj.key) {
+        continue
+      }
 
       const dir = path.dirname(obj.key)
       const basename = path.parse(obj.key).name
@@ -279,7 +307,9 @@ export class S3StorageProvider implements StorageProvider {
       let videoFile: StorageObject | null = null
 
       for (const file of files) {
-        if (!file.key) continue
+        if (!file.key) {
+          continue
+        }
 
         const ext = path.extname(file.key).toLowerCase()
 
@@ -329,7 +359,7 @@ export class S3StorageProvider implements StorageProvider {
   private async listPagedObjects(
     prefix?: string,
     continuationToken?: string | null,
-  ): Promise<{ objects: StorageObject[]; nextContinuationToken: string | null; isTruncated: boolean }> {
+  ): Promise<{ objects: StorageObject[], nextContinuationToken: string | null, isTruncated: boolean }> {
     const maxKeysPerRequest = this.config.maxFileLimit ? Math.min(this.config.maxFileLimit, 1000) : 1000
     const response = await this.client.listObjects({
       prefix: prefix ?? this.config.prefix,
@@ -344,13 +374,13 @@ export class S3StorageProvider implements StorageProvider {
     const result = parsed?.ListBucketResult ?? {}
     const contents = result?.Contents ?? []
     const items = Array.isArray(contents) ? contents : contents ? [contents] : []
-    const nextContinuationToken =
-      typeof result?.NextContinuationToken === 'string' && result.NextContinuationToken.trim().length > 0
+    const nextContinuationToken
+      = typeof result?.NextContinuationToken === 'string' && result.NextContinuationToken.trim().length > 0
         ? result.NextContinuationToken
         : null
     const isTruncatedRaw = result?.IsTruncated
-    const isTruncated =
-      typeof isTruncatedRaw === 'string' ? isTruncatedRaw.toLowerCase() === 'true' : Boolean(isTruncatedRaw)
+    const isTruncated
+      = typeof isTruncatedRaw === 'string' ? isTruncatedRaw.toLowerCase() === 'true' : Boolean(isTruncatedRaw)
 
     return {
       objects: items
@@ -363,7 +393,7 @@ export class S3StorageProvider implements StorageProvider {
             etag: sanitizeS3Etag(typeof item?.ETag === 'string' ? item.ETag : undefined),
           } satisfies StorageObject
         })
-        .filter((item) => Boolean(item.key)),
+        .filter(item => Boolean(item.key)),
       nextContinuationToken,
       isTruncated,
     }
@@ -378,24 +408,47 @@ export class S3StorageProvider implements StorageProvider {
     }
   }
 
+  /** Deletes everything under the prefix and resolves only once nothing is left there. */
   async deleteFolder(prefix: string): Promise<void> {
     const normalizedPrefix = this.normalizePrefix(prefix)
     const basePrefix = normalizedPrefix || this.config.prefix || ''
-    const listPrefix = basePrefix || undefined
     const targetPrefix = basePrefix && !basePrefix.endsWith('/') ? `${basePrefix}/` : basePrefix
 
-    const objects = await this.listObjects(listPrefix)
-
-    const keysToDelete = objects
-      .map((obj) => obj.key)
-      .filter((key): key is string => {
-        if (!key) return false
-        if (!targetPrefix) return true
-        return key.startsWith(targetPrefix)
-      })
-
-    for (const key of keysToDelete) {
+    for (const key of await this.listEveryKey(targetPrefix)) {
       await this.deleteFile(key)
+    }
+
+    const remaining = await this.listEveryKey(targetPrefix)
+    if (remaining.length > 0) {
+      throw new Error(`S3 deleteFolder 未完成：${targetPrefix || '/'} 下仍有 ${remaining.length} 个对象`)
+    }
+  }
+
+  /** Every key under the prefix. Unlike sync listings, a delete is never capped by `maxFileLimit`. */
+  private async listEveryKey(prefix: string): Promise<string[]> {
+    const keys: string[] = []
+    let continuationToken: string | undefined
+    while (true) {
+      const response = await this.client.listObjects({ prefix: prefix || undefined, maxKeys: 1000, continuationToken })
+      const text = await response.text()
+      if (!response.ok) {
+        throw new Error(`列出 S3 对象失败 (status ${response.status}): ${formatS3ErrorBody(text)}`)
+      }
+      const result = xmlParser.parse(text)?.ListBucketResult ?? {}
+      const contents = result?.Contents ?? []
+      const items = Array.isArray(contents) ? contents : [contents]
+      for (const item of items) {
+        const key = item?.Key === undefined || item?.Key === null ? '' : String(item.Key)
+        if (key && (!prefix || key.startsWith(prefix))) {
+          keys.push(key)
+        }
+      }
+      const isTruncated = String(result?.IsTruncated ?? '').toLowerCase() === 'true'
+      const next = typeof result?.NextContinuationToken === 'string' ? result.NextContinuationToken : ''
+      if (!isTruncated || !next) {
+        return keys
+      }
+      continuationToken = next
     }
   }
 
