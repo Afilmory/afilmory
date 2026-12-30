@@ -8,12 +8,14 @@ import { CURRENT_PHOTO_MANIFEST_VERSION, photoAssets } from '@afilmory/db'
 import { DbAccessor } from '@core/database/database.provider'
 import { requireTenantContext } from '@core/modules/platform/tenant/tenant.context'
 import { createLogger } from '@tsuki-hono/common'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 import { ManifestSyncService } from '../manifest-sync/manifest-sync.service'
 import { revisionETag } from '../manifest-sync/manifest-sync.types'
 import { ensureCurrentPhotoAssetManifest } from './manifest-migration.helper'
+import type { SearchCandidate } from './manifest-search'
+import { selectSearchPage } from './manifest-search'
 
 export function computeManifestETag(maxUpdatedAt: string | null, photoCount: number): string {
   const hash = createHash('sha256')
@@ -168,71 +170,47 @@ export class ManifestService {
     return photoIds.map(id => itemMap.get(id)).filter((p): p is PhotoManifestItem => Boolean(p))
   }
 
+  /**
+   * Reads only the fields a search filters and sorts on, then loads full data for the requested page,
+   * so a request for a few photos no longer reads and upgrades every manifest in the gallery.
+   */
   async searchPhotos(query: AfilmorySearchQuery): Promise<AfilmorySearchResult> {
-    const manifest = await this.getManifest()
-    let photos = manifest.data
+    const tenant = requireTenantContext()
+    const db = this.dbAccessor.get()
+    const data = sql`${photoAssets.manifest} -> 'data'`
+    const exif = sql`${data} -> 'exif'`
 
-    if (query.tags?.length) {
-      const tags = query.tags
-      photos
-        = query.tagMode === 'intersection'
-          ? photos.filter(p => tags.every(t => (p.tags ?? []).includes(t)))
-          : photos.filter(p => tags.some(t => (p.tags ?? []).includes(t)))
-    }
-    if (query.cameras?.length) {
-      const set = new Set(query.cameras)
-      photos = photos.filter((p) => {
-        const make = p.exif?.Make?.trim()
-        const model = p.exif?.Model?.trim()
-        if (!make || !model) {
-          return false
-        }
-        return set.has(`${make} ${model}`)
+    const rows = await db
+      .select({
+        id: photoAssets.photoId,
+        fields: sql<Omit<SearchCandidate, 'id'>>`jsonb_build_object(
+          'tags', ${data} -> 'tags',
+          'dateTaken', ${data} -> 'dateTaken',
+          'lastModified', ${data} -> 'lastModified',
+          'exif', jsonb_build_object(
+            'Make', ${exif} -> 'Make',
+            'Model', ${exif} -> 'Model',
+            'LensMake', ${exif} -> 'LensMake',
+            'LensModel', ${exif} -> 'LensModel',
+            'Rating', ${exif} -> 'Rating',
+            'DateTimeOriginal', ${exif} -> 'DateTimeOriginal'
+          )
+        )`,
       })
-    }
-    if (query.lenses?.length) {
-      const set = new Set(query.lenses)
-      photos = photos.filter((p) => {
-        const model = p.exif?.LensModel?.trim()
-        if (!model) {
-          return false
-        }
-        const make = p.exif?.LensMake?.trim()
-        const name = make ? `${make} ${model}` : model
-        return set.has(name)
-      })
-    }
-    if (query.rating !== undefined && query.rating !== null) {
-      const threshold = query.rating
-      photos = photos.filter(p => (p.exif?.Rating ?? 0) >= threshold)
-    }
-    if (query.from || query.to) {
-      const fromTs = query.from ? Date.parse(`${query.from}T00:00:00.000Z`) : Number.NEGATIVE_INFINITY
-      const toTs = query.to ? Date.parse(`${query.to}T23:59:59.999Z`) : Number.POSITIVE_INFINITY
-      photos = photos.filter((p) => {
-        const candidates = [p.dateTaken, p.exif?.DateTimeOriginal as string | undefined, p.lastModified]
-        for (const c of candidates) {
-          if (!c) {
-            continue
-          }
-          const t = new Date(c).getTime()
-          if (Number.isFinite(t)) {
-            return t >= fromTs && t <= toTs
-          }
-        }
-        return false
-      })
-    }
+      .from(photoAssets)
+      .where(
+        and(
+          eq(photoAssets.tenantId, tenant.tenant.id),
+          inArray(photoAssets.syncStatus, ['synced', 'conflict']),
+          sql`jsonb_typeof(${data}) = 'object'`,
+        ),
+      )
 
-    const sort = query.sort ?? 'desc'
-    if (sort === 'asc') {
-      photos = [...photos].reverse()
-    }
-
-    const total = photos.length
-    const offset = query.offset ?? 0
-    const limit = query.limit ?? total
-    return { data: photos.slice(offset, offset + limit), total }
+    const page = selectSearchPage(
+      rows.map(row => ({ id: row.id, ...row.fields })),
+      query,
+    )
+    return { data: await this.getPhotosByIds(page.ids), total: page.total }
   }
 
   async getPhoto(photoId: string): Promise<PhotoManifestItem | null> {
