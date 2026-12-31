@@ -3,6 +3,7 @@ import { ChartColumn, Gauge, Globe, HardDrive, House, Images, MessageSquare, Pal
 
 import { useAuthUserValue } from '~/atoms/auth'
 import type { WorkspaceRole } from '~/modules/auth/api/session'
+import { useNewCommentsSummary } from '~/modules/comments/hooks'
 import { usePhotoSyncConflictsQuery } from '~/modules/photos/hooks'
 
 export type NavItemId
@@ -69,10 +70,18 @@ export const WORKSPACE_ROLE_KEYS: Record<WorkspaceRole, I18nKeys> = {
   member: 'nav.role.member',
 }
 
-/** Counts shown in the sidebar. Photos = photos in conflict; Comments (new since last visit) is wired by the comments work. */
+/** Counts shown in the sidebar. Photos = photos in conflict (orange); Comments = new since the last visit to Comments (grey). */
 export function useNavCounts(): Partial<Record<NavItemId, NavCount>> {
   const user = useAuthUserValue()
   const conflictsQuery = usePhotoSyncConflictsQuery({ enabled: Boolean(user) })
+  const { summary: newComments } = useNewCommentsSummary()
   const conflicts = conflictsQuery.data?.length ?? 0
-  return conflicts > 0 ? { photos: { value: conflicts, tone: 'warn' } } : {}
+  const counts: Partial<Record<NavItemId, NavCount>> = {}
+  if (conflicts > 0) {
+    counts.photos = { value: conflicts, tone: 'warn' }
+  }
+  if (newComments && newComments.count > 0) {
+    counts.comments = { value: newComments.count, tone: 'neutral' }
+  }
+  return counts
 }

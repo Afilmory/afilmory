@@ -1,53 +1,65 @@
-export type CommentStatus = 'approved' | 'pending' | 'hidden' | 'rejected'
-
 export interface UserViewModel {
   id: string
   name: string
   image: string | null
 }
 
-export interface CommentViewModel {
+/** Title and thumbnail of the photo a comment (or report) is on; title falls back to the photo id. */
+export interface CommentPhotoPreview {
+  title: string
+  thumbnailUrl: string | null
+}
+
+export interface CommentResponseItem {
   id: string
   photoId: string
   parentId: string | null
   userId: string
   content: string
-  status: CommentStatus
   createdAt: string
   updatedAt: string
-}
-
-export interface CommentResponseItem extends CommentViewModel {
   reactionCounts: Record<string, number>
   viewerReactions: string[]
 }
 
-export interface CommentsListResponse {
-  comments: CommentResponseItem[]
+/** GET /comments/all item: newest first, with the photo it is on. */
+export interface AdminCommentItem extends CommentResponseItem {
+  photo: CommentPhotoPreview
+}
+
+export interface AdminCommentsListResponse {
+  comments: AdminCommentItem[]
   relations: Record<string, CommentResponseItem>
   users: Record<string, UserViewModel>
   nextCursor: string | null
-}
-
-export interface CreateCommentDto {
-  photoId: string
-  content: string
-  parentId?: string
-}
-
-export interface ListCommentsQueryDto {
-  photoId: string
-  limit?: number
-  cursor?: string
 }
 
 export interface ListAllCommentsQueryDto {
   limit?: number
   cursor?: string
   photoId?: string
-  status?: CommentStatus
+  /** ISO time: only comments created after it. */
+  since?: string
 }
 
-export interface CommentReactionDto {
-  reaction: string
+export type ContentReportReason
+  = 'spam' | 'harassment' | 'hate_or_violence' | 'sexual_content' | 'abusive_behavior' | 'other'
+
+export type ContentReportAction = 'dismiss' | 'delete-comment'
+
+/** GET /content-reports?status=pending item. */
+export interface ContentReportItem {
+  id: string
+  status: 'pending' | 'reviewed' | 'dismissed' | 'actioned'
+  reason: ContentReportReason | string
+  details: string | null
+  /** The comment as it read when it was reported. */
+  contentSnapshot: string
+  createdAt: string
+  commentId: string | null
+  commentDeleted: boolean
+  photoId: string | null
+  photo: CommentPhotoPreview | null
+  reporter: { id: string, name: string } | null
+  reported: { id: string, name: string } | null
 }

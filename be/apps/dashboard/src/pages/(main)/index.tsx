@@ -1,3 +1,3 @@
-import { DashboardOverview } from '~/modules/dashboard/components/DashboardOverview'
+import { HomePage } from '~/modules/dashboard/components/HomePage'
 
-export const Component = () => <DashboardOverview />
+export const Component = () => <HomePage />
