@@ -1,5 +1,6 @@
 import { LinearBlur } from '@afilmory/ui'
 
+import { FilterButton } from '../filters/FilterButton'
 import { PageHeaderCenter } from './PageHeaderCenter'
 import { PageHeaderLeft } from './PageHeaderLeft'
 import { PageHeaderRight } from './PageHeaderRight'
@@ -19,6 +20,7 @@ export const PageHeader = () => {
         <PageHeaderCenter />
         <div className="flex items-center gap-1.5 lg:gap-2">
           <WanderToggle />
+          <FilterButton />
           <PageHeaderRight />
         </div>
       </div>

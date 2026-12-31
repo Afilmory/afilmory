@@ -6,12 +6,12 @@ import {
   DropdownMenuTrigger,
 } from '@afilmory/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { LogIn, LogOut, User } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { gallerySettingAtom, isCommandPaletteOpenAtom } from '~/atoms/app'
+import { isCommandPaletteOpenAtom } from '~/atoms/app'
 import { sessionMembershipAtom, sessionUserAtom } from '~/atoms/session'
 import { injectConfig, siteConfig } from '~/config'
 import { useMobile } from '~/hooks/useMobile'
@@ -24,17 +24,8 @@ import { ActionIconButton, resolveSocialUrl } from './utils'
 export const PageHeaderRight = () => {
   const { t } = useTranslation()
   const isMobile = useMobile()
-  const [gallerySetting] = useAtom(gallerySettingAtom)
   const setCommandPaletteOpen = useSetAtom(isCommandPaletteOpenAtom)
   const sessionUser = useAtomValue(sessionUserAtom)
-
-  // 计算过滤器数量
-  const filterCount
-    = gallerySetting.selectedTags.length
-      + gallerySetting.selectedCameras.length
-      + gallerySetting.selectedLenses.length
-      + (gallerySetting.selectedRatings !== null ? 1 : 0)
-      + (gallerySetting.selectedDateRange ? 1 : 0)
 
   return (
     <div className="flex items-center gap-1 lg:gap-1.5">
@@ -44,7 +35,6 @@ export const PageHeaderRight = () => {
           icon="i-mingcute-search-line"
           title={t('action.search.unified.title')}
           onClick={() => setCommandPaletteOpen(true)}
-          badge={filterCount}
         />
 
         <LanguageSwitcher />

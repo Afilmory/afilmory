@@ -6,11 +6,11 @@ import { lazy, Suspense } from 'react'
 import { useHasActiveFilters } from '~/hooks/useHasActiveFilters'
 import { useContextPhotos } from '~/hooks/usePhotoViewer'
 
-import { ActiveFiltersHero } from './ActiveFiltersHero'
 import { AfilmoryBadge } from './AfilmoryBadge'
 import { useCanvasUrlSync } from './canvas/useCanvasUrlSync'
 import { useEffectiveViewMode } from './canvas/useEffectiveViewMode'
 import { EmptyGallery } from './EmptyGallery'
+import { FilterTitle } from './filters/FilterTitle'
 import { MapScale } from './MapScale'
 import { OpeningFrame } from './opening/OpeningFrame'
 import { PageFooter } from './PageFooter'
@@ -42,7 +42,7 @@ export const PhotosRoot = () => {
       <>
         <PageHeader />
         {photos.length === 0 && hasActiveFilters ? (
-          <ActiveFiltersHero />
+          <FilterTitle />
         ) : (
           <Suspense fallback={null}>
             <CanvasView />
@@ -67,7 +67,7 @@ export const PhotosRoot = () => {
     <>
       <PageHeader />
 
-      {hasActiveFilters ? <ActiveFiltersHero /> : <OpeningFrame />}
+      {hasActiveFilters ? <FilterTitle /> : <OpeningFrame />}
 
       <div className={clsx('**:select-none!', 'pb-20 lg:pb-24', !hasActiveFilters && 'pt-4')}>
         <SectionedGallery photos={photos} scale={scale} layout={view.layout} />

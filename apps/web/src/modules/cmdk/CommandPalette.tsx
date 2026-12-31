@@ -1,45 +1,26 @@
 import { photoLoader } from '@afilmory/data'
-import { Modal } from '@afilmory/ui'
 import { clsxm, Spring } from '@afilmory/utils'
-import { useAtom } from 'jotai'
 import { AnimatePresence, m } from 'motion/react'
 import * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
-import { gallerySettingAtom } from '~/atoms/app'
 import { usePhotoViewer } from '~/hooks/usePhotoViewer'
-import { MageLens } from '~/icons'
-import { DateRangePicker } from '~/modules/gallery/DateRangePicker'
-import { DATE_RANGE_PRESETS, isPresetActive } from '~/modules/gallery/dateRangeUtils'
-
-// Command types
-type CommandType = 'search' | 'filter' | 'action' | 'photo'
 
 interface Command {
   id: string
-  type: CommandType
   title: string
   subtitle?: string
-  icon: string | React.ReactNode
+  icon: React.ReactNode
   action: () => void
   keywords?: string[]
-  badge?: string | number
-  active?: boolean
-  // When true, hide this command from the default (un-queried) list to avoid
-  // crowding existing tag/camera/lens entries; it still surfaces on a matching query.
-  hideFromDefault?: boolean
 }
 
 interface CommandPaletteProps {
   isOpen: boolean
   onClose: () => void
 }
-
-const allTags = photoLoader.getAllTags()
-const allCameras = photoLoader.getAllCameras()
-const allLenses = photoLoader.getAllLenses()
 
 const BRACKET_CORNERS = [
   { cls: 'af-bracket-tl', tx: -22, ty: -22 },
@@ -113,7 +94,6 @@ const searchPhotos = (photos: ReturnType<typeof photoLoader.getPhotos>, query: s
 
 export const CommandPalette = ({ isOpen, onClose }: CommandPaletteProps) => {
   const { t } = useTranslation()
-  const [gallerySetting, setGallerySetting] = useAtom(gallerySettingAtom)
   const navigate = useNavigate()
   const { openViewer } = usePhotoViewer()
 
@@ -121,30 +101,6 @@ export const CommandPalette = ({ isOpen, onClose }: CommandPaletteProps) => {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-
-  const updateTagFilterMode = useCallback(
-    (mode: 'union' | 'intersection') => {
-      setGallerySetting(prev => ({
-        ...prev,
-        tagFilterMode: mode,
-      }))
-    },
-    [setGallerySetting],
-  )
-
-  const handleReset = useCallback(() => {
-    setQuery('')
-    setSelectedIndex(0)
-    setGallerySetting(prev => ({
-      ...prev,
-      selectedTags: [],
-      selectedCameras: [],
-      selectedLenses: [],
-      selectedRatings: null,
-      selectedDateRange: null,
-      tagFilterMode: 'union',
-    }))
-  }, [setGallerySetting])
 
   useEffect(() => {
     if (isOpen) {
@@ -165,246 +121,42 @@ export const CommandPalette = ({ isOpen, onClose }: CommandPaletteProps) => {
     return () => window.removeEventListener('keydown', handleEscape)
   }, [isOpen, onClose])
 
-  // Generate commands
-  const commands = useMemo((): Command[] => {
-    const cmds: Command[] = []
-
-    // Filter commands - Tags
-    if (allTags.length > 0) {
-      allTags.forEach((tag) => {
-        const isActive = gallerySetting.selectedTags.includes(tag)
-        cmds.push({
-          id: `tag-${tag}`,
-          type: 'filter',
-          title: tag,
-          subtitle: t('action.tag.filter'),
-          icon: 'i-mingcute-tag-line',
-          active: isActive,
-          action: () => {
-            setGallerySetting(prev => ({
-              ...prev,
-              selectedTags: isActive ? prev.selectedTags.filter(t => t !== tag) : [...prev.selectedTags, tag],
-            }))
-          },
-          keywords: ['tag', 'filter', tag],
-        })
-      })
-    }
-
-    // Filter commands - Cameras
-    if (allCameras.length > 0) {
-      allCameras.forEach((camera) => {
-        const isActive = gallerySetting.selectedCameras.includes(camera.displayName)
-        cmds.push({
-          id: `camera-${camera.displayName}`,
-          type: 'filter',
-          title: camera.displayName,
-          subtitle: t('action.camera.filter'),
-          icon: 'i-mingcute-camera-line',
-          active: isActive,
-          action: () => {
-            setGallerySetting(prev => ({
-              ...prev,
-              selectedCameras: isActive
-                ? prev.selectedCameras.filter(c => c !== camera.displayName)
-                : [...prev.selectedCameras, camera.displayName],
-            }))
-          },
-          keywords: ['camera', 'filter', camera.displayName, camera.make, camera.model],
-        })
-      })
-    }
-
-    // Filter commands - Lenses
-    if (allLenses.length > 0) {
-      allLenses.forEach((lens) => {
-        const isActive = gallerySetting.selectedLenses.includes(lens.displayName)
-        cmds.push({
-          id: `lens-${lens.displayName}`,
-          type: 'filter',
-          title: lens.displayName,
-          subtitle: t('action.lens.filter'),
-          icon: <MageLens />,
-          active: isActive,
-          action: () => {
-            setGallerySetting(prev => ({
-              ...prev,
-              selectedLenses: isActive
-                ? prev.selectedLenses.filter(l => l !== lens.displayName)
-                : [...prev.selectedLenses, lens.displayName],
-            }))
-          },
-          keywords: ['lens', 'filter', lens.displayName],
-        })
-      })
-    }
-
-    // Tag filter mode toggle
-    if (allTags.length > 0) {
-      const isUnionMode = gallerySetting.tagFilterMode === 'union'
-      cmds.push({
-        id: 'tag-filter-mode-toggle',
-        type: 'action',
-        title: isUnionMode ? t('action.tag.match.any') : t('action.tag.match.all'),
-        subtitle: t('action.tag.match.label'),
-        icon: 'i-mingcute-switch-line',
-        badge: isUnionMode ? t('action.tag.mode.or') : t('action.tag.mode.and'),
-        action: () => updateTagFilterMode(isUnionMode ? 'intersection' : 'union'),
-        keywords: ['tag', 'filter', 'mode', 'toggle'],
-      })
-    }
-
-    // Filter commands - Ratings
-    for (let rating = 1; rating <= 5; rating++) {
-      const isActive = gallerySetting.selectedRatings === rating
-      cmds.push({
-        id: `rating-${rating}`,
-        type: 'filter',
-        title: t('action.rating.filter-above', { rating }),
-        subtitle: t('action.rating.filter'),
-        icon: 'i-mingcute-star-line',
-        active: isActive,
-        action: () => {
-          setGallerySetting(prev => ({
-            ...prev,
-            selectedRatings: isActive ? null : rating,
-          }))
-        },
-        keywords: ['rating', 'filter', 'star', rating.toString()],
-      })
-    }
-
-    // Filter commands - Date range presets (query-only; hidden from default list).
-    // Compute `today` once per command-list rebuild so endpoints stay consistent.
-    const todayForPresets = new Date()
-    DATE_RANGE_PRESETS.forEach((preset) => {
-      const presetRange = preset.compute(todayForPresets)
-      const isActive = isPresetActive(preset, gallerySetting.selectedDateRange, todayForPresets)
-      cmds.push({
-        id: `date-preset-${preset.id}`,
-        type: 'filter',
-        title: t(preset.labelKey as never),
-        subtitle: t('action.date.filter'),
-        icon: 'i-mingcute-calendar-line',
-        active: isActive,
-        hideFromDefault: true,
-        // Non-toggling: selecting an active preset re-applies the same range (no-op).
-        action: () => {
-          setGallerySetting(prev => ({
-            ...prev,
-            selectedDateRange: presetRange,
-          }))
-        },
-        keywords: preset.keywords,
-      })
-    })
-
-    cmds.push({
-      id: 'date-custom',
-      type: 'action',
-      title: t('action.date.custom'),
-      subtitle: t('action.date.filter'),
-      icon: 'i-mingcute-calendar-line',
-      action: () => {
-        Modal.present(DateRangePicker, undefined, { dismissOnOutsideClick: true })
-        onClose()
-      },
-      keywords: ['date', 'range', 'custom', 'picker', 'from', 'to'],
-    })
-
-    // Clear all filters
-    const hasFilters
-      = gallerySetting.selectedTags.length > 0
-        || gallerySetting.selectedCameras.length > 0
-        || gallerySetting.selectedLenses.length > 0
-        || gallerySetting.selectedRatings !== null
-        || gallerySetting.selectedDateRange !== null
-
-    if (hasFilters) {
-      cmds.push({
-        id: 'clear-filters',
-        type: 'action',
-        title: t('action.search.clear'),
-        subtitle: t('action.clear.filters'),
-        icon: 'i-mingcute-close-line',
-        action: () => {
-          setGallerySetting(prev => ({
-            ...prev,
-            selectedTags: [],
-            selectedCameras: [],
-            selectedLenses: [],
-            selectedRatings: null,
-            selectedDateRange: null,
-            tagFilterMode: 'union',
-          }))
-        },
-        keywords: ['clear', 'reset', 'remove', 'filter'],
-      })
-    }
-
-    // Photo search results
-    if (query.trim()) {
-      const photos = searchPhotos(photoLoader.getPhotos(), query)
-      photos.slice(0, 10).forEach((photo) => {
-        const locationTokens = getLocationTokens(photo.location)
-        const locationSubtitle = locationTokens.join(', ')
-        cmds.push({
-          id: `photo-${photo.id}`,
-          type: 'photo',
-          title: photo.title || photo.id,
-          subtitle: photo.description || locationSubtitle || `${photo.exif?.Model || 'Photo'}`,
-          icon: (
-            <img src={photo.thumbnailUrl} alt={photo.title || 'Photo'} className="h-7 w-7 rounded-md object-cover" />
-          ),
-          action: () => {
-            const allPhotos = photoLoader.getPhotos()
-            const photoIndex = allPhotos.findIndex(p => p.id === photo.id)
-            if (photoIndex !== -1) {
-              openViewer(photoIndex)
-              navigate(`/photos/${photo.id}`)
-              onClose()
-            }
-          },
-          keywords: [photo.title, photo.description, ...locationTokens, ...(photo.tags || [])].filter(
-            Boolean,
-          ) as string[],
-        })
-      })
-    }
-
-    return cmds
-  }, [t, gallerySetting, query, navigate, onClose, setGallerySetting, openViewer, updateTagFilterMode])
-
-  // Filter commands based on query
-  const filteredCommands = useMemo(() => {
+  // Photo search results
+  const filteredCommands = useMemo((): Command[] => {
     if (!query.trim()) {
-      // Show all filters when no query - group by type
-      const activeFilters = commands.filter(cmd => cmd.active && !cmd.hideFromDefault)
-      const allFilters = commands.filter(cmd => cmd.type === 'filter' && !cmd.hideFromDefault)
-
-      // Prioritize active filters, then show all available filters
-      const uniqueFilters = new Map<string, Command>()
-
-      // First add active filters
-      activeFilters.forEach(cmd => uniqueFilters.set(cmd.id, cmd))
-
-      // Then add remaining filters
-      allFilters.forEach((cmd) => {
-        if (!uniqueFilters.has(cmd.id)) {
-          uniqueFilters.set(cmd.id, cmd)
-        }
-      })
-
-      return Array.from(uniqueFilters.values()).slice(0, 30)
+      return []
     }
 
-    return commands
-      .filter((cmd) => {
-        const searchText = `${cmd.title} ${cmd.subtitle || ''} ${cmd.keywords?.join(' ') || ''}`
-        return fuzzyMatch(searchText, query)
+    const cmds: Command[] = []
+    const photos = searchPhotos(photoLoader.getPhotos(), query)
+    photos.slice(0, 10).forEach((photo) => {
+      const locationTokens = getLocationTokens(photo.location)
+      const locationSubtitle = locationTokens.join(', ')
+      cmds.push({
+        id: `photo-${photo.id}`,
+        title: photo.title || photo.id,
+        subtitle: photo.description || locationSubtitle || `${photo.exif?.Model || 'Photo'}`,
+        icon: <img src={photo.thumbnailUrl} alt={photo.title || 'Photo'} className="h-7 w-7 rounded-md object-cover" />,
+        action: () => {
+          const allPhotos = photoLoader.getPhotos()
+          const photoIndex = allPhotos.findIndex(p => p.id === photo.id)
+          if (photoIndex !== -1) {
+            openViewer(photoIndex)
+            navigate(`/photos/${photo.id}`)
+            onClose()
+          }
+        },
+        keywords: [photo.title, photo.description, ...locationTokens, ...(photo.tags || [])].filter(
+          Boolean,
+        ) as string[],
       })
-      .slice(0, 20)
-  }, [commands, query])
+    })
+
+    return cmds.filter((cmd) => {
+      const searchText = `${cmd.title} ${cmd.subtitle || ''} ${cmd.keywords?.join(' ') || ''}`
+      return fuzzyMatch(searchText, query)
+    })
+  }, [query, navigate, onClose, openViewer])
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -496,14 +248,6 @@ export const CommandPalette = ({ isOpen, onClose }: CommandPaletteProps) => {
                 />
                 <button
                   type="button"
-                  onClick={handleReset}
-                  className="border-border bg-fill-quaternary text-text-secondary hover:bg-fill-secondary hover:text-text inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-all duration-200"
-                >
-                  <i className="i-mingcute-refresh-1-line text-sm" />
-                  {t('action.reset')}
-                </button>
-                <button
-                  type="button"
                   onClick={onClose}
                   className="border-border bg-fill-quaternary text-text-secondary hover:bg-fill-secondary hover:text-text inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-all duration-200"
                 >
@@ -512,44 +256,13 @@ export const CommandPalette = ({ isOpen, onClose }: CommandPaletteProps) => {
                 </button>
               </div>
 
-              <div className="border-border bg-fill-quaternary text-text-secondary relative flex items-center justify-between gap-3 border-b px-3 py-1.5 text-xs">
-                <div className="flex items-center gap-2">
-                  <i className="i-mingcute-filter-3-line text-sm" />
-                  <span>{t('action.tag.match.label')}</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => updateTagFilterMode('union')}
-                    className={clsxm(
-                      'rounded-full px-3 py-1 text-xs font-medium transition-all duration-200',
-                      gallerySetting.tagFilterMode === 'union'
-                        ? 'bg-accent text-accent-content'
-                        : 'bg-fill-tertiary text-text-secondary hover:text-text',
-                    )}
-                  >
-                    {t('action.tag.match.any')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateTagFilterMode('intersection')}
-                    className={clsxm(
-                      'rounded-full px-3 py-1 text-xs font-medium transition-all duration-200',
-                      gallerySetting.tagFilterMode === 'intersection'
-                        ? 'bg-accent text-accent-content'
-                        : 'bg-fill-tertiary text-text-secondary hover:text-text',
-                    )}
-                  >
-                    {t('action.tag.match.all')}
-                  </button>
-                </div>
-              </div>
-
               <div ref={listRef} className="max-h-[60vh] overflow-y-auto overscroll-contain py-1">
                 {filteredCommands.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12 text-center">
                     <i className="i-mingcute-search-line text-text-quaternary mb-3 text-4xl" />
-                    <p className="text-text-secondary text-sm">{t('action.search.no-results')}</p>
+                    <p className="text-text-secondary text-sm">
+                      {query.trim() ? t('action.search.no-results') : t('action.search.hint')}
+                    </p>
                   </div>
                 ) : (
                   filteredCommands.map((cmd, index) => (
@@ -563,29 +276,12 @@ export const CommandPalette = ({ isOpen, onClose }: CommandPaletteProps) => {
                         selectedIndex === index && 'selected',
                       )}
                     >
-                      <div
-                        className={clsxm(
-                          'flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base transition-all duration-200',
-                          cmd.active ? 'bg-accent/10 text-accent' : 'bg-fill-tertiary text-text-secondary',
-                        )}
-                      >
-                        {typeof cmd.icon === 'string' ? <i className={cmd.icon} /> : cmd.icon}
+                      <div className="bg-fill-tertiary text-text-secondary flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base transition-all duration-200">
+                        {cmd.icon}
                       </div>
 
                       <div className="flex-1 overflow-hidden">
-                        <div className="flex items-center gap-2">
-                          <span className="text-text truncate text-[13px] font-medium">{cmd.title}</span>
-                          {cmd.badge !== undefined && (
-                            <span className="bg-fill-tertiary text-text-secondary rounded-full px-2 py-0.5 text-[10px]">
-                              {cmd.badge}
-                            </span>
-                          )}
-                          {cmd.active && (
-                            <span className="bg-accent text-accent-content flex h-4 w-4 items-center justify-center rounded-full">
-                              <i className="i-mingcute-check-line text-[10px]" />
-                            </span>
-                          )}
-                        </div>
+                        <span className="text-text block truncate text-[13px] font-medium">{cmd.title}</span>
                         {cmd.subtitle && <p className="text-text-secondary truncate text-[11px]">{cmd.subtitle}</p>}
                       </div>
                     </button>

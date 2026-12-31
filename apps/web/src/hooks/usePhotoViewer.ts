@@ -8,7 +8,8 @@ import { gallerySettingAtom } from '~/atoms/app'
 import { setViewer, viewerAtom } from '~/atoms/viewer'
 import { jotaiStore } from '~/lib/jotai'
 import { trackView } from '~/lib/tracker'
-import { getPhotoDateMs, getRangeEndMs, getRangeStartMs } from '~/modules/gallery/dateRangeUtils'
+import type { GalleryFilters } from '~/modules/gallery/filters/facets'
+import { photoMatches } from '~/modules/gallery/filters/facets'
 import { PhotosContext } from '~/providers/photos-provider'
 
 const data = photoLoader.getPhotos()
@@ -27,69 +28,15 @@ const filterAndSortPhotos = (
   sortOrder: 'asc' | 'desc',
   tagFilterMode: 'union' | 'intersection' = 'union',
 ) => {
-  // 根据 tags、cameras、lenses 和 ratings 筛选
-  let filteredPhotos = data
-
-  // Tags 筛选：根据模式进行并集或交集筛选
-  if (selectedTags.length > 0) {
-    filteredPhotos = filteredPhotos.filter((photo) => {
-      if (tagFilterMode === 'intersection') {
-        // 交集模式：照片必须包含所有选中的标签
-        return selectedTags.every(tag => photo.tags.includes(tag))
-      }
-      else {
-        // 并集模式：照片必须包含至少一个选中的标签
-        return selectedTags.some(tag => photo.tags.includes(tag))
-      }
-    })
+  const filters: GalleryFilters = {
+    tags: selectedTags,
+    tagMode: tagFilterMode,
+    cameras: selectedCameras,
+    lenses: selectedLenses,
+    minRating: selectedRatings,
+    dateRange: selectedDateRange,
   }
-
-  // Cameras 筛选：照片的相机必须匹配选中的相机之一
-  if (selectedCameras.length > 0) {
-    filteredPhotos = filteredPhotos.filter((photo) => {
-      if (!photo.exif?.Make || !photo.exif?.Model) {
-        return false
-      }
-      const cameraDisplayName = `${photo.exif.Make.trim()} ${photo.exif.Model.trim()}`
-      return selectedCameras.includes(cameraDisplayName)
-    })
-  }
-
-  // Lenses 筛选：照片的镜头必须匹配选中的镜头之一
-  if (selectedLenses.length > 0) {
-    filteredPhotos = filteredPhotos.filter((photo) => {
-      if (!photo.exif?.LensModel) {
-        return false
-      }
-      const lensModel = photo.exif.LensModel.trim()
-      const lensMake = photo.exif.LensMake?.trim()
-      const lensDisplayName = lensMake ? `${lensMake} ${lensModel}` : lensModel
-      return selectedLenses.includes(lensDisplayName)
-    })
-  }
-
-  // Ratings 筛选：照片的评分必须大于等于选中的最小阈值
-  if (selectedRatings !== null) {
-    filteredPhotos = filteredPhotos.filter((photo) => {
-      if (!photo.exif?.Rating) {
-        return false
-      }
-      return photo.exif.Rating >= selectedRatings
-    })
-  }
-
-  // Date range 筛选：照片拍摄日须落入选定区间（viewer-local 日历日）
-  if (selectedDateRange && (selectedDateRange.from || selectedDateRange.to)) {
-    const minMs = selectedDateRange.from ? getRangeStartMs(selectedDateRange.from) : -Infinity
-    const maxMs = selectedDateRange.to ? getRangeEndMs(selectedDateRange.to) : Infinity
-    filteredPhotos = filteredPhotos.filter((photo) => {
-      const ts = getPhotoDateMs(photo)
-      if (ts === null) {
-        return false
-      }
-      return ts >= minMs && ts <= maxMs
-    })
-  }
+  const filteredPhotos = data.filter(photo => photoMatches(photo, filters))
 
   // 然后排序
   const sortedPhotos = filteredPhotos.toSorted((a, b) => {
