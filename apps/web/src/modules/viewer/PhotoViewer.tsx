@@ -17,7 +17,7 @@ import {
 } from '@afilmory/viewer-motion'
 import { useAtom } from 'jotai'
 import { AnimatePresence, m } from 'motion/react'
-import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Swiper as SwiperType } from 'swiper'
 import { Navigation, Virtual } from 'swiper/modules'
@@ -35,6 +35,7 @@ import type { PhotoManifest } from '~/types/photo'
 
 import { ReactionRail } from '../social'
 import { canUsePhotoReactions } from '../social/reaction-availability'
+import { ContainedImageFrame } from './ContainedImageFrame'
 import { resolvePhotoViewerEntryState, shouldHideCurrentViewerImage } from './entry-animation-state'
 import { FILM_STRIP } from './film-strip'
 import { GalleryThumbnail } from './GalleryThumbnail'
@@ -58,11 +59,15 @@ interface PhotoViewerProps {
   onExitComplete?: () => void
 }
 
-const AFILMORY_VIEWER_FRAME_LAYOUT = {
-  desktopSidebarWidthRem: 20,
-  desktopThumbnailStripHeight: FILM_STRIP.desktop.height,
-  mobileThumbnailStripHeight: FILM_STRIP.mobile.height,
-} as const
+const DESKTOP_SIDEBAR_WIDTH_REM = 20
+
+const getDesktopSidebarWidthPx = () => {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return DESKTOP_SIDEBAR_WIDTH_REM * 16
+  }
+  const fontSize = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize || '16')
+  return DESKTOP_SIDEBAR_WIDTH_REM * (Number.isNaN(fontSize) ? 16 : fontSize)
+}
 
 export const PhotoViewer = ({
   photos,
@@ -112,8 +117,19 @@ export const PhotoViewer = ({
   useEffect(() => {
     setActiveRegionId(null)
   }, [currentPhoto?.id])
+  const viewerFrameLayout = useMemo(
+    () => ({
+      desktopSidebarWidthRem: !isMobile && isDesktopInspectorVisible ? DESKTOP_SIDEBAR_WIDTH_REM : 0,
+      desktopThumbnailStripHeight: FILM_STRIP.desktop.height,
+      mobileThumbnailStripHeight: FILM_STRIP.mobile.height,
+    }),
+    [isDesktopInspectorVisible, isMobile],
+  )
+  const desktopSidebarWidthPx = getDesktopSidebarWidthPx()
+
   const {
     containerRef,
+    stageRef,
     entryTransition,
     exitTransition,
     hasTransitionTrigger,
@@ -129,7 +145,7 @@ export const PhotoViewer = ({
     disableEntryTransition,
     exitOverrideFrame: dragDismissExitFrame,
     isOpen,
-    layout: AFILMORY_VIEWER_FRAME_LAYOUT,
+    layout: viewerFrameLayout,
     triggerElement,
     currentItem: currentPhoto
       ? {
@@ -146,6 +162,16 @@ export const PhotoViewer = ({
     onExitComplete,
   })
 
+  const syncSwiperLayout = useCallback(() => {
+    const swiper = swiperRef.current
+    if (!swiper || swiper.destroyed || !swiper.initialized) {
+      return
+    }
+    swiper.updateSize()
+    swiper.updateSlides()
+    swiper.slideTo(swiper.activeIndex, 0, false)
+  }, [])
+
   const handleCloseRequest = useCallback(() => {
     setDragDismissExitFrame(null)
     onClose()
@@ -160,12 +186,14 @@ export const PhotoViewer = ({
 
       const viewportRect
         = containerRef.current?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight)
+      const stageRect = stageRef.current?.getBoundingClientRect() ?? null
       const projectedFrame = projectDismissedViewerMediaFrame({
         item: {
           width: currentPhoto.width,
           height: currentPhoto.height,
         },
-        layout: AFILMORY_VIEWER_FRAME_LAYOUT,
+        layout: viewerFrameLayout,
+        stageRect,
         viewportRect,
         snapshot,
         isMobile: true,
@@ -175,7 +203,7 @@ export const PhotoViewer = ({
       onDragDismiss?.(projectedFrame)
       onClose()
     },
-    [containerRef, currentPhoto, handleCloseRequest, onClose, onDragDismiss],
+    [containerRef, currentPhoto, handleCloseRequest, onClose, onDragDismiss, stageRef, viewerFrameLayout],
   )
 
   const {
@@ -396,7 +424,7 @@ export const PhotoViewer = ({
             initial={disableEntryTransition ? false : { opacity: 0 }}
             animate={{ opacity: isOpen ? 1 : 0 }}
             exit={{ opacity: 0 }}
-            transition={Spring.presets.snappy}
+            transition={Spring.presets.smooth}
             className="fixed inset-0"
           >
             <m.div
@@ -415,7 +443,7 @@ export const PhotoViewer = ({
             initial={disableEntryTransition ? false : { opacity: 0 }}
             animate={{ opacity: isOpen ? 1 : 0 }}
             exit={{ opacity: 0 }}
-            transition={Spring.presets.snappy}
+            transition={Spring.presets.smooth}
             className="fixed inset-0"
           >
             {currentThumbHash && <Thumbhash thumbHash={currentThumbHash} className="size-fill scale-110" />}
@@ -424,18 +452,18 @@ export const PhotoViewer = ({
       </AnimatePresence>
 
       <AnimatePresence>
-        {isOpen && (
+        {(isOpen || Boolean(exitTransition)) && (
           <m.div
             ref={containerRef}
             className="fixed inset-0 z-50 flex items-center justify-center"
             style={{
               touchAction: isMobile ? 'manipulation' : 'none',
-              pointerEvents: !isViewerContentVisible || isEntryAnimating ? 'none' : 'auto',
+              pointerEvents: !isOpen || !isViewerContentVisible || isEntryAnimating ? 'none' : 'auto',
             }}
             initial={false}
-            animate={{ opacity: 1 }}
+            animate={{ opacity: isOpen ? 1 : 0 }}
             exit={{ opacity: 0 }}
-            transition={Spring.presets.snappy}
+            transition={isOpen ? Spring.presets.smooth : { duration: 0.16, ease: 'easeOut' }}
           >
             <div className={`flex size-full ${isMobile ? 'flex-col' : 'flex-row'}`}>
               <div className="z-1 flex min-h-0 min-w-0 flex-1 flex-col" {...(isMobile ? bindStage() : {})}>
@@ -538,31 +566,33 @@ export const PhotoViewer = ({
                       hidden={isImageZoomed || !isViewerContentVisible || (isMobile && isInspectorVisible)}
                     />
                     <div
+                      ref={stageRef}
                       className="relative flex h-full w-full items-center justify-center"
                       data-photo-viewer-stage="true"
                       style={{
                         touchAction: isMobile ? 'pan-x pinch-zoom' : 'pan-y',
+                        opacity: exitTransition ? 0 : 1,
                       }}
                     >
                       {shouldShowEntryImageCatchup && (
                         <div
-                          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-150"
+                          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
                           data-photo-viewer-entry-catchup="true"
                         >
-                          <div className="relative h-full w-full">
+                          <ContainedImageFrame width={currentPhoto.width} height={currentPhoto.height}>
                             {currentThumbHash && (
                               <Thumbhash
                                 thumbHash={currentThumbHash}
-                                className="pointer-events-none absolute inset-0"
+                                className="pointer-events-none absolute inset-0 size-full"
                               />
                             )}
                             <img
                               src={currentPhoto.thumbnailUrl || currentPhoto.originalUrl}
                               alt=""
-                              className="absolute inset-0 h-full w-full object-contain"
+                              className="absolute inset-0 block size-full object-contain"
                               draggable={false}
                             />
-                          </div>
+                          </ContainedImageFrame>
                         </div>
                       )}
 
@@ -724,7 +754,6 @@ export const PhotoViewer = ({
                 </m.div>
               </div>
 
-              {/* PhotoInspector - 根据设备与折叠状态展示 */}
               <Suspense>
                 {isMobile ? (
                   <MobilePhotoInspectorSheet
@@ -739,16 +768,29 @@ export const PhotoViewer = ({
                     onActiveRegionChange={setActiveRegionId}
                   />
                 ) : (
-                  isInspectorVisible && (
-                    <PhotoInspector
-                      currentPhoto={currentPhoto}
-                      exifData={currentPhoto.exif}
-                      activeRegionId={activeRegionId}
-                      visible={isInspectorVisible && isViewerContentVisible}
-                      onClose={closeDesktopInspector}
-                      onActiveRegionChange={setActiveRegionId}
-                    />
-                  )
+                  <AnimatePresence initial={false}>
+                    {isInspectorVisible && (
+                      <m.div
+                        key="desktop-photo-inspector"
+                        className="relative z-10 h-full shrink-0 overflow-hidden"
+                        initial={{ width: 0 }}
+                        animate={{ width: desktopSidebarWidthPx }}
+                        exit={{ width: 0 }}
+                        transition={Spring.presets.smooth}
+                        onUpdate={syncSwiperLayout}
+                        onAnimationComplete={syncSwiperLayout}
+                      >
+                        <PhotoInspector
+                          currentPhoto={currentPhoto}
+                          exifData={currentPhoto.exif}
+                          activeRegionId={activeRegionId}
+                          visible={isViewerContentVisible}
+                          onClose={closeDesktopInspector}
+                          onActiveRegionChange={setActiveRegionId}
+                        />
+                      </m.div>
+                    )}
+                  </AnimatePresence>
                 )}
               </Suspense>
             </div>

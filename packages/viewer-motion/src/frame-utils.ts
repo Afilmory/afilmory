@@ -62,20 +62,62 @@ export const escapeAttributeValue = (value: string) => {
 }
 
 export const getBorderRadius = (element: Element | null) => {
-  if (!element || typeof window === 'undefined') return 0
+  if (!element || typeof window === 'undefined') {
+    return 0
+  }
 
   const computedStyle = window.getComputedStyle(element)
   const radiusCandidates = [
     computedStyle.borderRadius,
     computedStyle.borderTopLeftRadius,
     computedStyle.borderTopRightRadius,
-  ].filter((value) => value && value !== '0px')
+  ].filter(value => value && value !== '0px')
 
-  if (radiusCandidates.length === 0) return 0
+  if (radiusCandidates.length === 0) {
+    return 0
+  }
 
   const parsed = Number.parseFloat(radiusCandidates[0] || '0')
-  if (Number.isNaN(parsed)) return 0
+  if (Number.isNaN(parsed)) {
+    return 0
+  }
   return Math.max(0, parsed)
+}
+
+export const computeMediaFrameInStage = (
+  item: Pick<ViewerTransitionItem, 'width' | 'height'>,
+  stageRect: ViewportRectLike,
+  isMobile: boolean,
+): AnimationFrameRect => {
+  const contentWidth = Math.max(0, stageRect.width)
+  const contentHeight = Math.max(0, stageRect.height)
+
+  const mediaWidth = item.width || contentWidth
+  const mediaHeight = item.height || contentHeight || 1
+  const aspectRatio = mediaWidth > 0 && mediaHeight > 0 ? mediaWidth / mediaHeight : 1
+
+  let displayWidth = contentWidth
+  let displayHeight = aspectRatio > 0 ? contentWidth / aspectRatio : contentHeight
+
+  if (displayHeight > contentHeight) {
+    displayHeight = contentHeight
+    displayWidth = contentHeight * aspectRatio
+  }
+
+  const left = stageRect.left + (contentWidth - displayWidth) / 2
+  const top = stageRect.top + (contentHeight - displayHeight) / 2
+
+  return {
+    left,
+    top,
+    width: displayWidth,
+    height: displayHeight,
+    borderRadius: 0,
+    rotate: 0,
+    transformOrigin: isMobile
+      ? DEFAULT_MOBILE_VIEWER_MEDIA_TRANSFORM_ORIGIN
+      : DEFAULT_DESKTOP_VIEWER_MEDIA_TRANSFORM_ORIGIN,
+  }
 }
 
 export const computeViewerMediaFrame = (
@@ -92,35 +134,16 @@ export const computeViewerMediaFrame = (
     ? resolvedLayout.mobileThumbnailStripHeight
     : resolvedLayout.desktopThumbnailStripHeight
 
-  const contentWidth = Math.max(0, rect.width - sidebarWidth)
-  const contentHeight = Math.max(0, rect.height - thumbnailStripHeight)
-
-  const mediaWidth = item.width || contentWidth
-  const mediaHeight = item.height || contentHeight || 1
-  const aspectRatio = mediaWidth > 0 && mediaHeight > 0 ? mediaWidth / mediaHeight : 1
-
-  let displayWidth = contentWidth
-  let displayHeight = aspectRatio > 0 ? contentWidth / aspectRatio : contentHeight
-
-  if (displayHeight > contentHeight) {
-    displayHeight = contentHeight
-    displayWidth = contentHeight * aspectRatio
-  }
-
-  const left = rect.left + (contentWidth - displayWidth) / 2
-  const top = rect.top + (contentHeight - displayHeight) / 2
-
-  return {
-    left,
-    top,
-    width: displayWidth,
-    height: displayHeight,
-    borderRadius: 0,
-    rotate: 0,
-    transformOrigin: isMobile
-      ? DEFAULT_MOBILE_VIEWER_MEDIA_TRANSFORM_ORIGIN
-      : DEFAULT_DESKTOP_VIEWER_MEDIA_TRANSFORM_ORIGIN,
-  }
+  return computeMediaFrameInStage(
+    item,
+    {
+      left: rect.left,
+      top: rect.top,
+      width: Math.max(0, rect.width - sidebarWidth),
+      height: Math.max(0, rect.height - thumbnailStripHeight),
+    },
+    isMobile,
+  )
 }
 
 export const projectViewerMediaFrame = (
@@ -147,6 +170,7 @@ interface ProjectDismissedViewerMediaFrameParams {
   isMobile: boolean
   layout?: ViewerFrameLayout
   snapshot: ViewerFrameTransformSnapshot
+  stageRect?: ViewportRectLike | null
   viewportRect: ViewportRectLike | null
 }
 
@@ -155,10 +179,14 @@ export const projectDismissedViewerMediaFrame = ({
   isMobile,
   layout,
   snapshot,
+  stageRect,
   viewportRect,
 }: ProjectDismissedViewerMediaFrameParams): AnimationFrameRect => {
   const resolvedViewportRect = getViewportRect(viewportRect)
-  const baseFrame = computeViewerMediaFrame(item, resolvedViewportRect, isMobile, layout)
+  const hasStageRect = Boolean(stageRect && stageRect.width > 0 && stageRect.height > 0)
+  const baseFrame = hasStageRect
+    ? computeMediaFrameInStage(item, stageRect!, isMobile)
+    : computeViewerMediaFrame(item, resolvedViewportRect, isMobile, layout)
 
   return projectViewerMediaFrame(baseFrame, resolvedViewportRect, snapshot)
 }

@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { VIEWER_TRANSITION_TRIGGER_ATTRIBUTE } from './contracts'
-import { computeViewerMediaFrame, getBorderRadius, resolveViewerTransitionImageSrc } from './frame-utils'
+import {
+  computeMediaFrameInStage,
+  computeViewerMediaFrame,
+  getBorderRadius,
+  resolveViewerTransitionImageSrc,
+} from './frame-utils'
 import { resolveViewerTransitionTriggerElement } from './trigger-utils'
 import type {
   AnimationFrameRect,
@@ -9,7 +14,21 @@ import type {
   UseViewerTransitionsResult,
   ViewerTransition,
   ViewerTransitionState,
+  ViewportRectLike,
 } from './types'
+
+const toRectSnapshot = (rect: DOMRect | ViewportRectLike | null | undefined): ViewportRectLike | null => {
+  if (!rect || rect.width <= 0 || rect.height <= 0) {
+    return null
+  }
+
+  return {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+  }
+}
 
 export const useViewerTransitions = <
   TItem extends { id: string, width?: number | null, height?: number | null } & {
@@ -30,12 +49,13 @@ export const useViewerTransitions = <
   triggerElement,
 }: UseViewerTransitionsParams<TItem>): UseViewerTransitionsResult => {
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
   const cachedTriggerRef = useRef<HTMLElement | null>(triggerElement)
   const wasOpenRef = useRef(isOpen)
-  const viewerBoundsRef = useRef<DOMRect | null>(null)
+  const viewerBoundsRef = useRef<ViewportRectLike | null>(null)
+  const liveStageRectRef = useRef<ViewportRectLike | null>(null)
   const hiddenTriggerRef = useRef<HTMLElement | null>(null)
   const hiddenTriggerPrevVisibilityRef = useRef<string | null>(null)
-  const viewerImageFrameRef = useRef<AnimationFrameRect | null>(null)
 
   const [entryTransition, setEntryTransition] = useState<ViewerTransition | null>(null)
   const [exitTransition, setExitTransition] = useState<ViewerTransition | null>(null)
@@ -43,6 +63,7 @@ export const useViewerTransitions = <
   const resolvedTriggerElementForCurrentItem = resolveViewerTransitionTriggerElement({
     cachedTriggerElement: cachedTriggerRef.current,
     currentItem,
+    requireVisibleInViewport: !triggerElement,
     triggerAttribute,
     triggerElement,
   })
@@ -68,20 +89,38 @@ export const useViewerTransitions = <
     element.style.visibility = 'hidden'
   }, [])
 
-  const resolveTriggerElement = useCallback((): HTMLElement | null => {
-    const resolvedTriggerElement = resolveViewerTransitionTriggerElement({
-      cachedTriggerElement: cachedTriggerRef.current,
-      currentItem,
-      triggerAttribute,
-      triggerElement,
-    })
+  const resolveTriggerElement = useCallback(
+    (options?: { requireVisibleInViewport?: boolean }): HTMLElement | null => {
+      const resolvedTriggerElement = resolveViewerTransitionTriggerElement({
+        cachedTriggerElement: cachedTriggerRef.current,
+        currentItem,
+        requireVisibleInViewport: options?.requireVisibleInViewport ?? !triggerElement,
+        triggerAttribute,
+        triggerElement,
+      })
 
-    if (resolvedTriggerElement) {
-      cachedTriggerRef.current = resolvedTriggerElement
-    }
+      if (resolvedTriggerElement) {
+        cachedTriggerRef.current = resolvedTriggerElement
+      }
 
-    return resolvedTriggerElement
-  }, [currentItem, triggerAttribute, triggerElement])
+      return resolvedTriggerElement
+    },
+    [currentItem, triggerAttribute, triggerElement],
+  )
+
+  const computeCurrentMediaFrame = useCallback(
+    (item: TItem): AnimationFrameRect => {
+      const measuredStageRect = toRectSnapshot(stageRef.current?.getBoundingClientRect()) ?? liveStageRectRef.current
+      if (measuredStageRect) {
+        liveStageRectRef.current = measuredStageRect
+        return computeMediaFrameInStage(item, measuredStageRect, isMobile)
+      }
+
+      const viewportRect = toRectSnapshot(containerRef.current?.getBoundingClientRect()) ?? viewerBoundsRef.current
+      return computeViewerMediaFrame(item, viewportRect, isMobile, layout)
+    },
+    [isMobile, layout],
+  )
 
   useEffect(() => {
     if (triggerElement) {
@@ -99,7 +138,6 @@ export const useViewerTransitions = <
     if (!isOpen) {
       setEntryTransition(null)
       setIsViewerContentVisible(false)
-      viewerImageFrameRef.current = null
     }
   }, [isOpen])
 
@@ -109,6 +147,38 @@ export const useViewerTransitions = <
     }
     resolveTriggerElement()
   }, [isOpen, resolveTriggerElement])
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      return
+    }
+
+    const updateBounds = () => {
+      const containerRect = toRectSnapshot(containerRef.current?.getBoundingClientRect())
+      if (containerRect) {
+        viewerBoundsRef.current = containerRect
+      }
+      const stageRect = toRectSnapshot(stageRef.current?.getBoundingClientRect())
+      if (stageRect) {
+        liveStageRectRef.current = stageRect
+      }
+    }
+
+    updateBounds()
+    window.addEventListener('resize', updateBounds)
+
+    const stage = stageRef.current
+    let resizeObserver: ResizeObserver | null = null
+    if (stage && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(updateBounds)
+      resizeObserver.observe(stage)
+    }
+
+    return () => {
+      window.removeEventListener('resize', updateBounds)
+      resizeObserver?.disconnect()
+    }
+  }, [isOpen, layout])
 
   useLayoutEffect(() => {
     if (!isOpen || !currentItem) {
@@ -123,7 +193,7 @@ export const useViewerTransitions = <
       return
     }
 
-    const resolvedTriggerElement = resolveTriggerElement()
+    const resolvedTriggerElement = resolveTriggerElement({ requireVisibleInViewport: !triggerElement })
 
     if (!resolvedTriggerElement) {
       setIsViewerContentVisible(true)
@@ -131,8 +201,7 @@ export const useViewerTransitions = <
     }
 
     const fromRect = resolvedTriggerElement.getBoundingClientRect()
-    const viewportRect = viewerBoundsRef.current ?? containerRef.current?.getBoundingClientRect() ?? null
-    const targetFrame = computeViewerMediaFrame(currentItem, viewportRect, isMobile, layout)
+    const targetFrame = computeCurrentMediaFrame(currentItem)
 
     if (!fromRect.width || !fromRect.height || !targetFrame.width || !targetFrame.height) {
       setIsViewerContentVisible(true)
@@ -154,18 +223,6 @@ export const useViewerTransitions = <
         : resolvedTriggerElement,
     )
 
-    viewerImageFrameRef.current = {
-      left: targetFrame.left,
-      top: targetFrame.top,
-      width: targetFrame.width,
-      height: targetFrame.height,
-      borderRadius: targetFrame.borderRadius,
-      rotate: targetFrame.rotate,
-      transformOrigin: targetFrame.transformOrigin,
-    }
-
-    const frameForAnimation = viewerImageFrameRef.current ?? targetFrame
-
     const transitionState: ViewerTransitionState = {
       itemId: currentItem.id,
       imageSrc,
@@ -180,31 +237,31 @@ export const useViewerTransitions = <
         transformOrigin: '50% 50%',
       },
       to: {
-        left: frameForAnimation.left,
-        top: frameForAnimation.top,
-        width: frameForAnimation.width,
-        height: frameForAnimation.height,
-        borderRadius: frameForAnimation.borderRadius,
-        rotate: frameForAnimation.rotate,
-        transformOrigin: frameForAnimation.transformOrigin,
+        left: targetFrame.left,
+        top: targetFrame.top,
+        width: targetFrame.width,
+        height: targetFrame.height,
+        borderRadius: targetFrame.borderRadius,
+        rotate: targetFrame.rotate,
+        transformOrigin: targetFrame.transformOrigin,
       },
     }
 
     setEntryTransition({ ...transitionState, variant: 'entry' })
   }, [
+    computeCurrentMediaFrame,
     currentDisplaySrc,
     currentItem,
     disableEntryTransition,
     entryTransition,
     hideTriggerElement,
-    isMobile,
     isOpen,
     isViewerContentVisible,
-    layout,
     resolveTriggerElement,
+    triggerElement,
   ])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isOpen) {
       wasOpenRef.current = true
       setExitTransition(null)
@@ -217,11 +274,12 @@ export const useViewerTransitions = <
       return
     }
 
-    const resolvedTriggerElement = resolveTriggerElement()
+    const resolvedTriggerElement = resolveTriggerElement({ requireVisibleInViewport: true })
 
     if (!resolvedTriggerElement || !resolvedTriggerElement.isConnected) {
       wasOpenRef.current = false
       restoreTriggerElementVisibility()
+      liveStageRectRef.current = null
       setExitTransition(null)
       onExitComplete?.()
       return
@@ -231,24 +289,22 @@ export const useViewerTransitions = <
     if (!targetRect.width || !targetRect.height) {
       wasOpenRef.current = false
       restoreTriggerElementVisibility()
+      liveStageRectRef.current = null
       setExitTransition(null)
       onExitComplete?.()
       return
     }
 
-    const viewportRect = viewerBoundsRef.current ?? containerRef.current?.getBoundingClientRect() ?? null
-    const computedFrame = computeViewerMediaFrame(currentItem, viewportRect, isMobile, layout)
-    const viewerFrame = exitOverrideFrame ?? viewerImageFrameRef.current ?? computedFrame
+    const viewerFrame = exitOverrideFrame ?? computeCurrentMediaFrame(currentItem)
 
     if (!viewerFrame.width || !viewerFrame.height) {
       wasOpenRef.current = false
       restoreTriggerElementVisibility()
+      liveStageRectRef.current = null
       setExitTransition(null)
       onExitComplete?.()
       return
     }
-
-    viewerImageFrameRef.current = viewerFrame
 
     const borderRadius = getBorderRadius(
       resolvedTriggerElement instanceof HTMLImageElement && resolvedTriggerElement.parentElement
@@ -261,6 +317,7 @@ export const useViewerTransitions = <
     if (!imageSrc) {
       wasOpenRef.current = false
       restoreTriggerElementVisibility()
+      liveStageRectRef.current = null
       setExitTransition(null)
       onExitComplete?.()
       return
@@ -297,36 +354,16 @@ export const useViewerTransitions = <
 
     wasOpenRef.current = false
   }, [
+    computeCurrentMediaFrame,
     currentDisplaySrc,
     currentItem,
     exitOverrideFrame,
     hideTriggerElement,
-    isMobile,
     isOpen,
-    layout,
     onExitComplete,
     resolveTriggerElement,
     restoreTriggerElementVisibility,
   ])
-
-  useLayoutEffect(() => {
-    if (!isOpen) {
-      return
-    }
-
-    const updateBounds = () => {
-      if (containerRef.current) {
-        viewerBoundsRef.current = containerRef.current.getBoundingClientRect()
-      }
-    }
-
-    updateBounds()
-    window.addEventListener('resize', updateBounds)
-
-    return () => {
-      window.removeEventListener('resize', updateBounds)
-    }
-  }, [isOpen])
 
   const handleEntryTransitionReady = useCallback(() => {
     setIsViewerContentVisible(true)
@@ -338,6 +375,7 @@ export const useViewerTransitions = <
 
   const handleExitAnimationComplete = useCallback(() => {
     restoreTriggerElementVisibility()
+    liveStageRectRef.current = null
     setExitTransition(null)
     onExitComplete?.()
   }, [onExitComplete, restoreTriggerElementVisibility])
@@ -351,6 +389,7 @@ export const useViewerTransitions = <
 
   return {
     containerRef,
+    stageRef,
     entryTransition,
     exitTransition,
     handleEntryTransitionComplete,

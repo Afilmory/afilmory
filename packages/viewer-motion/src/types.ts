@@ -71,6 +71,7 @@ export interface UseViewerTransitionsParams<TItem extends ViewerTransitionItem> 
 
 export interface UseViewerTransitionsResult {
   containerRef: RefObject<HTMLDivElement | null>
+  stageRef: RefObject<HTMLDivElement | null>
   entryTransition: ViewerTransition | null
   exitTransition: ViewerTransition | null
   handleEntryTransitionComplete: () => void

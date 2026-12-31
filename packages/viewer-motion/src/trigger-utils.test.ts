@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import test from 'vitest'
 
 import { VIEWER_TRANSITION_TRIGGER_ATTRIBUTE } from './contracts'
 import { resolveViewerTransitionTriggerElement } from './trigger-utils'
@@ -15,10 +16,12 @@ const withMockDocument = async (documentValue: Pick<Document, 'querySelector'>, 
 
   try {
     await run()
-  } finally {
+  }
+  finally {
     if (descriptor) {
       Object.defineProperty(globalThis, 'document', descriptor)
-    } else {
+    }
+    else {
       Reflect.deleteProperty(globalThis, 'document')
     }
   }
@@ -115,4 +118,74 @@ test('resolveViewerTransitionTriggerElement ignores disconnected or mismatched t
       assert.equal(resolvedTrigger, null)
     },
   )
+})
+
+test('resolveViewerTransitionTriggerElement prefers the visible duplicate trigger over an off-screen one', async () => {
+  const withWindow = async (run: () => void | Promise<void>) => {
+    const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { innerWidth: 1440, innerHeight: 900 },
+      writable: true,
+    })
+    try {
+      await run()
+    }
+    finally {
+      if (windowDescriptor) {
+        Object.defineProperty(globalThis, 'window', windowDescriptor)
+      }
+      else {
+        Reflect.deleteProperty(globalThis, 'window')
+      }
+    }
+  }
+
+  const createRectTrigger = (itemId: string, rect: { left: number, top: number, width: number, height: number }) =>
+    ({
+      getAttribute: (attribute: string) => (attribute === VIEWER_TRANSITION_TRIGGER_ATTRIBUTE ? itemId : null),
+      getBoundingClientRect: () => ({
+        ...rect,
+        right: rect.left + rect.width,
+        bottom: rect.top + rect.height,
+      }),
+      isConnected: true,
+    }) as unknown as HTMLElement
+
+  const offscreenOpening = createRectTrigger('photo-hero', { left: 0, top: -1100, width: 1440, height: 900 })
+  const visibleGridTile = createRectTrigger('photo-hero', { left: 200, top: 300, width: 240, height: 160 })
+
+  await withWindow(async () => {
+    await withMockDocument(
+      {
+        querySelector: () => offscreenOpening,
+        querySelectorAll: () => [offscreenOpening, visibleGridTile] as unknown as NodeListOf<Element>,
+      } as unknown as Pick<Document, 'querySelector'>,
+      () => {
+        const resolved = resolveViewerTransitionTriggerElement({
+          currentItem: { id: 'photo-hero' },
+          requireVisibleInViewport: true,
+          triggerElement: null,
+        })
+
+        assert.equal(resolved, visibleGridTile)
+      },
+    )
+
+    await withMockDocument(
+      {
+        querySelector: () => offscreenOpening,
+        querySelectorAll: () => [offscreenOpening] as unknown as NodeListOf<Element>,
+      } as unknown as Pick<Document, 'querySelector'>,
+      () => {
+        const resolved = resolveViewerTransitionTriggerElement({
+          currentItem: { id: 'photo-hero' },
+          requireVisibleInViewport: true,
+          triggerElement: null,
+        })
+
+        assert.equal(resolved, null)
+      },
+    )
+  })
 })

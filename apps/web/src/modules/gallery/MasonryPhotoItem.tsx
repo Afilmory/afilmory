@@ -44,13 +44,10 @@ export const MasonryPhotoItem = memo(({ data, width }: { data: PhotoManifest, wi
     setImageError(true)
   }
 
-  const handleClick = () => {
+  const handleClick = (event: React.MouseEvent<HTMLElement>) => {
     const photoIndex = photos.findIndex(photo => photo.id === data.id)
     if (photoIndex !== -1) {
-      const triggerEl
-        = imageRef.current?.parentElement instanceof HTMLElement ? imageRef.current.parentElement : imageRef.current
-
-      photoViewer.openViewer(photoIndex, triggerEl ?? undefined)
+      photoViewer.openViewer(photoIndex, event.currentTarget)
     }
   }
 

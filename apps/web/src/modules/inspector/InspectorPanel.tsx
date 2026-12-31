@@ -43,21 +43,12 @@ export const InspectorPanel: FC<{
       className={`${
         isMobile
           ? 'inspector-panel-mobile fixed right-0 bottom-0 left-0 z-10 h-[60vh] w-full rounded-t-lg backdrop-blur-2xl'
-          : 'bg-material-thick relative w-80 shrink-0 border-l border-white/10 backdrop-blur-2xl'
+          : 'bg-material-thick relative h-full w-80 shrink-0 border-l border-white/10 backdrop-blur-2xl'
       } flex flex-col text-white`}
-      initial={{
-        opacity: 0,
-        ...(isMobile ? { y: 100 } : { x: 100 }),
-      }}
-      animate={{
-        opacity: visible ? 1 : 0,
-        ...(isMobile ? { y: visible ? 0 : 100 } : { x: visible ? 0 : 100 }),
-      }}
-      exit={{
-        opacity: 0,
-        ...(isMobile ? { y: 100 } : { x: 100 }),
-      }}
-      transition={Spring.presets.smooth}
+      initial={isMobile ? { opacity: 0, y: 100 } : false}
+      animate={isMobile ? { opacity: visible ? 1 : 0, y: visible ? 0 : 100 } : { opacity: visible ? 1 : 0 }}
+      exit={isMobile ? { opacity: 0, y: 100 } : { opacity: 0 }}
+      transition={isMobile ? Spring.presets.smooth : { duration: 0.2, ease: 'easeOut' }}
       style={{ pointerEvents: visible ? 'auto' : 'none' }}
     >
       {/* Header with tabs and actions */}

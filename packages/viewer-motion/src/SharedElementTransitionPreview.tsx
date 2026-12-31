@@ -2,6 +2,7 @@ import { animate, m, useMotionValue } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 
+import { ViewerSpring } from './spring'
 import type { ViewerTransition } from './types'
 
 interface SharedElementTransitionPreviewProps {
@@ -11,21 +12,15 @@ interface SharedElementTransitionPreviewProps {
   transition: ViewerTransition
 }
 
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
 export const SharedElementTransitionPreview = ({
   transition,
   onReady,
   onComplete,
   renderPlaceholder,
 }: SharedElementTransitionPreviewProps) => {
-  const baseTransition = {
-    duration: 0.42,
-    ease: [0.22, 1, 0.36, 1] as const,
-  }
-  const entryHandoffLead = 0.1
-  const entryFadeOutTransition = {
-    duration: 0.1,
-    ease: [0.32, 0.72, 0, 1] as const,
-  }
   const thumbHash = typeof transition.thumbHash === 'string' ? transition.thumbHash : null
   const x = useMotionValue(transition.from.left)
   const y = useMotionValue(transition.from.top)
@@ -36,8 +31,8 @@ export const SharedElementTransitionPreview = ({
   const opacity = useMotionValue(1)
   const hasReadyRef = useRef(false)
   const hasCompletedRef = useRef(false)
-  const transformOrigin =
-    transition.variant === 'exit'
+  const transformOrigin
+    = transition.variant === 'exit'
       ? (transition.from.transformOrigin ?? transition.to.transformOrigin ?? '50% 50%')
       : (transition.to.transformOrigin ?? transition.from.transformOrigin ?? '50% 50%')
 
@@ -45,52 +40,79 @@ export const SharedElementTransitionPreview = ({
     opacity.set(1)
     hasReadyRef.current = false
     hasCompletedRef.current = false
-    let readyTimer: number | null = null
+
+    let cancelled = false
+    let rafA: number | null = null
+    let rafB: number | null = null
+    const reducedMotion = prefersReducedMotion()
+
+    const spatialTransition = reducedMotion
+      ? { duration: 0.01 }
+      : {
+          ...ViewerSpring.smooth(transition.variant === 'entry' ? 0.38 : 0.34),
+          restDelta: 0.5,
+          restSpeed: 2,
+        }
 
     const complete = () => {
-      if (hasCompletedRef.current) return
+      if (cancelled || hasCompletedRef.current) {
+        return
+      }
       hasCompletedRef.current = true
       onComplete()
     }
 
-    const ready = () => {
-      if (hasReadyRef.current) return
+    const animations = [
+      animate(x, transition.to.left, spatialTransition),
+      animate(y, transition.to.top, spatialTransition),
+      animate(width, transition.to.width, spatialTransition),
+      animate(height, transition.to.height, spatialTransition),
+      animate(borderRadius, transition.to.borderRadius, spatialTransition),
+      animate(rotate, transition.to.rotate, spatialTransition),
+    ]
+
+    const finishHandoff = () => {
+      if (cancelled || hasReadyRef.current) {
+        return
+      }
       hasReadyRef.current = true
 
       if (transition.variant === 'entry') {
         onReady?.()
-        const fadeAnimation = animate(opacity, 0, {
-          ...entryFadeOutTransition,
-          onComplete: complete,
+        if (reducedMotion) {
+          complete()
+          return
+        }
+        rafA = window.requestAnimationFrame(() => {
+          rafB = window.requestAnimationFrame(() => {
+            if (cancelled) {
+              return
+            }
+            const fadeAnimation = animate(opacity, 0, {
+              duration: 0.08,
+              ease: 'easeOut',
+              onComplete: complete,
+            })
+            animations.push(fadeAnimation)
+          })
         })
-        animations.push(fadeAnimation)
         return
       }
 
       complete()
     }
 
-    const animations = [
-      animate(x, transition.to.left, baseTransition),
-      animate(y, transition.to.top, baseTransition),
-      animate(width, transition.to.width, {
-        ...baseTransition,
-        onComplete: ready,
-      }),
-      animate(height, transition.to.height, baseTransition),
-      animate(borderRadius, transition.to.borderRadius, baseTransition),
-      animate(rotate, transition.to.rotate, baseTransition),
-    ]
-
-    if (transition.variant === 'entry') {
-      readyTimer = window.setTimeout(ready, Math.max(0, (baseTransition.duration - entryHandoffLead) * 1000))
-    }
+    void Promise.all(animations.map(animation => animation.finished)).then(finishHandoff)
 
     return () => {
-      if (readyTimer) {
-        window.clearTimeout(readyTimer)
+      cancelled = true
+      if (rafA !== null) {
+        window.cancelAnimationFrame(rafA)
       }
-      animations.forEach((animation) => animation.stop())
+      if (rafB !== null) {
+        window.cancelAnimationFrame(rafB)
+      }
+      animations.forEach(animation => animation.stop())
     }
   }, [
     borderRadius,
@@ -120,6 +142,7 @@ export const SharedElementTransitionPreview = ({
         left: 0,
         zIndex: 60,
         pointerEvents: 'none',
+        willChange: 'transform, width, height, border-radius, opacity',
         x,
         y,
         width,
