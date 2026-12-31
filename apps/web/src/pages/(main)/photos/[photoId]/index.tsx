@@ -11,6 +11,7 @@ import { setViewer, viewerAtom } from '~/atoms/viewer'
 import { NotFound } from '~/components/common/NotFound'
 import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
 import { useTitle } from '~/hooks/useTitle'
+import { photoAccentOrNull } from '~/lib/accent-hue'
 import { deriveAccentFromSources } from '~/lib/color'
 import { PhotoViewer } from '~/modules/viewer'
 import { PhotoGone } from '~/modules/viewer/PhotoGone'
@@ -134,7 +135,7 @@ export const Component = () => {
             $css.remove()
           }, 100)
 
-          setAccentColor(color ?? null)
+          setAccentColor(photoAccentOrNull(color))
         }
       }
       catch {

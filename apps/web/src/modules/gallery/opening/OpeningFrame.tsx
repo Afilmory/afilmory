@@ -1,11 +1,13 @@
 import { photoLoader } from '@afilmory/data'
 import { Thumbhash } from '@afilmory/ui'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { siteConfig } from '~/config'
 import { useMobile } from '~/hooks/useMobile'
 import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
+import { photoAccentOrNull } from '~/lib/accent-hue'
+import { deriveAccentFromSources } from '~/lib/color'
 import { convertPhotosToMarkersFromEXIF } from '~/lib/map-utils'
 import type { PhotoManifest } from '~/types/photo'
 
@@ -46,6 +48,27 @@ const useGallerySummary = () => {
   return summary
 }
 
+/** The home page takes its accent from the opening photo; the site accent stays when the photo has none. */
+const usePhotoAccent = (photo: PhotoManifest | null) => {
+  useEffect(() => {
+    if (!photo) {
+      return
+    }
+    let cancelled = false
+    deriveAccentFromSources({ thumbHash: photo.thumbHash, thumbnailUrl: photo.thumbnailUrl })
+      .then((color) => {
+        const accent = photoAccentOrNull(color)
+        if (!cancelled && accent) {
+          document.documentElement.style.setProperty('--color-accent', accent)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [photo])
+}
+
 /** The first screen of the gallery: one photo, full bleed, with what this gallery holds. */
 export const OpeningFrame = () => {
   const { t, i18n } = useTranslation()
@@ -56,6 +79,7 @@ export const OpeningFrame = () => {
   const viewer = usePhotoViewer()
   const [loaded, setLoaded] = useState(false)
   const [element, setElement] = useState<HTMLElement | null>(null)
+  usePhotoAccent(photo)
 
   if (!photo) {
     return null
@@ -97,7 +121,7 @@ export const OpeningFrame = () => {
           alt=""
           decoding="async"
           onLoad={() => setLoaded(true)}
-          className="absolute inset-0 size-full object-cover transition-[opacity,filter] duration-700 ease-[cubic-bezier(.22,1,.36,1)]"
+          className="absolute inset-0 size-full object-cover transition-[opacity,filter] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:!filter-none"
           style={{ opacity: loaded ? 1 : 0, filter: loaded ? 'blur(0px)' : 'blur(14px)' }}
         />
       </button>

@@ -73,6 +73,10 @@ walking _down a family_, never by picking a different hue.
    thumbhash and passes it through `clampAccentContrast()`, which forces the WCAG contrast ratio
    against `#1c1c1e` into the band **2.2 – 4.5** — bright enough to read, dim enough not to
    compete with the photo.
+   `photoAccentOrNull()` (`apps/web/src/lib/accent-hue.ts`) then drops greys and hues 0°–75° (reds,
+   oranges, yellows belong to camera brands and warnings); the site accent stays in that case.
+   The viewer applies the current photo's accent to its own subtree; the home page takes the
+   opening photo's accent for the session.
 
 Consume it as `accent`: `bg-accent`, `text-accent`, `border-accent/20`.
 Never hardcode the accent hex.
@@ -115,8 +119,8 @@ together: a material fill, a backdrop blur matched to its role, and a hairline b
 
 | Role                                                | Class               | Canonical examples                                                                                                                                        |
 | --------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Floating panel, menu, popover, toast, viewer chrome | `backdrop-blur-2xl` | `context-menu`, `dropdown-menu`, `hover-card`, `dialog`, `sonner`, `tooltip`, `InspectorPanel`, `ExifPanel`, `FloatingActionButton`, `PhotoViewer` chrome |
-| Secondary control floating **on a photograph**      | `backdrop-blur-md`  | `MasonryPhotoItem` badges, `ListView` overlays, map markers, `FilterChip`, `GlassButton`                                                                  |
+| Floating panel, menu, popover, toast, viewer chrome | `backdrop-blur-2xl` | `context-menu`, `dropdown-menu`, `hover-card`, `dialog`, `sonner`, `tooltip`, `InspectorPanel`, `ExifPanel`, `ScaleCapsule`, filter panel, `PhotoViewer` chrome |
+| Secondary control floating **on a photograph**      | `backdrop-blur-md`  | `MasonryPhotoItem` badges, opening-frame controls, map markers, `GlassButton`                                                                  |
 | Scrim / overlay behind a modal                      | `backdrop-blur-sm`  | `Dialog.Overlay`, `ActionPanel` overlay                                                                                                                   |
 | Top / bottom fade band over scrolling content       | `<LinearBlur />`    | `PageHeader`, `PageFooter`                                                                                                                                |
 
@@ -279,6 +283,15 @@ The image itself is progressive: `Thumbhash` placeholder → low-res → full re
 (`ProgressiveImage`, `GalleryThumbnail`).
 Never show a spinner where a thumbhash can go.
 
+### 6.5 Rack focus
+
+When what is shown changes in place — the opening photo arriving, the gallery switching scale
+(日 · 月 · 年) or layout — it comes into focus instead of sliding: `blur(14px)` → none with
+opacity 0.4 → 1, 420ms, `cubic-bezier(.22,1,.36,1)`. Use the `.animate-rack-focus` class
+(`styles/tailwind.css`) on an element re-keyed by the change. Under
+`prefers-reduced-motion` it is an opacity fade only. This is the one sanctioned hand-written
+curve; it moves nothing in space, so §6.1 does not apply.
+
 ### 6.4 Hover state is CSS, not JavaScript
 
 Prefer `[data-highlighted]` (Radix sets it) and `group-hover/*` variants over `onMouseEnter`
@@ -301,7 +314,7 @@ z-index is scoped to the nearest positioned ancestor, so there are two tiers, no
 
 | z      | Layer                                                                            |
 | ------ | -------------------------------------------------------------------------------- |
-| `z-30` | Persistent page chrome — `PageHeader`, `FloatingActionButton`, `ViewModeSegment` |
+| `z-30` | Persistent page chrome — `PageHeader`, `ScaleCapsule` |
 | `z-40` | Scrim / overlay behind a modal                                                   |
 | `z-50` | Modal surface — dialog, drawer, `PhotoViewer`, command palette                   |
 | `z-60` | Popper spawned _from_ a surface — dropdown, select, context menu                 |
@@ -328,22 +341,34 @@ deviations (§13.3).
 ### 8.1 Content first, chrome floats
 
 There is no header/sidebar/content shell.
-The masonry grid is the page; every control is a
-floating overlay above it.
+The photos are the page; every control is a floating overlay above them.
 
 - `PageHeader` is `fixed`, 48px tall, with a `LinearBlur` fade band instead of an opaque bar.
-- Secondary actions live in a `FloatingActionButton` cluster, not a toolbar.
+  It carries identity (avatar, name, count), the current section while scrolling, 漫游 (wander
+  wall, desktop), 筛选, 搜索 (⌘K, photos only), language and sign-in.
+- How to look — scale and layout — lives in the bottom `ScaleCapsule`, not in the header.
 - Desktop-only affordances (viewer prev/next arrows) start at `opacity-0` and appear on
   `group-hover`.
 - Metadata — EXIF, histogram, map — lives in a collapsible `InspectorPanel`, never occupying
   layout by default.
 
-### 8.2 The grid
+### 8.2 The gallery
 
-`masonic` provides the virtualized masonry (`MasonryView`); `ListView` is the alternate mode.
-Item
-height is computed from `data.aspectRatio`, never measured, so the grid never reflows on image
-load.
+The home page reads top to bottom (spec `docs/ryugi/specs/2026-12-31-web-gallery-restructure-design.md`):
+
+1. **Opening frame** (`modules/gallery/opening`) — one top-rated photo, full bleed, with the
+   gallery's name, count, date span and places. While filters are on, the same slot holds the
+   **filter title** (`filters/FilterTitle`) instead: what the set is, its size, how to undo it.
+2. **Sections** (`modules/gallery/sections`) — photos grouped by capture day, month or year
+   (`groupPhotosByScale`), each under a one-line header (date · place · camera · count). Inside a
+   section the layout is the **contact sheet** (justified rows, `justifyRows`) or the
+   **masonry** (`MasonryView`). Sections off screen render as placeholders of their computed
+   height. Item height always comes from `aspectRatio`, never measured.
+3. **∞** — the map, inside the same page (`MapScale`); `/map` redirects to `/?scale=map`.
+
+State lives in the URL: `?scale=day|month|year|map`, `?layout=sheet|masonry` (also remembered
+on the device), plus the filter params. The wander wall (`?view=canvas`) is unchanged.
+There is no list view.
 
 ### 8.3 Scrolling
 
@@ -464,7 +489,7 @@ Existing code is not required to migrate immediately; new code must not add to t
 | `HistogramChart`, `ActionPanel`, `PageHeaderRight`, `Reaction`, `manifest.tsx`, `PhotoViewer`, `ActionButton` | `backdrop-blur-xl` — a step that has no assigned role                                                                           |
 | `MobilePhotoInspectorSheet`, `ScrollArea`                                                                     | `backdrop-blur-3xl`                                                                                                             |
 | `Reaction`                                                                                                    | `backdrop-blur-lg`                                                                                                              |
-| `ActiveFiltersHero/index.tsx` (×2), `inspector/LoadingIndicator.tsx`                                          | bare `backdrop-blur` (Tailwind's unsuffixed 8px default)                                                                        |
+| `inspector/LoadingIndicator.tsx`                                          | bare `backdrop-blur` (Tailwind's unsuffixed 8px default)                                                                        |
 | `packages/ui/src/select/index.tsx`, `packages/ui/src/sonner.tsx`                                              | `backdrop-blur-background` — **not a valid Tailwind class**; no `--blur-background` theme key exists, so it compiles to nothing |
 
 ### 13.3 z-index

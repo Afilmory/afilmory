@@ -247,3 +247,30 @@ html body {
     transform: translateX(4px);
   }
 }
+
+/* Rack focus: a change of what is shown comes into focus rather than sliding in (DESIGN.md §6.5). */
+@keyframes rack-focus {
+  from {
+    filter: blur(14px);
+    opacity: 0.4;
+  }
+  to {
+    filter: none;
+    opacity: 1;
+  }
+}
+
+.animate-rack-focus {
+  animation: rack-focus 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rack-focus {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
