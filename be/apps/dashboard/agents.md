@@ -38,8 +38,8 @@ Routing and layouts:
   - Layout files: layout.tsx within a segment; render children via <Outlet />
 - Example segment structure (do not edit src/generated-routes.ts directly):
   - src/pages/(main)/index.sync.tsx -> root route
-  - src/pages/(main)/about.sync.tsx -> /about
-  - src/pages/(main)/settings/layout.tsx -> wraps /settings subtree
+  - src/pages/(main)/plan.tsx -> /plan
+  - src/pages/(main)/photos/index.tsx -> /photos
 
 Providers:
 
@@ -58,7 +58,7 @@ Providers:
 - Localization lives under `locales/dashboard/*.json`. Follow the same flat-key rules documented in the repo root AGENTS instructions (no nested parents vs. leaf conflicts). Update English first before translating other languages.
 - Resource metadata/types live in `src/@types/constants.ts`, `src/@types/resources.ts`, and `src/@types/i18next.d.ts`. Keep these files in sync when adding new locales or namespaces.
 - `src/i18n.ts` configures `i18next` with `react-i18next` + `i18next-browser-languagedetector`. The singleton is stored in a jotai atom for hot-refresh support.
-- Use `useTranslation()` from `react-i18next` inside components. Example: `const { t } = useTranslation(); <span>{t('nav.overview')}</span>`.
+- Use `useTranslation()` from `react-i18next` inside components. Example: `const { t } = useTranslation(); <span>{t('nav.home')}</span>`.
 - Trigger `EventBus.dispatch('I18N_UPDATE')` in development when you need to reload resources without a full refresh.
 
 Animation rules:
@@ -191,6 +191,18 @@ export const Component = () => {
   )
 }
 ```
+
+Tenant dashboard shell and page rules (design board: Artideck `artboard/dashboard-design-system`; spec: `docs/superpowers/specs/2026-12-31-dashboard-restructure-design.md`):
+
+- **Shell**: every tenant page renders inside `pages/(main)/layout.tsx`: `Sidebar` (240px; groups Content / Insights / Site / Account defined in `components/common/sidebar-nav.ts`), the page, and the photo task tray. Below 768px the sidebar is `SidebarDrawer` behind `ShellTopBar` (52px, page title + page actions). Add a page by adding a route file and one entry in `sidebar-nav.ts`; never add a second top header. `/superadmin` keeps its own layout.
+- **Page header**: use `MainPageLayout` (renders `PageHeader`: title 24/32 semibold, description 14/20 `text-text-secondary`, actions right). At most one primary button per header, rightmost; the other page action is secondary.
+- **Page types**: Overview (Home: "Needs you" first), Collection (Photos, Comments: `FilterChip` row then grid/list; selecting opens a `SideSheet`, never a new page), Report (Analytics), Settings form (Appearance, Sign-in & profile: Save in header, leaving with changes asks), Resource (Domain, Storage, Plan & usage: one `Panel` per thing, status badge in the panel title row). Content max width 1120px.
+- **ui-kit** (`~/components/ui-kit`): `Panel` (LinearBorderPanel + title row), `StatusBadge`, `Notice`, `Meter`, `FilterChip`, `SideSheet` (420px), `PageHeader`. Use these before writing a local version; a new shared pattern goes here, not in a module.
+- **Status tones**: `ok` live/done (green), `warn` needs the owner (orange), `bad` failed/over limit (red), `info` new (accent), `neutral` plain fact. Take classes from `TONE_PILL_CLASS`; one badge per item, on the item.
+- **Colours**: Pastel tokens only (`text-text*`, `bg-background*`, `bg-fill*`, `text-accent`, `text-green|orange|red` with `/opacity` tints). Tailwind ramps (`emerald-*`, `amber-*`, `red-500`, `gray-*` …) fail `src/styles/no-color-ramps.test.ts`. Primary buttons keep the light label on accent (decided 2026-12-31).
+- **Errors are never zeros**: a failed query shows a red `Notice` with Try again in place of the data; an empty list says what to do next. A 403 from an action is an inline error; only the route permission check sends to `/no-access`.
+- **Copy**: say what happens to the gallery ("Keep showing", "Remove from gallery"), not the mechanism ("prefer database"). Numbers and dates go through `i18n.language`, never a fixed locale.
+- **Don't**: two primary buttons in one header; solid red fills (destructive is a red-tinted button that always confirms); blocking modals for long work (uploads and imports run in the tray); badges that restate the default state ("Synced" on every photo); fields the API does not return.
 
 UI Design Guidelines:
 
