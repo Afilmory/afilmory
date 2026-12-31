@@ -1,5 +1,3 @@
-import { heicTo, isHeic } from 'heic-to'
-
 import { i18nAtom } from '~/i18n'
 import { isSafari } from '~/lib/device-viewport'
 import type { LoadingCallbacks } from '~/lib/image-loader-manager'
@@ -8,6 +6,9 @@ import { LRUCache } from '~/lib/lru-cache'
 
 import { convertHeicWithWebCodecs } from '../heic-webcodecs'
 import type { ConversionResult, ImageConverterStrategy } from '../type'
+
+// heic-to bundles libheif (~800 KB gzipped): load it only when a HEIC is actually converted.
+const loadHeicTo = () => import('heic-to')
 
 // HEIC 转换策略
 export class HeicConverterStrategy implements ImageConverterStrategy {
@@ -95,6 +96,7 @@ function generateCacheKey(src: string, options: HeicConversionOptions): string {
  */
 export async function detectHeicFormat(file: File | Blob): Promise<boolean> {
   try {
+    const { isHeic } = await loadHeicTo()
     return await isHeic(file as File)
   }
   catch (error) {
@@ -140,6 +142,7 @@ export async function convertHeicImage(
     // 转换图片
     const converted = await convertHeicWithWebCodecs(file, format, quality).catch(async (error) => {
       console.warn('HEIC WebCodecs unavailable; using libheif', error)
+      const { heicTo } = await loadHeicTo()
       return { blob: await heicTo({ blob: file, type: format, quality }), gainMap: undefined }
     })
     const convertedBlob = converted.blob

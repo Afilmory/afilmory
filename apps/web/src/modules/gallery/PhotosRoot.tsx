@@ -1,12 +1,12 @@
 import { photoLoader } from '@afilmory/data'
 import clsx from 'clsx'
 import { useAtomValue } from 'jotai'
-import { lazy, Suspense } from 'react'
 
 import { useHasActiveFilters } from '~/hooks/useHasActiveFilters'
 import { useContextPhotos } from '~/hooks/usePhotoViewer'
 
 import { AfilmoryBadge } from './AfilmoryBadge'
+import { CanvasView } from './canvas/CanvasView'
 import { useCanvasUrlSync } from './canvas/useCanvasUrlSync'
 import { useEffectiveViewMode } from './canvas/useEffectiveViewMode'
 import { EmptyGallery } from './EmptyGallery'
@@ -21,8 +21,6 @@ import { galleryHasLocations } from './sections/has-locations'
 import { SectionedGallery } from './sections/SectionedGallery'
 import { useHomeViewUrlSync } from './sections/useHomeViewUrlSync'
 import { resolveScale } from './sections/view-state'
-
-const CanvasView = lazy(() => import('./canvas/CanvasView').then(module => ({ default: module.CanvasView })))
 
 export const PhotosRoot = () => {
   useCanvasUrlSync()
@@ -41,13 +39,7 @@ export const PhotosRoot = () => {
     return (
       <>
         <PageHeader />
-        {photos.length === 0 && hasActiveFilters ? (
-          <FilterTitle />
-        ) : (
-          <Suspense fallback={null}>
-            <CanvasView />
-          </Suspense>
-        )}
+        {photos.length === 0 && hasActiveFilters ? <FilterTitle /> : <CanvasView />}
         <AfilmoryBadge />
       </>
     )
