@@ -1,20 +1,15 @@
-import type { FileProgressEntry, PreviewCache, ProcessingLogEntry, ProcessingState, WorkflowPhase } from './types'
+import type { FileEntry, PreviewCache } from './types'
 import { calculateTotalSize, collectUnmatchedMovFiles, createFileEntries } from './utils'
 
+/** Review state: the picked files, their previews and the tags (= folder) chosen before sending. */
 export type PhotoUploadState = {
   files: File[]
   totalSize: number
-  uploadedBytes: number
   availableTags: string[]
   selectedTags: string[]
   unmatchedMovFiles: File[]
   hasMovFile: boolean
-  phase: WorkflowPhase
-  uploadEntries: FileProgressEntry[]
-  uploadError: string | null
-  processingError: string | null
-  processingState: ProcessingState | null
-  processingLogs: ProcessingLogEntry[]
+  entries: FileEntry[]
 }
 
 export type CreateInitialPhotoUploadStateParams = {
@@ -23,28 +18,19 @@ export type CreateInitialPhotoUploadStateParams = {
   previewCache: PreviewCache
 }
 
-export const createInitialPhotoUploadState = ({
+export function createInitialPhotoUploadState({
   files,
   availableTags,
   previewCache,
-}: CreateInitialPhotoUploadStateParams): PhotoUploadState => {
-  const uploadEntries = createFileEntries(files, previewCache)
-  const totalSize = calculateTotalSize(files)
+}: CreateInitialPhotoUploadStateParams): PhotoUploadState {
   const { unmatched, hasMov } = collectUnmatchedMovFiles(files)
-
   return {
     files,
-    totalSize,
-    uploadedBytes: 0,
+    totalSize: calculateTotalSize(files),
     availableTags,
     selectedTags: [],
     unmatchedMovFiles: unmatched,
     hasMovFile: hasMov,
-    phase: 'review',
-    uploadEntries,
-    uploadError: null,
-    processingError: null,
-    processingState: null,
-    processingLogs: [],
+    entries: createFileEntries(files, previewCache),
   }
 }

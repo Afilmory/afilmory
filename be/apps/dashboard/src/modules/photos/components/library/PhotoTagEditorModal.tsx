@@ -69,7 +69,7 @@ export const PhotoTagEditorModal: ModalComponent<PhotoTagEditorModalProps> = ({ 
       return assets[0].manifest?.data?.tags ?? []
     }
     const firstTags = assets[0].manifest?.data?.tags ?? []
-    return firstTags.filter((tag) => assets.every((asset) => (asset.manifest?.data?.tags ?? []).includes(tag)))
+    return firstTags.filter(tag => assets.every(asset => (asset.manifest?.data?.tags ?? []).includes(tag)))
   }, [assets])
   const [tags, setTags] = useState<string[]>(initialTags)
   useEffect(() => {
@@ -78,12 +78,14 @@ export const PhotoTagEditorModal: ModalComponent<PhotoTagEditorModalProps> = ({ 
 
   const isMultiEdit = assets.length > 1
   const tagOptions = useMemo(
-    () => availableTags.map((tag) => ({ label: tag, value: tag.toLowerCase() })),
+    () => availableTags.map(tag => ({ label: tag, value: tag.toLowerCase() })),
     [availableTags],
   )
   const fileName = useMemo(() => {
     const first = assets[0]
-    if (!first) return ''
+    if (!first) {
+      return ''
+    }
     const parts = first.storageKey.split('/')
     return parts.at(-1) ?? first.photoId
   }, [assets])
@@ -101,7 +103,9 @@ export const PhotoTagEditorModal: ModalComponent<PhotoTagEditorModalProps> = ({ 
   const isBusy = isSaving || updateTagsMutation.isPending
 
   const assetTitle = useMemo(() => {
-    if (assets.length === 0) return t(photoTagsKeys.noSelection)
+    if (assets.length === 0) {
+      return t(photoTagsKeys.noSelection)
+    }
     if (!isMultiEdit) {
       const single = assets[0]
       return single.manifest?.data?.title ?? single.photoId
@@ -128,11 +132,13 @@ export const PhotoTagEditorModal: ModalComponent<PhotoTagEditorModalProps> = ({ 
         },
       )
       dismiss?.()
-    } catch (error) {
+    }
+    catch (error) {
       toast.error(t(photoTagsKeys.toastErrorTitle), {
         description: getRequestErrorMessage(error, t(photoTagsKeys.toastErrorDescription)),
       })
-    } finally {
+    }
+    finally {
       setIsSaving(false)
     }
   }

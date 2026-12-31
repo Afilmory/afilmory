@@ -1,422 +1,146 @@
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Modal,
-  Prompt,
-  Thumbhash,
-} from '@afilmory/ui'
-import { clsxm } from '@afilmory/utils'
+import { Button } from '@afilmory/ui'
 import { useAtomValue } from 'jotai'
-import {
-  ArrowDown,
-  ArrowUp,
-  Camera,
-  Check,
-  ChevronDown,
-  Clock,
-  ExternalLink,
-  HardDrive,
-  Info,
-  MoreHorizontal,
-  Square,
-  Tags,
-  Trash2,
-  Upload,
-} from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/shallow'
 
 import { viewportAtom } from '~/atoms/viewport'
-import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
-import { stopPropagation } from '~/lib/dom'
+import { Notice } from '~/components/ui-kit/Notice'
+import { Panel } from '~/components/ui-kit/Panel'
+import { getRequestErrorMessage } from '~/lib/errors'
 
+import { usePhotoSyncConflictsQuery } from '../../hooks'
+import { useNewPhotoIds } from '../../new-photos'
+import { collectCameraNames, filterAndSortAssets } from '../../photo-library-view'
+import { derivePhotoBadge } from '../../photo-status'
 import type { PhotoAssetListItem } from '../../types'
-import { DeleteFromStorageOption } from './DeleteFromStorageOption'
+import { usePhotoLibraryView } from '../../use-photo-library-view'
 import { Masonry } from './Masonry'
 import { usePhotoLibraryStore } from './photo-library'
-import { PhotoExifDetailsModal } from './PhotoExifDetailsModal'
-import { PhotoTagEditorModal } from './PhotoTagEditorModal'
-import type { DeleteAssetOptions } from './types'
+import { PhotoCard } from './PhotoCard'
+import { PhotoLibraryToolbar } from './PhotoLibraryToolbar'
+import { PhotoSelectionBar } from './PhotoSelectionBar'
 
-type PhotoLibrarySortBy = 'uploadedAt' | 'capturedAt'
-type PhotoLibrarySortOrder = 'desc' | 'asc'
+const GRID_GUTTER = 10
 
-const SORT_BY_OPTIONS = [
-  { value: 'uploadedAt', labelKey: 'photos.library.sort.by-uploaded', Icon: Upload },
-  { value: 'capturedAt', labelKey: 'photos.library.sort.by-captured', Icon: Camera },
-] as const
-
-const SORT_ORDER_OPTIONS = [
-  { value: 'desc', labelKey: 'photos.library.sort.order-desc', Icon: ArrowDown },
-  { value: 'asc', labelKey: 'photos.library.sort.order-asc', Icon: ArrowUp },
-] as const
-
-const photoLibraryGridKeys = {
-  card: {
-    deviceUnknown: 'photos.library.card.device-unknown',
-    sizeUnknown: 'photos.library.card.size-unknown',
-    noPreview: 'photos.library.card.no-preview',
-    selected: 'photos.library.card.selected',
-    select: 'photos.library.card.select',
-  },
-  deletePrompt: {
-    title: 'photos.library.delete.title',
-    description: 'photos.library.delete.description',
-    confirm: 'photos.library.delete.confirm',
-    cancel: 'photos.library.delete.cancel',
-  },
-} as const satisfies {
-  card: Record<'deviceUnknown' | 'sizeUnknown' | 'noPreview' | 'selected' | 'select', I18nKeys>
-  deletePrompt: Record<'title' | 'description' | 'confirm' | 'cancel', I18nKeys>
-}
-
-function parseDate(value?: string | number | null) {
-  if (!value) {
-    return 0
-  }
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : 0
-  }
-  const timestamp = Date.parse(value)
-  return Number.isNaN(timestamp) ? 0 : timestamp
-}
-
-function getSortTimestamp(asset: PhotoAssetListItem, sortBy: PhotoLibrarySortBy) {
-  if (sortBy === 'capturedAt') {
-    return parseDate(asset.manifest?.data?.dateTaken) || parseDate(asset.manifest?.data?.exif?.DateTimeOriginal)
-  }
-  return parseDate(asset.createdAt)
-}
-
-function PhotoGridItem({
-  asset,
-  isSelected,
-  onToggleSelect,
-  onOpenAsset,
-  onDeleteAsset,
-  onEditTags,
-  isDeleting,
-}: {
-  asset: PhotoAssetListItem
-  isSelected: boolean
-  onToggleSelect: (id: string) => void
-  onOpenAsset: (asset: PhotoAssetListItem) => void
-  onDeleteAsset: (asset: PhotoAssetListItem, options?: DeleteAssetOptions) => Promise<void> | void
-  onEditTags: (asset: PhotoAssetListItem) => void
-  isDeleting?: boolean
-}) {
-  const { t, i18n } = useTranslation()
-  const locale = i18n.language ?? i18n.resolvedLanguage ?? 'en'
-  const manifest = asset.manifest?.data
-  const previewUrl = manifest?.thumbnailUrl ?? manifest?.originalUrl ?? asset.publicUrl
-  const deviceLabel = manifest?.exif?.Model || manifest?.exif?.Make || t(photoLibraryGridKeys.card.deviceUnknown)
-  const updatedAtLabel = new Date(asset.updatedAt).toLocaleString(locale)
-  const fileSizeLabel
-    = asset.size !== null && asset.size !== undefined
-      ? `${(asset.size / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 2 })} MB`
-      : manifest?.size
-        ? `${(manifest.size / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 2 })} MB`
-        : t(photoLibraryGridKeys.card.sizeUnknown)
-  const assetLabel = manifest?.title ?? manifest?.id ?? asset.photoId
-
-  const handleDelete = () => {
-    let deleteFromStorage = false
-
-    Prompt.prompt({
-      title: t(photoLibraryGridKeys.deletePrompt.title),
-      description: t(photoLibraryGridKeys.deletePrompt.description, { name: assetLabel }),
-      variant: 'danger',
-      onConfirmText: t(photoLibraryGridKeys.deletePrompt.confirm),
-      onCancelText: t(photoLibraryGridKeys.deletePrompt.cancel),
-      content: (
-        <DeleteFromStorageOption
-          onChange={(checked) => {
-            deleteFromStorage = checked
-          }}
-        />
-      ),
-      onConfirm: () => Promise.resolve(onDeleteAsset(asset, { deleteFromStorage })),
-    })
-  }
-  const handleViewExif = () => {
-    if (!manifest) {
-      return
-    }
-
-    Modal.present(PhotoExifDetailsModal, {
-      manifest,
-    })
-  }
-
-  return (
-    <div
-      className={clsxm(
-        'relative group overflow-hidden bg-background-secondary/40 transition-all duration-200',
-        isSelected && 'ring-2 ring-accent/80',
-      )}
-    >
-      {previewUrl ? (
-        <div
-          className="relative w-full"
-          style={manifest?.aspectRatio ? { aspectRatio: manifest.aspectRatio } : undefined}
-        >
-          {manifest?.thumbHash && <Thumbhash thumbHash={manifest.thumbHash} className="absolute inset-0" />}
-          <img
-            src={previewUrl}
-            alt={manifest?.id ?? asset.photoId}
-            className="absolute inset-0 h-full w-full object-cover"
-            loading="lazy"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none'
-            }}
-          />
-        </div>
-      ) : (
-        <div
-          className="relative w-full"
-          style={manifest?.aspectRatio ? { aspectRatio: manifest.aspectRatio } : undefined}
-        >
-          {manifest?.thumbHash ? (
-            <Thumbhash thumbHash={manifest.thumbHash} className="absolute inset-0" />
-          ) : (
-            <div className="bg-background-secondary/80 text-text-tertiary flex h-48 w-full items-center justify-center">
-              {t(photoLibraryGridKeys.card.noPreview)}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div
-        role="button"
-        onClick={() => onToggleSelect(asset.id)}
-        className="bg-background/5 absolute inset-0 flex flex-col justify-between opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100"
-      >
-        <div className="flex items-start justify-between p-3 text-xs text-white">
-          <div className="max-w-[70%] truncate font-medium">{manifest?.title ?? manifest?.id ?? asset.photoId}</div>
-          <div
-            className={clsxm(
-              'inline-flex items-center rounded-full border border-white/30 bg-black/40 px-2 py-1 text-[10px] uppercase tracking-wide text-white transition-colors',
-              isSelected ? 'bg-accent text-white' : 'hover:bg-white/10',
-            )}
-          >
-            {isSelected ? <Check className="mr-1 h-3 w-3" /> : <Square className="mr-1 h-3 w-3" />}
-            <span>{isSelected ? t(photoLibraryGridKeys.card.selected) : t(photoLibraryGridKeys.card.select)}</span>
-          </div>
-        </div>
-
-        <div className="flex items-end justify-between gap-3 p-3">
-          <div className="flex flex-col gap-1.5 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[10px] text-white/80">
-              <Camera className="h-3 w-3 shrink-0 text-white/60" />
-              <span className="truncate">{deviceLabel}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] text-white/80">
-              <Clock className="h-3 w-3 shrink-0 text-white/60" />
-              <span className="truncate">{updatedAtLabel}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] text-white/80">
-              <HardDrive className="h-3 w-3 shrink-0 text-white/60" />
-              <span className="truncate">{fileSizeLabel}</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0" onClick={stopPropagation} tabIndex={-1}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="bg-black/40 text-white hover:bg-black/60 h-7 px-2.5"
-              onClick={() => onOpenAsset(asset)}
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="bg-black/40 text-white hover:bg-black/60 h-7 px-2.5"
-                >
-                  <MoreHorizontal className="h-3.5 w-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-[140px]">
-                <DropdownMenuItem icon={<Tags className="size-4" />} onSelect={() => onEditTags(asset)}>
-                  {t('photos.library.card.edit-tags')}
-                </DropdownMenuItem>
-                <DropdownMenuItem icon={<Info className="size-4" />} disabled={!manifest} onSelect={handleViewExif}>
-                  {t('photos.library.card.view-exif')}
-                </DropdownMenuItem>
-                <div className="h-[0.5px] bg-border my-1" />
-                <DropdownMenuItem
-                  icon={<Trash2 className="size-4" />}
-                  disabled={isDeleting}
-                  onSelect={handleDelete}
-                  className="text-red focus:text-red focus:bg-red/10"
-                >
-                  {t('photos.library.card.delete')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
+/** Library grid (4 columns, 3 with the sheet open): chips, error notice (D6), badges, click opens the photo sheet. */
 export function PhotoLibraryGrid() {
   const { t } = useTranslation()
   const viewport = useAtomValue(viewportAtom)
-  const columnWidth = viewport.sm ? 320 : 160
-  const [sortBy, setSortBy] = useState<PhotoLibrarySortBy>('uploadedAt')
-  const [sortOrder, setSortOrder] = useState<PhotoLibrarySortOrder>('desc')
+  const { view, openPhotoId, importOpen, patch } = usePhotoLibraryView()
+  const newPhotoIds = useNewPhotoIds()
+  const conflictsQuery = usePhotoSyncConflictsQuery()
 
-  const { assets, isLoading, selectedIds, toggleSelect, openAsset, deleteAsset, availableTags, isDeleting }
+  const { assets, isLoading, loadError, isRefetching, selectedIds, toggleSelect, refetchAssets, availableTags }
     = usePhotoLibraryStore(
       useShallow(state => ({
         assets: state.assets,
         isLoading: state.isLoading,
+        loadError: state.loadError,
+        isRefetching: state.isRefetching,
         selectedIds: state.selectedIds,
         toggleSelect: state.toggleSelect,
-        openAsset: state.openAsset,
-        deleteAsset: state.deleteAsset,
-        isDeleting: state.isDeleting,
+        refetchAssets: state.refetchAssets,
         availableTags: state.availableTags,
       })),
     )
-  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
-  const handleEditTags = useCallback(
-    (asset: PhotoAssetListItem) => {
-      Modal.present(PhotoTagEditorModal, {
-        assets: [asset],
-        availableTags,
-      })
-    },
-    [availableTags],
-  )
 
-  const sortedAssets = useMemo(() => {
-    if (!assets) {
-      return
-    }
-    return assets.toSorted((a, b) => {
-      const diff = getSortTimestamp(b, sortBy) - getSortTimestamp(a, sortBy)
-      return sortOrder === 'desc' ? diff : -diff
-    })
-  }, [assets, sortBy, sortOrder])
+  const conflictTypes = useMemo(
+    () => new Map((conflictsQuery.data ?? []).map(conflict => [conflict.id, conflict.payload?.type ?? null])),
+    [conflictsQuery.data],
+  )
+  const allAssets = useMemo(() => assets ?? [], [assets])
+  const visibleAssets = useMemo(() => filterAndSortAssets(allAssets, view), [allAssets, view])
+  const cameras = useMemo(() => collectCameraNames(allAssets), [allAssets])
+  const attentionCount = useMemo(() => allAssets.filter(asset => asset.syncStatus === 'conflict').length, [allAssets])
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+  const sheetOpen = Boolean(openPhotoId) || importOpen
+  const columnCount = viewport.lg ? (sheetOpen ? 3 : 4) : viewport.sm ? 3 : 2
+
+  const openAsset = (asset: PhotoAssetListItem) => patch({ photo: asset.id, sheet: null })
+  const hasFilters = view.attention || Boolean(view.tag) || Boolean(view.camera)
 
   let content: ReactNode
-
   if (isLoading) {
     content = (
-      <div className="columns-1 gap-4 sm:columns-2 lg:columns-3">
-        {Array.from({ length: 6 }, (_, i) => `photo-skeleton-${i + 1}`).map(key => (
-          <div key={key} className="mb-4 break-inside-avoid">
-            <div className="bg-fill/30 h-48 w-full animate-pulse rounded-xl" />
-          </div>
+      <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>
+        {Array.from({ length: columnCount * 2 }, (_, i) => `photo-skeleton-${i}`).map(key => (
+          <div key={key} className="bg-fill/40 aspect-[5/4] animate-pulse rounded-lg" />
         ))}
       </div>
     )
   }
-  else if (!sortedAssets || sortedAssets.length === 0) {
+  else if (loadError) {
     content = (
-      <LinearBorderPanel className="bg-background-tertiary relative overflow-hidden p-4 sm:p-8 text-center">
-        <p className="text-text text-sm sm:text-base font-semibold">{t('photos.library.empty.title')}</p>
-        <p className="text-text-tertiary mt-2 text-xs sm:text-sm">{t('photos.library.empty.description')}</p>
-      </LinearBorderPanel>
+      <Notice tone="bad" title={t('photos.list.error')} onRetry={refetchAssets} retrying={isRefetching}>
+        {getRequestErrorMessage(loadError)}
+      </Notice>
+    )
+  }
+  else if (allAssets.length === 0) {
+    content = <Panel title={t('photos.library.empty.title')} description={t('photos.library.empty.description')} />
+  }
+  else if (visibleAssets.length === 0) {
+    content = (
+      <Panel
+        title={
+          view.attention && !view.tag && !view.camera ? t('photos.list.attention-empty') : t('photos.list.no-match')
+        }
+        actions={
+          hasFilters ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => patch({ filter: null, tag: null, camera: null })}
+            >
+              {t('photos.list.clear-filters')}
+            </Button>
+          ) : null
+        }
+      />
     )
   }
   else {
     content = (
-      <div className="lg:mx-[calc(calc((3rem+100vw)-(var(--container-7xl)))*-1/2)] -mx-2 lg:mt-0 mt-12 p-1">
-        <Masonry
-          items={sortedAssets}
-          columnGutter={8}
-          columnWidth={columnWidth}
-          itemKey={asset => asset.id}
-          render={({ data }) => (
-            <PhotoGridItem
-              asset={data}
-              isSelected={selectedSet.has(data.id)}
-              onToggleSelect={toggleSelect}
-              onOpenAsset={openAsset}
-              onDeleteAsset={deleteAsset}
-              onEditTags={handleEditTags}
-              isDeleting={isDeleting}
-            />
-          )}
-        />
-      </div>
+      <Masonry
+        key={columnCount}
+        items={visibleAssets}
+        columnCount={columnCount}
+        columnGutter={GRID_GUTTER}
+        rowGutter={GRID_GUTTER}
+        itemKey={asset => asset.id}
+        render={({ data }) => (
+          <PhotoCard
+            asset={data}
+            badge={derivePhotoBadge({
+              syncStatus: data.syncStatus,
+              conflictType: conflictTypes.get(data.id),
+              isNew: newPhotoIds.has(data.photoId),
+            })}
+            isSelected={selectedSet.has(data.id)}
+            isOpen={data.id === openPhotoId}
+            selectionMode={selectedIds.length > 0}
+            onOpen={openAsset}
+            onToggleSelect={toggleSelect}
+          />
+        )}
+      />
     )
   }
 
-  const currentSortBy = SORT_BY_OPTIONS.find(option => option.value === sortBy) ?? SORT_BY_OPTIONS[0]
-  const currentSortOrder = SORT_ORDER_OPTIONS.find(option => option.value === sortOrder) ?? SORT_ORDER_OPTIONS[0]
-
   return (
-    <div className="space-y-3 relative">
-      <div className="flex flex-wrap items-center justify-end gap-2 text-xs absolute lg:translate-y-[-50px] -translate-y-10 -translate-x-2 lg:translate-x-0 lg:right-30">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="hover:bg-background-secondary/70 flex items-center gap-1.5 rounded-full border px-3 h-8 text-text"
-            >
-              <currentSortBy.Icon className="size-4" />
-              <span className="font-medium">{t(currentSortBy.labelKey)}</span>
-              <ChevronDown className="h-3 w-3 text-text-tertiary" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[180px]">
-            {SORT_BY_OPTIONS.map(option => (
-              <DropdownMenuItem
-                key={option.value}
-                active={option.value === sortBy}
-                icon={<option.Icon className="size-4" />}
-                onSelect={() => setSortBy(option.value)}
-              >
-                {t(option.labelKey)}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="hover:bg-background-secondary/70 flex items-center gap-1.5 rounded-full border px-3 h-8 text-text"
-            >
-              <currentSortOrder.Icon className="size-4" />
-              <span className="font-medium">{t(currentSortOrder.labelKey)}</span>
-              <ChevronDown className="h-3 w-3 text-text-tertiary" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-[180px]">
-            {SORT_ORDER_OPTIONS.map(option => (
-              <DropdownMenuItem
-                key={option.value}
-                active={option.value === sortOrder}
-                icon={<option.Icon className="size-4" />}
-                onSelect={() => setSortOrder(option.value)}
-              >
-                {t(option.labelKey)}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
+    <div className="space-y-3.5">
+      <PhotoLibraryToolbar
+        view={view}
+        totalCount={allAssets.length}
+        attentionCount={attentionCount}
+        tags={availableTags}
+        cameras={cameras}
+        onChange={patch}
+      />
+      <PhotoSelectionBar visibleAssets={visibleAssets} />
       {content}
     </div>
   )

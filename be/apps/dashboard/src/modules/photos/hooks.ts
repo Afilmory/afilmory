@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { UploadPhotoAssetsOptions } from './api'
 import {
   deletePhotoAssets,
   getPhotoAssetSummary,
@@ -8,9 +7,9 @@ import {
   getPhotoUsageOverview,
   listPhotoAssets,
   listPhotoSyncConflicts,
+  listPhotoSyncRuns,
   resolvePhotoSyncConflict,
   updatePhotoAssetTags,
-  uploadPhotoAssets,
 } from './api'
 import type { PhotoAssetListItem, PhotoSyncResolution } from './types'
 
@@ -18,6 +17,7 @@ export const PHOTO_ASSET_SUMMARY_QUERY_KEY = ['photo-assets', 'summary'] as cons
 export const PHOTO_ASSET_LIST_QUERY_KEY = ['photo-assets', 'list'] as const
 export const PHOTO_SYNC_CONFLICTS_QUERY_KEY = ['photo-sync', 'conflicts'] as const
 export const PHOTO_SYNC_STATUS_QUERY_KEY = ['photo-sync', 'status'] as const
+export const PHOTO_SYNC_RUNS_QUERY_KEY = ['photo-sync', 'runs'] as const
 export const PHOTO_USAGE_OVERVIEW_QUERY_KEY = ['photo-usage', 'overview'] as const
 
 export function usePhotoAssetSummaryQuery() {
@@ -31,6 +31,14 @@ export function usePhotoSyncStatusQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: PHOTO_SYNC_STATUS_QUERY_KEY,
     queryFn: getPhotoSyncStatus,
+    enabled: options?.enabled ?? true,
+  })
+}
+
+export function usePhotoSyncRunsQuery(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: PHOTO_SYNC_RUNS_QUERY_KEY,
+    queryFn: listPhotoSyncRuns,
     enabled: options?.enabled ?? true,
   })
 }
@@ -51,7 +59,7 @@ export function usePhotoSyncConflictsQuery(options?: { enabled?: boolean }) {
   })
 }
 
-export function usePhotoUsageOverviewQuery(options?: { enabled?: boolean; limit?: number }) {
+export function usePhotoUsageOverviewQuery(options?: { enabled?: boolean, limit?: number }) {
   return useQuery({
     queryKey: [...PHOTO_USAGE_OVERVIEW_QUERY_KEY, options?.limit] as const,
     queryFn: () => getPhotoUsageOverview({ limit: options?.limit }),
@@ -63,7 +71,7 @@ export function useDeletePhotoAssetsMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (variables: { ids: string[]; deleteFromStorage?: boolean }) => {
+    mutationFn: async (variables: { ids: string[], deleteFromStorage?: boolean }) => {
       await deletePhotoAssets(variables.ids, {
         deleteFromStorage: variables.deleteFromStorage,
       })
@@ -78,47 +86,11 @@ export function useDeletePhotoAssetsMutation() {
       })
       // Optimistically remove deleted ids from cache if available
       queryClient.setQueryData<PhotoAssetListItem[] | undefined>(PHOTO_ASSET_LIST_QUERY_KEY, (previous) => {
-        if (!previous) return previous
+        if (!previous) {
+          return previous
+        }
         const idSet = new Set(ids)
-        return previous.filter((item) => !idSet.has(item.id))
-      })
-    },
-  })
-}
-
-export function useUploadPhotoAssetsMutation() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({
-      files,
-      directory,
-      signal,
-      onProgress,
-      timeoutMs,
-      onServerEvent,
-    }: {
-      files: File[]
-      directory?: string | null
-      signal?: AbortSignal
-      onProgress?: UploadPhotoAssetsOptions['onProgress']
-      timeoutMs?: UploadPhotoAssetsOptions['timeoutMs']
-      onServerEvent?: UploadPhotoAssetsOptions['onServerEvent']
-    }) => {
-      return await uploadPhotoAssets(files, {
-        directory: directory ?? undefined,
-        signal,
-        onProgress,
-        timeoutMs,
-        onServerEvent,
-      })
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: PHOTO_ASSET_LIST_QUERY_KEY,
-      })
-      void queryClient.invalidateQueries({
-        queryKey: PHOTO_ASSET_SUMMARY_QUERY_KEY,
+        return previous.filter(item => !idSet.has(item.id))
       })
     },
   })
@@ -128,16 +100,17 @@ export function useResolvePhotoSyncConflictMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (variables: { id: string; strategy: PhotoSyncResolution; dryRun?: boolean }) => {
+    mutationFn: async (variables: { id: string, strategy: PhotoSyncResolution, dryRun?: boolean }) => {
       return await resolvePhotoSyncConflict(variables.id, {
         strategy: variables.strategy,
         dryRun: variables.dryRun,
       })
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: PHOTO_SYNC_CONFLICTS_QUERY_KEY,
-      })
+      // A resolve can delete the photo (prefer-storage on a missing file) or rewrite its manifest.
+      void queryClient.invalidateQueries({ queryKey: PHOTO_SYNC_CONFLICTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: PHOTO_ASSET_LIST_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: PHOTO_ASSET_SUMMARY_QUERY_KEY })
     },
   })
 }
@@ -146,13 +119,15 @@ export function useUpdatePhotoTagsMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (variables: { id: string; tags: string[] }) => {
+    mutationFn: async (variables: { id: string, tags: string[] }) => {
       return await updatePhotoAssetTags(variables.id, variables.tags)
     },
     onSuccess: (asset) => {
       queryClient.setQueryData<PhotoAssetListItem[] | undefined>(PHOTO_ASSET_LIST_QUERY_KEY, (previous) => {
-        if (!previous) return previous
-        return previous.map((item) => (item.id === asset.id ? asset : item))
+        if (!previous) {
+          return previous
+        }
+        return previous.map(item => (item.id === asset.id ? asset : item))
       })
     },
   })

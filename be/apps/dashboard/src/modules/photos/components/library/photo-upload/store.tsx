@@ -4,7 +4,6 @@ import type { StoreApi } from 'zustand'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import type { PhotoUploadRequestOptions } from '../upload.types'
 import type { PhotoUploadAction } from './action'
 import { PhotoUploadActionImpl } from './action'
 import { clearActivePhotoUploadStoreIfMatches, setActivePhotoUploadStore } from './active-store'
@@ -20,7 +19,6 @@ export type PhotoUploadStore = StoreApi<PhotoUploadStoreState>
 type PhotoUploadStoreParams = {
   files: File[]
   availableTags: string[]
-  onUpload: (files: FileList, options: PhotoUploadRequestOptions) => void | Promise<void>
   onClose: () => void
 }
 
@@ -29,35 +27,21 @@ const PhotoUploadStoreContext = createContext<PhotoUploadStore | null>(null)
 // eslint-disable-next-line react-refresh/only-export-components
 export function createPhotoUploadStore(params: PhotoUploadStoreParams): PhotoUploadStore {
   const previewCache: PreviewCache = new Map()
-
   return createStore<PhotoUploadStoreState>((set, get) => ({
-    ...createInitialPhotoUploadState({
-      files: params.files,
-      availableTags: params.availableTags,
-      previewCache,
-    }),
-    ...new PhotoUploadActionImpl(set, get, {
-      previewCache,
-      onUpload: params.onUpload,
-      onClose: params.onClose,
-    }),
+    ...createInitialPhotoUploadState({ files: params.files, availableTags: params.availableTags, previewCache }),
+    ...new PhotoUploadActionImpl(set, get, { previewCache, onClose: params.onClose }),
   }))
-}
-
-type PhotoUploadStoreProviderProps = PhotoUploadStoreParams & {
-  children: ReactNode
 }
 
 export function PhotoUploadStoreProvider({
   children,
   files,
   availableTags,
-  onUpload,
   onClose,
-}: PhotoUploadStoreProviderProps) {
+}: PhotoUploadStoreParams & { children: ReactNode }) {
   const store = useMemo(
-    () => createPhotoUploadStore({ files, availableTags, onUpload, onClose }),
-    [files, availableTags, onUpload, onClose],
+    () => createPhotoUploadStore({ files, availableTags, onClose }),
+    [files, availableTags, onClose],
   )
 
   useEffect(() => {

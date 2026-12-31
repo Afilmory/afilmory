@@ -7,6 +7,7 @@ import { viewportAtom } from '~/atoms/viewport'
 import { ShellTopBar } from '~/components/common/ShellTopBar'
 import { Sidebar } from '~/components/common/Sidebar'
 import { SidebarDrawer } from '~/components/common/SidebarDrawer'
+import { PhotoTasksTray } from '~/modules/photos/components/tray/PhotoTasksTray'
 
 Object.entries(import.meta.glob('./**/*.tsx', { eager: false })).forEach(([_, importer]) => {
   importer()
@@ -34,6 +35,7 @@ export function Component() {
       </div>
 
       {isWide ? null : <SidebarDrawer open={drawerOpen} onClose={closeDrawer} />}
+      <PhotoTasksTray />
     </div>
   )
 }

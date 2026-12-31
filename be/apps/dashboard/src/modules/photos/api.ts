@@ -12,6 +12,7 @@ import type {
   PhotoSyncProgressEvent,
   PhotoSyncResolution,
   PhotoSyncResult,
+  PhotoSyncRunRecord,
   PhotoSyncStatus,
   RunPhotoSyncPayload,
 } from './types'
@@ -37,7 +38,8 @@ function parseRawPayload(raw: string | null | undefined): unknown | null {
   }
   try {
     return JSON.parse(trimmed)
-  } catch {
+  }
+  catch {
     return trimmed
   }
 }
@@ -51,8 +53,8 @@ type ServerErrorInfo = {
 const extractErrorInfoFromPayload = (payload: unknown): ServerErrorInfo => {
   const message = normalizeServerMessage(payload)
   const codeValue = typeof payload === 'object' && payload ? (payload as { code?: unknown }).code : null
-  const code =
-    typeof codeValue === 'number' && Number.isFinite(codeValue)
+  const code
+    = typeof codeValue === 'number' && Number.isFinite(codeValue)
       ? codeValue
       : typeof codeValue === 'string'
         ? Number.parseInt(codeValue, 10)
@@ -73,7 +75,8 @@ async function readResponseErrorInfo(response: Response): Promise<ServerErrorInf
   try {
     const text = await response.text()
     return extractErrorInfoFromRaw(text)
-  } catch {
+  }
+  catch {
     return { message: null, code: null, raw: null }
   }
 }
@@ -91,13 +94,13 @@ const createApiError = (
   statusCode?: number
   code?: number
   data?: unknown
-  response?: { status?: number; _data?: unknown }
+  response?: { status?: number, _data?: unknown }
 } => {
   const error = new Error(info.message ?? fallback) as Error & {
     statusCode?: number
     code?: number
     data?: unknown
-    response?: { status?: number; _data?: unknown }
+    response?: { status?: number, _data?: unknown }
   }
   if (typeof status === 'number' && Number.isFinite(status)) {
     error.statusCode = status
@@ -147,7 +150,7 @@ export async function runPhotoSync(
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        accept: 'text/event-stream',
+        'accept': 'text/event-stream',
       },
       credentials: 'include',
       body: JSON.stringify({ dryRun: payload.dryRun ?? false }),
@@ -217,14 +220,16 @@ export async function runPhotoSync(
         const payloadCode = (event.payload as { code?: unknown }).code
         if (typeof payloadCode === 'number' && Number.isFinite(payloadCode)) {
           lastErrorCode = payloadCode
-        } else if (typeof payloadCode === 'string') {
+        }
+        else if (typeof payloadCode === 'string') {
           const parsed = Number.parseInt(payloadCode, 10)
           if (!Number.isNaN(parsed)) {
             lastErrorCode = parsed
           }
         }
       }
-    } catch (error) {
+    }
+    catch (error) {
       console.error('Failed to parse sync progress event', error)
     }
   }
@@ -251,7 +256,8 @@ export async function runPhotoSync(
       stageEvent(buffer)
       buffer = ''
     }
-  } finally {
+  }
+  finally {
     reader.releaseLock()
   }
 
@@ -273,7 +279,7 @@ export async function listPhotoSyncConflicts(): Promise<PhotoSyncConflict[]> {
 
 export async function resolvePhotoSyncConflict(
   id: string,
-  payload: { strategy: PhotoSyncResolution; dryRun?: boolean },
+  payload: { strategy: PhotoSyncResolution, dryRun?: boolean },
 ): Promise<PhotoSyncAction> {
   const result = await coreApi<PhotoSyncAction>(`/data-sync/conflicts/${id}/resolve`, {
     method: 'POST',
@@ -411,7 +417,9 @@ export async function uploadPhotoAssets(
     let completed = false
 
     const settle = (resolver: () => void, rejecter?: (error: Error) => void, error?: Error) => {
-      if (settled) return
+      if (settled) {
+        return
+      }
       settled = true
       cleanup()
       if (error && rejecter) {
@@ -469,10 +477,7 @@ export async function uploadPhotoAssets(
         const event = camelCaseKeys<PhotoSyncProgressEvent>(parsed)
         options?.onServerEvent?.(event)
         if (event.type === 'error') {
-          const error = createApiError(
-            extractErrorInfoFromPayload(event.payload),
-            'Server processing failed',
-          )
+          const error = createApiError(extractErrorInfoFromPayload(event.payload), 'Server processing failed')
           settle(() => {}, reject, error)
           xhr.abort()
           return
@@ -480,7 +485,8 @@ export async function uploadPhotoAssets(
         if (event.type === 'complete') {
           completed = true
         }
-      } catch (error) {
+      }
+      catch (error) {
         console.error('Failed to parse upload progress event', error)
       }
     }
@@ -530,25 +536,14 @@ export async function uploadPhotoAssets(
         return
       }
 
-      const fallbackMessage =
-        xhr.status >= 200 && xhr.status < 300 ? 'Upload response incomplete' : `Upload failed: ${xhr.status}`
+      const fallbackMessage
+        = xhr.status >= 200 && xhr.status < 300 ? 'Upload response incomplete' : `Upload failed: ${xhr.status}`
       const errorInfo = extractErrorInfoFromXhr(xhr)
       settle(() => {}, reject, createApiError(errorInfo, fallbackMessage, xhr.status || undefined))
     }
 
     xhr.send(formData)
   })
-}
-
-export async function getPhotoStorageUrl(storageKey: string): Promise<string> {
-  const result = await coreApi<{ url: string }>('/photos/storage-url', {
-    method: 'GET',
-    query: { key: storageKey },
-  })
-
-  const data = camelCaseKeys<{ url: string }>(result)
-
-  return data.url
 }
 
 export async function getPhotoUsageOverview(options?: { limit?: number }): Promise<BillingUsageOverview> {
@@ -564,4 +559,10 @@ export async function getPhotoUsageOverview(options?: { limit?: number }): Promi
 export async function getPhotoSyncStatus(): Promise<PhotoSyncStatus> {
   const status = await coreApi<PhotoSyncStatus>('/data-sync/status')
   return camelCaseKeys<PhotoSyncStatus>(status)
+}
+
+/** Latest live and preview runs of the storage import (photo_sync_run), newest first. */
+export async function listPhotoSyncRuns(): Promise<PhotoSyncRunRecord[]> {
+  const runs = await coreApi<PhotoSyncRunRecord[]>('/data-sync/runs')
+  return camelCaseKeys<PhotoSyncRunRecord[]>(runs)
 }

@@ -1,56 +1,43 @@
+import { clsxm } from '@afilmory/utils'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
 
 import { SideSheet } from '~/components/ui-kit/SideSheet'
 
+import { usePhotoLibraryView } from '../use-photo-library-view'
 import { PhotoLibraryProvider } from './library/photo-library'
+import { PhotoSheet } from './library/photo-sheet/PhotoSheet'
 import { PhotoLibraryDropUpload } from './library/PhotoLibraryDropUpload'
 import { PhotoLibraryGrid } from './library/PhotoLibraryGrid'
 import { PhotoPageScaffold } from './PhotoPageScaffold'
-import { PhotoSyncTab } from './tabs/PhotoSyncTab'
+import { PhotoImportSheet } from './sync/PhotoImportSheet'
 
-/** Search param value that opens the import sheet: /photos?sheet=import. */
-export const PHOTO_IMPORT_SHEET = 'import'
-
-/** /photos: the library grid; "Import from storage" opens the storage sync in a side sheet (?sheet=import). */
+/** /photos: library grid with filters; ?photo=<id> opens the photo sheet, ?sheet=import the import sheet. */
 export function PhotoPage() {
   const { t } = useTranslation()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const importOpen = searchParams.get('sheet') === PHOTO_IMPORT_SHEET
-
-  const setImportOpen = useCallback(
-    (open: boolean) => {
-      setSearchParams((previous) => {
-        const next = new URLSearchParams(previous)
-        if (open) {
-          next.set('sheet', PHOTO_IMPORT_SHEET)
-        }
-        else {
-          next.delete('sheet')
-        }
-        return next
-      })
-    },
-    [setSearchParams],
-  )
-  const openImport = useCallback(() => setImportOpen(true), [setImportOpen])
-  const closeImport = useCallback(() => setImportOpen(false), [setImportOpen])
+  const { importOpen, openPhotoId, patch } = usePhotoLibraryView()
+  const sheetOpen = importOpen || Boolean(openPhotoId)
+  const openImport = useCallback(() => patch({ sheet: 'import', photo: null }), [patch])
+  const closeImport = useCallback(() => patch({ sheet: null }), [patch])
 
   return (
-    <PhotoLibraryProvider isActive>
-      <PhotoPageScaffold onOpenImport={openImport}>
-        <PhotoLibraryDropUpload />
-        <PhotoLibraryGrid />
-        <SideSheet
-          open={importOpen}
-          onClose={closeImport}
-          ariaLabel={t('photos.import.title')}
-          header={<h2 className="text-text text-base font-semibold">{t('photos.import.title')}</h2>}
-        >
-          <PhotoSyncTab />
-        </SideSheet>
-      </PhotoPageScaffold>
+    <PhotoLibraryProvider>
+      {/* A 420px sheet covers the right side: the page narrows beside it (sidebar 240 + sheet 420 + gutters 60). */}
+      <div className={clsxm('transition-[max-width] duration-300', sheetOpen && 'lg:max-w-[calc(100vw-720px)]')}>
+        <PhotoPageScaffold onOpenImport={openImport}>
+          <PhotoLibraryDropUpload />
+          <PhotoLibraryGrid />
+          <PhotoSheet />
+          <SideSheet
+            open={importOpen}
+            onClose={closeImport}
+            ariaLabel={t('photos.import.title')}
+            header={<h2 className="text-text text-base font-semibold">{t('photos.import.title')}</h2>}
+          >
+            {importOpen ? <PhotoImportSheet /> : null}
+          </SideSheet>
+        </PhotoPageScaffold>
+      </div>
     </PhotoLibraryProvider>
   )
 }

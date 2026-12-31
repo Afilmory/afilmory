@@ -2,12 +2,13 @@ import { Prompt } from '@afilmory/ui'
 import { toast } from 'sonner'
 import type { StoreApi } from 'zustand'
 
+import { getI18n } from '~/i18n'
 import { getRequestErrorMessage } from '~/lib/errors'
 
+import { getDeleteStorageChoice } from '../../../photo-status'
 import type { PhotoAssetListItem } from '../../../types'
 import { DeleteFromStorageOption } from '../DeleteFromStorageOption'
 import type { DeleteAssetOptions } from '../types'
-import type { PhotoUploadRequestOptions } from '../upload.types'
 import type { PhotoLibraryState } from './initialState'
 
 type StoreShape = PhotoLibraryState & PhotoLibraryAction
@@ -16,7 +17,6 @@ type Getter = () => StoreShape
 
 export type PhotoLibraryDeps = {
   requestDeleteAssets: (ids: string[], options?: DeleteAssetOptions) => Promise<void>
-  requestUploadAssets: (files: File[], options?: PhotoUploadRequestOptions) => Promise<void>
   refetchAssets: () => void
 }
 
@@ -44,124 +44,79 @@ export class PhotoLibraryActionImpl {
     this.#set({ selectedIds: [] })
   }
 
-  selectAll = (): void => {
-    this.#set((state) => {
-      if (!state.assets || state.assets.length === 0) {
-        return {}
-      }
-      return { selectedIds: state.assets.map(asset => asset.id) }
-    })
+  selectMany = (ids: string[]): void => {
+    this.#set({ selectedIds: ids })
   }
 
-  deleteAsset = (asset: PhotoAssetListItem, options?: DeleteAssetOptions): Promise<void> => {
-    if (options) {
-      return this.#performDelete([asset.id], options)
-    }
-    const assetLabel = this.#getAssetLabel(asset)
-    return this.#presentDeletePrompt(assetLabel, promptOptions => this.#performDelete([asset.id], promptOptions))
+  /** Asks first (storage option per spec D10); resolves true when the photo was deleted. */
+  deleteAsset = (asset: PhotoAssetListItem): Promise<boolean> => {
+    return this.#presentDeletePrompt([asset])
   }
 
-  deleteSelected = (): Promise<void> => {
-    const ids = this.#get().selectedIds
-    if (ids.length === 0) {
-      return Promise.resolve()
-    }
-
-    const assets = this.#get().assets ?? []
-    const selectedAssets = assets.filter(asset => ids.includes(asset.id))
-    const targetLabel
-      = selectedAssets.length === 1 ? this.#getAssetLabel(selectedAssets[0]) : `选中的 ${ids.length} 个资源`
-
-    return this.#presentDeletePrompt(targetLabel, promptOptions => this.#performDelete(ids, promptOptions))
-  }
-
-  uploadAssets = (files: FileList, options?: PhotoUploadRequestOptions): Promise<void> => {
-    return this.#performUpload(Array.from(files), options)
-  }
-
-  openAsset = async (asset: PhotoAssetListItem): Promise<void> => {
-    const photoId = asset.manifest?.data?.id ?? asset.photoId
-    if (!photoId) {
-      toast.error('打开失败', { description: '无法解析图片 ID' })
-      return
-    }
-
-    const url = `${window.location.origin}/photos/${encodeURIComponent(photoId)}`
-    window.open(url, '_blank', 'noopener,noreferrer')
+  deleteSelected = (): Promise<boolean> => {
+    const ids = new Set(this.#get().selectedIds)
+    const assets = (this.#get().assets ?? []).filter(asset => ids.has(asset.id))
+    return this.#presentDeletePrompt(assets)
   }
 
   refetchAssets = (): void => {
     this.#deps.refetchAssets()
   }
 
-  #getAssetLabel = (asset: PhotoAssetListItem): string =>
-    asset.manifest?.data?.title ?? asset.manifest?.data?.id ?? asset.photoId
-
-  #presentDeletePrompt = (
-    label: string,
-    onConfirm: (options: DeleteAssetOptions) => Promise<void> | void,
-  ): Promise<void> => {
-    let deleteFromStorage = false
+  #presentDeletePrompt = (assets: PhotoAssetListItem[]): Promise<boolean> => {
+    if (assets.length === 0) {
+      return Promise.resolve(false)
+    }
+    const { t } = getI18n()
+    const choice = getDeleteStorageChoice(assets.map(asset => asset.storageProvider))
+    let deleteFromStorage = choice.defaultDeleteFromStorage
+    const name = assets[0].manifest?.data?.title || assets[0].manifest?.data?.id || assets[0].photoId
 
     return new Promise((resolve) => {
       Prompt.prompt({
-        title: '确认删除该资源？',
-        description: `删除后将无法恢复，是否继续删除「${label}」？如需同时删除远程存储文件，可勾选下方选项。`,
+        title: t('photos.delete.title', { count: assets.length }),
+        description:
+          assets.length === 1 ? t('photos.delete.description-one', { name }) : t('photos.delete.description-many'),
         variant: 'danger',
-        onConfirmText: '删除',
-        onCancelText: '取消',
+        onConfirmText: t('photos.delete.confirm'),
+        onCancelText: t('photos.delete.cancel'),
         content: (
           <DeleteFromStorageOption
+            kind={choice.kind}
+            defaultChecked={choice.defaultDeleteFromStorage}
             onChange={(checked) => {
               deleteFromStorage = checked
             }}
           />
         ),
-        onConfirm: () => Promise.resolve(onConfirm({ deleteFromStorage })).finally(resolve),
-        onCancel: resolve,
+        onConfirm: () =>
+          this.#performDelete(
+            assets.map(asset => asset.id),
+            { deleteFromStorage: choice.kind === 'own' && deleteFromStorage },
+          ).then(resolve),
+        onCancel: () => resolve(false),
       })
     })
   }
 
-  #performDelete = async (ids: string[], options?: DeleteAssetOptions): Promise<void> => {
-    if (ids.length === 0) {
-      return
-    }
+  #performDelete = async (ids: string[], options: DeleteAssetOptions): Promise<boolean> => {
+    const { t } = getI18n()
     this.#set({ isDeleting: true })
     try {
       await this.#deps.requestDeleteAssets(ids, options)
-      toast.success(`已删除 ${ids.length} 个资源`)
+      toast.success(t('photos.delete.toast.success', { count: ids.length }))
       this.#set(state => ({
         selectedIds: state.selectedIds.filter(id => !ids.includes(id)),
       }))
       this.#deps.refetchAssets()
+      return true
     }
     catch (error) {
-      const message = getRequestErrorMessage(error, '删除失败，请稍后重试。')
-      toast.error('删除失败', { description: message })
+      toast.error(t('photos.delete.toast.error'), { description: getRequestErrorMessage(error) })
+      return false
     }
     finally {
       this.#set({ isDeleting: false })
-    }
-  }
-
-  #performUpload = async (files: File[], options?: PhotoUploadRequestOptions): Promise<void> => {
-    if (files.length === 0) {
-      return
-    }
-    this.#set({ isUploading: true })
-    try {
-      await this.#deps.requestUploadAssets(files, options)
-      toast.success(`成功上传 ${files.length} 张图片`)
-      this.#deps.refetchAssets()
-    }
-    catch (error) {
-      const message = getRequestErrorMessage(error, '上传失败，请稍后重试。')
-      toast.error('上传失败', { description: message })
-      throw error
-    }
-    finally {
-      this.#set({ isUploading: false })
     }
   }
 }

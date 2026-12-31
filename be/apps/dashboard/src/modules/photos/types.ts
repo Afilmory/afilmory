@@ -139,42 +139,6 @@ export type PhotoSyncProgressEvent
     | PhotoSyncEvent<'error', { message: string }>
     | PhotoSyncEvent<'log', PhotoSyncLogPayload>
 
-export type PhotoSyncStageStatus = 'pending' | 'running' | 'completed'
-
-export interface PhotoSyncProgressState {
-  dryRun: boolean
-  summary: PhotoSyncResultSummary
-  totals: PhotoSyncStageTotals
-  stages: Record<
-    PhotoSyncProgressStage,
-    {
-      status: PhotoSyncStageStatus
-      processed: number
-      total: number
-    }
-  >
-  startedAt: number
-  updatedAt: number
-  logs: PhotoSyncLogEntry[]
-  lastAction?: {
-    stage: PhotoSyncProgressStage
-    index: number
-    total: number
-    action: PhotoSyncAction
-  }
-  error?: string
-}
-
-export interface PhotoSyncLogEntry {
-  id: string
-  timestamp: number
-  level: PhotoSyncLogLevel
-  message: string
-  stage?: PhotoSyncProgressStage | null
-  storageKey?: string
-  details?: Record<string, unknown> | null
-}
-
 export interface PhotoAssetManifestPayload {
   version: string
   data: PhotoManifestItem
