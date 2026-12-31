@@ -54,7 +54,7 @@ export const estimateMasonryHeight = (
 ) => {
   const columns = Math.max(1, Math.floor((containerWidth + gap) / (columnWidth + gap)))
   const actualWidth = (containerWidth - gap * (columns - 1)) / columns
-  const heights = Array.from({ length: columns }).fill(0)
+  const heights = Array.from<number>({ length: columns }).fill(0)
   for (const aspect of aspects) {
     let shortest = 0
     for (let c = 1; c < columns; c++) {
