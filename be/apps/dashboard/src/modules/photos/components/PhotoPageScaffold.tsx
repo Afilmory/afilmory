@@ -1,37 +1,30 @@
+import { Button } from '@afilmory/ui'
+import { FolderInput } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MainPageLayout } from '~/components/layouts/MainPageLayout'
-import { PageTabs } from '~/components/navigation/PageTabs'
 
-import { PhotoPageActions } from './PhotoPageActions'
-import type { PhotoPageTab } from './PhotoPageTabs'
-import { TAB_ROUTE_MAP } from './PhotoPageTabs'
+import { PhotoLibraryActionBar } from './library/PhotoLibraryActionBar'
 
 type PhotoPageScaffoldProps = {
-  activeTab: PhotoPageTab
+  onOpenImport: () => void
   children: ReactNode
 }
 
-export function PhotoPageScaffold({ activeTab, children }: PhotoPageScaffoldProps) {
+export function PhotoPageScaffold({ onOpenImport, children }: PhotoPageScaffoldProps) {
   const { t } = useTranslation()
   return (
-    <MainPageLayout title={t('photos.page.title')} description={t('photos.page.description')}>
-      <PhotoPageActions activeTab={activeTab} />
+    <MainPageLayout title={t('nav.photos')} description={t('photos.page.description')}>
+      <MainPageLayout.Actions>
+        <Button type="button" variant="secondary" size="sm" onClick={onOpenImport}>
+          <FolderInput className="size-3.5" />
+          {t('photos.import.open')}
+        </Button>
+        <PhotoLibraryActionBar />
+      </MainPageLayout.Actions>
 
-      <div className="space-y-4 sm:space-y-6">
-        <PageTabs
-          activeId={activeTab}
-          items={[
-            { id: 'library', labelKey: 'photos.tabs.library', to: TAB_ROUTE_MAP.library, end: true },
-            { id: 'sync', labelKey: 'photos.tabs.sync', to: TAB_ROUTE_MAP.sync, end: true },
-            { id: 'storage', labelKey: 'photos.tabs.storage', to: TAB_ROUTE_MAP.storage, end: true },
-            { id: 'usage', labelKey: 'photos.tabs.usage', to: TAB_ROUTE_MAP.usage, end: true },
-          ]}
-        />
-
-        {children}
-      </div>
+      <div className="space-y-4 sm:space-y-6">{children}</div>
     </MainPageLayout>
   )
 }

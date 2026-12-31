@@ -1,25 +1,39 @@
 import { ScrollArea } from '@afilmory/ui'
+import { useAtomValue } from 'jotai'
+import { useCallback, useState } from 'react'
 import { Outlet } from 'react-router'
 
-import { Header } from '~/components/common/Header'
+import { viewportAtom } from '~/atoms/viewport'
+import { ShellTopBar } from '~/components/common/ShellTopBar'
+import { Sidebar } from '~/components/common/Sidebar'
+import { SidebarDrawer } from '~/components/common/SidebarDrawer'
 
 Object.entries(import.meta.glob('./**/*.tsx', { eager: false })).forEach(([_, importer]) => {
   importer()
 })
-export function Component() {
-  return (
-    <div className="flex h-screen flex-col">
-      {/* Top Navigation */}
-      <Header />
 
-      {/* Main Content Area */}
-      <main className="bg-background flex-1 overflow-hidden">
-        <ScrollArea rootClassName="h-full" viewportClassName="h-full">
-          <div className="mx-auto max-w-7xl px-3 sm:px-6 py-4 sm:py-6">
-            <Outlet />
-          </div>
-        </ScrollArea>
-      </main>
+export function Component() {
+  const { md: isWide } = useAtomValue(viewportAtom)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const openDrawer = useCallback(() => setDrawerOpen(true), [])
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
+
+  return (
+    <div className="bg-background flex h-screen">
+      {isWide ? <Sidebar className="border-fill-tertiary/50 border-r" /> : null}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        {isWide ? null : <ShellTopBar onOpenMenu={openDrawer} />}
+        <main className="min-h-0 flex-1 overflow-hidden">
+          <ScrollArea rootClassName="h-full" viewportClassName="h-full">
+            <div className="max-w-[1120px] px-4 py-4 md:px-10 md:py-7">
+              <Outlet />
+            </div>
+          </ScrollArea>
+        </main>
+      </div>
+
+      {isWide ? null : <SidebarDrawer open={drawerOpen} onClose={closeDrawer} />}
     </div>
   )
 }

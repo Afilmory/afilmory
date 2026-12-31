@@ -163,7 +163,7 @@ export function PhotoLibraryActionBar() {
             size="sm"
             disabled={isDeleting}
             onClick={deleteSelected}
-            className="flex items-center gap-1 text-rose-400 hover:text-rose-300"
+            className="flex items-center gap-1 text-red hover:text-red/80"
           >
             <Trash2 className="h-3.5 w-3.5" />
             {t(photoLibraryActionKeys.delete)}

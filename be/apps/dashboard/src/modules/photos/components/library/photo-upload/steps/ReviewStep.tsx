@@ -64,7 +64,7 @@ export function ReviewStep() {
       </div>
 
       {hasUnmatched ? (
-        <LinearBorderPanel className="border border-rose-400/40 bg-rose-500/5 px-3 py-2 text-xs text-rose-300">
+        <LinearBorderPanel className="border border-red/40 bg-red/5 px-3 py-2 text-xs text-red">
           <p>以下 MOV 文件缺少同名的图像文件，请补齐后再尝试上传：</p>
           <ul className="mt-1 space-y-1">
             {unmatchedMovFiles.map(file => (

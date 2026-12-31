@@ -14,12 +14,14 @@ import type { BillingPlanSummary } from '~/modules/billing'
 import { useTenantPlanQuery } from '~/modules/billing'
 import { PlanUsageSection } from '~/modules/billing/components/usage/PlanUsageSection'
 import { buildCheckoutSuccessUrl } from '~/modules/billing/creem-utils'
+import { usePhotoUsageOverviewQuery } from '~/modules/photos'
 import { formatBytes } from '~/modules/photos/components/library/photo-upload/utils'
+import { PhotoUsagePanel } from '~/modules/photos/components/usage/PhotoUsagePanel'
 import { PhotoPackSection } from '~/modules/storage-plans'
 
 const planI18nKeys = {
-  pageTitle: 'plan.page.title',
-  pageDescription: 'plan.page.description',
+  pageTitle: 'nav.plan',
+  pageDescription: 'page.plan.description',
   errorLoadPrefix: 'plan.error.load-prefix',
   errorUnknown: 'plan.error.unknown',
   toastCheckoutUnavailable: 'plan.toast.checkout-unavailable',
@@ -137,8 +139,22 @@ export function Component() {
           />
         )}
         <PhotoPackSection />
+        <PlanUsageHistory />
       </div>
     </MainPageLayout>
+  )
+}
+
+/** Billing usage events (was Photos › Usage); reworked into the History panel by the plan page task. */
+function PlanUsageHistory() {
+  const usageOverviewQuery = usePhotoUsageOverviewQuery({ enabled: true, limit: 100 })
+  return (
+    <PhotoUsagePanel
+      overview={usageOverviewQuery.data}
+      isLoading={usageOverviewQuery.isLoading}
+      isFetching={usageOverviewQuery.isFetching}
+      onRefresh={() => usageOverviewQuery.refetch()}
+    />
   )
 }
 

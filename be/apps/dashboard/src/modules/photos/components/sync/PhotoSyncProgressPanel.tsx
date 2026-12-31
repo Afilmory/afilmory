@@ -72,19 +72,19 @@ const photoSyncProgressKeys = {
   subtitle: Record<'error' | 'preview' | 'running', I18nKeys>
   status: Record<'error' | 'running', I18nKeys>
   stages: {
-    missing: { label: I18nKeys; description: I18nKeys }
-    orphan: { label: I18nKeys; description: I18nKeys }
-    conflicts: { label: I18nKeys; description: I18nKeys }
-    reconciliation: { label: I18nKeys; description: I18nKeys }
+    missing: { label: I18nKeys, description: I18nKeys }
+    orphan: { label: I18nKeys, description: I18nKeys }
+    conflicts: { label: I18nKeys, description: I18nKeys }
+    reconciliation: { label: I18nKeys, description: I18nKeys }
   }
   stageStatus: Record<'pending' | 'running' | 'completed', I18nKeys>
-  logs: { title: I18nKeys; recent: I18nKeys }
+  logs: { title: I18nKeys, recent: I18nKeys }
   logLevels: Record<'info' | 'success' | 'warn' | 'error', I18nKeys>
   logDetails: Record<'result' | 'manifest' | 'manifestAbsent' | 'livePhoto' | 'livePhotoAbsent' | 'error', I18nKeys>
   recent: Record<'title' | 'progress' | 'noFurther', I18nKeys>
 }
 
-const STAGE_CONFIG: Record<PhotoSyncProgressStage, { labelKey: I18nKeys; descriptionKey: I18nKeys }> = {
+const STAGE_CONFIG: Record<PhotoSyncProgressStage, { labelKey: I18nKeys, descriptionKey: I18nKeys }> = {
   'missing-in-db': {
     labelKey: photoSyncProgressKeys.stages.missing.label,
     descriptionKey: photoSyncProgressKeys.stages.missing.description,
@@ -116,22 +116,22 @@ const STATUS_LABEL: Record<PhotoSyncProgressState['stages'][PhotoSyncProgressSta
   completed: photoSyncProgressKeys.stageStatus.completed,
 }
 
-const LOG_LEVEL_CONFIG: Record<PhotoSyncLogLevel, { labelKey: I18nKeys; className: string }> = {
+const LOG_LEVEL_CONFIG: Record<PhotoSyncLogLevel, { labelKey: I18nKeys, className: string }> = {
   info: {
     labelKey: photoSyncProgressKeys.logLevels.info,
-    className: 'border border-sky-500/30 bg-sky-500/10 text-sky-200',
+    className: 'border border-accent/30 bg-accent/10 text-accent',
   },
   success: {
     labelKey: photoSyncProgressKeys.logLevels.success,
-    className: 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
+    className: 'border border-green/30 bg-green/10 text-green',
   },
   warn: {
     labelKey: photoSyncProgressKeys.logLevels.warn,
-    className: 'border border-amber-500/30 bg-amber-500/10 text-amber-200',
+    className: 'border border-orange/30 bg-orange/10 text-orange',
   },
   error: {
     labelKey: photoSyncProgressKeys.logLevels.error,
-    className: 'border border-rose-500/30 bg-rose-500/10 text-rose-200',
+    className: 'border border-red/30 bg-red/10 text-red',
   },
 }
 
@@ -154,7 +154,8 @@ const timeFormatter = new Intl.DateTimeFormat(undefined, {
 function formatLogTimestamp(timestamp: number): string {
   try {
     return timeFormatter.format(timestamp)
-  } catch {
+  }
+  catch {
     return '--:--:--'
   }
 }
@@ -205,7 +206,7 @@ export function PhotoSyncProgressPanel({ progress }: PhotoSyncProgressPanelProps
     }
   })
 
-  const summaryItems = SUMMARY_FIELDS.map((field) => ({
+  const summaryItems = SUMMARY_FIELDS.map(field => ({
     label: t(field.labelKey),
     value: progress.summary[field.key],
   }))
@@ -224,14 +225,14 @@ export function PhotoSyncProgressPanel({ progress }: PhotoSyncProgressPanelProps
         <div className="text-text-tertiary flex items-center gap-2 text-sm">
           <span className="relative inline-flex h-3 w-3">
             {!isErrored ? <span className="bg-accent/40 absolute inset-0 animate-ping rounded-full" /> : null}
-            <span className={`relative inline-flex h-3 w-3 rounded-full ${isErrored ? 'bg-rose-500' : 'bg-accent'}`} />
+            <span className={`relative inline-flex h-3 w-3 rounded-full ${isErrored ? 'bg-red' : 'bg-accent'}`} />
           </span>
           <span>{statusText}</span>
         </div>
       </div>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
-        {stageItems.map((item) => (
+        {stageItems.map(item => (
           <div key={item.stage} className="border-border/20 bg-fill/10 relative overflow-hidden rounded-lg border p-4">
             <BorderOverlay />
             <div className="flex items-center justify-between gap-4">
@@ -259,7 +260,7 @@ export function PhotoSyncProgressPanel({ progress }: PhotoSyncProgressPanelProps
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {summaryItems.map((item) => (
+        {summaryItems.map(item => (
           <div key={item.label} className="bg-background-secondary/60 border-border/20 rounded-lg border p-4">
             <p className="text-text-tertiary text-xs tracking-wide uppercase">{item.label}</p>
             <p className="text-text mt-2 text-xl font-semibold">{item.value}</p>
@@ -280,22 +281,24 @@ export function PhotoSyncProgressPanel({ progress }: PhotoSyncProgressPanelProps
             {recentLogs.map((log) => {
               const levelConfig = LOG_LEVEL_CONFIG[log.level]
               const details = (log.details ?? null) as Record<string, unknown> | null
-              const photoId = details && typeof details['photoId'] === 'string' ? (details['photoId'] as string) : null
-              const resultType =
-                details && typeof details['resultType'] === 'string' ? (details['resultType'] as string) : null
-              const error = details && typeof details['error'] === 'string' ? (details['error'] as string) : null
-              const hasExisting =
-                details && typeof details['hasExistingManifest'] === 'boolean'
-                  ? (details['hasExistingManifest'] as boolean)
+              const photoId = details && typeof details.photoId === 'string' ? (details.photoId as string) : null
+              const resultType
+                = details && typeof details.resultType === 'string' ? (details.resultType as string) : null
+              const error = details && typeof details.error === 'string' ? (details.error as string) : null
+              const hasExisting
+                = details && typeof details.hasExistingManifest === 'boolean'
+                  ? (details.hasExistingManifest as boolean)
                   : null
-              const hasLivePhotoMap =
-                details && typeof details['hasLivePhotoMap'] === 'boolean'
-                  ? (details['hasLivePhotoMap'] as boolean)
-                  : null
+              const hasLivePhotoMap
+                = details && typeof details.hasLivePhotoMap === 'boolean' ? (details.hasLivePhotoMap as boolean) : null
 
               const detailSegments: string[] = []
-              if (photoId) detailSegments.push(`ID ${photoId}`)
-              if (resultType) detailSegments.push(t(photoSyncProgressKeys.logDetails.result, { value: resultType }))
+              if (photoId) {
+                detailSegments.push(`ID ${photoId}`)
+              }
+              if (resultType) {
+                detailSegments.push(t(photoSyncProgressKeys.logDetails.result, { value: resultType }))
+              }
               if (typeof hasExisting === 'boolean') {
                 detailSegments.push(
                   hasExisting
@@ -310,7 +313,9 @@ export function PhotoSyncProgressPanel({ progress }: PhotoSyncProgressPanelProps
                     : t(photoSyncProgressKeys.logDetails.livePhotoAbsent),
                 )
               }
-              if (error) detailSegments.push(t(photoSyncProgressKeys.logDetails.error, { value: error }))
+              if (error) {
+                detailSegments.push(t(photoSyncProgressKeys.logDetails.error, { value: error }))
+              }
 
               return (
                 <div
@@ -354,9 +359,7 @@ export function PhotoSyncProgressPanel({ progress }: PhotoSyncProgressPanelProps
       ) : null}
 
       {progress.error ? (
-        <div className="mt-6 rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
-          {progress.error}
-        </div>
+        <div className="mt-6 rounded-lg border border-red/40 bg-red/10 p-4 text-sm text-red">{progress.error}</div>
       ) : null}
     </div>
   )

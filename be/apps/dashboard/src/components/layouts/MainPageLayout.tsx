@@ -1,8 +1,10 @@
 import { Spring } from '@afilmory/utils'
 import { m } from 'motion/react'
 import type { Dispatch, ReactNode, SetStateAction } from 'react'
-import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react'
+import { createContext, use, useCallback, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+
+import { PageHeader } from '~/components/ui-kit/PageHeader'
 
 type HeaderActionState = {
   disabled: boolean
@@ -18,7 +20,6 @@ type MainPageLayoutContextValue = {
   headerActionsContainer: HTMLDivElement | null
   headerActionState: HeaderActionState
   setHeaderActionState: Dispatch<SetStateAction<HeaderActionState>>
-  registerPortalPresence: (mounted: boolean) => void
 }
 
 const MainPageLayoutContext = createContext<MainPageLayoutContextValue | null>(null)
@@ -35,20 +36,16 @@ export function useMainPageLayout() {
 
 type MainPageLayoutProps = {
   title: string
-  description?: string
+  description?: ReactNode
   actions?: ReactNode
   footer?: ReactNode
   children: ReactNode
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 function MainPageLayoutBase({ title, description, actions, footer, children }: MainPageLayoutProps) {
   const [headerActionsContainer, setHeaderActionsContainer] = useState<HTMLDivElement | null>(null)
-  const [portalMountCount, setPortalMountCount] = useState(0)
   const [headerActionState, setHeaderActionState] = useState<HeaderActionState>(defaultHeaderActionState)
-
-  const registerPortalPresence = useCallback((mounted: boolean) => {
-    setPortalMountCount((count) => count + (mounted ? 1 : -1))
-  }, [])
 
   const assignActionsContainer = useCallback((node: HTMLDivElement | null) => {
     setHeaderActionsContainer(node)
@@ -59,39 +56,23 @@ function MainPageLayoutBase({ title, description, actions, footer, children }: M
       headerActionsContainer,
       headerActionState,
       setHeaderActionState,
-      registerPortalPresence,
     }),
-    [headerActionsContainer, headerActionState, registerPortalPresence],
+    [headerActionsContainer, headerActionState],
   )
-
-  const showHeaderActions = Boolean(actions) || portalMountCount > 0
 
   return (
     <MainPageLayoutContext value={contextValue}>
-      <m.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={Spring.presets.smooth}
-        className="mt-4 sm:mt-8 space-y-4 sm:space-y-6"
-      >
-        {/* Header - Sharp edges with gradient borders */}
-        <header className="relative flex flex-col gap-3 sm:gap-4 md:flex-row md:items-start md:justify-between">
-          {/* Linear gradient borders */}
-
-          <div className="relative space-y-1 sm:space-y-1.5">
-            <h1 className="text-text text-xl sm:text-2xl font-semibold">{title}</h1>
-            {description ? <p className="text-text-secondary text-xs sm:text-sm">{description}</p> : null}
-          </div>
-
-          {showHeaderActions ? (
-            <div className="flex flex-wrap items-center gap-2 md:justify-end absolute md:translate-y-0 -translate-y-1 right-0 md:relative">
+      <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={Spring.presets.smooth}>
+        <PageHeader
+          title={title}
+          description={description}
+          actions={(
+            <>
               {actions}
-              <div ref={assignActionsContainer} className="flex flex-wrap items-center gap-2" />
-            </div>
-          ) : (
-            <div ref={assignActionsContainer} className="relative hidden flex-wrap items-center gap-2 md:flex" />
+              <div ref={assignActionsContainer} className="flex items-center gap-2 empty:hidden" />
+            </>
           )}
-        </header>
+        />
 
         <section>{children}</section>
 
@@ -109,16 +90,10 @@ type MainPageLayoutActionsProps = {
   children: ReactNode
 }
 
+/** Renders its children into the page header's action group (or the narrow top bar). */
+// eslint-disable-next-line react-refresh/only-export-components
 function MainPageLayoutActions({ children }: MainPageLayoutActionsProps) {
-  const { headerActionsContainer, registerPortalPresence } = useMainPageLayout()
-
-  useEffect(() => {
-    registerPortalPresence(true)
-
-    return () => {
-      registerPortalPresence(false)
-    }
-  }, [registerPortalPresence])
+  const { headerActionsContainer } = useMainPageLayout()
 
   if (!headerActionsContainer) {
     return null

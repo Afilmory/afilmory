@@ -6,14 +6,14 @@ import { usePhotoUploadStore } from '../store'
 
 export function ProcessingStep() {
   const { processingState, processingLogs } = usePhotoUploadStore(
-    useShallow((state) => ({
+    useShallow(state => ({
       uploadEntries: state.uploadEntries,
       progress: state.totalSize === 0 ? 0 : Math.min(1, state.uploadedBytes / state.totalSize),
       processingState: state.processingState,
       processingLogs: state.processingLogs,
     })),
   )
-  const abortCurrent = usePhotoUploadStore((state) => state.abortCurrent)
+  const abortCurrent = usePhotoUploadStore(state => state.abortCurrent)
 
   return (
     <div className="space-y-4">
@@ -26,13 +26,7 @@ export function ProcessingStep() {
       </ScrollArea>
 
       <div className="flex items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={abortCurrent}
-          className="text-rose-300 hover:text-rose-200"
-        >
+        <Button type="button" variant="ghost" size="sm" onClick={abortCurrent} className="text-red hover:text-red/80">
           停止处理
         </Button>
         <Button type="button" variant="primary" size="sm" disabled isLoading>

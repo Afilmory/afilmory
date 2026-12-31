@@ -179,7 +179,7 @@ type SummaryCardProps = {
 }
 
 function SummaryCard({ label, description, value, tone, numberFormatter }: SummaryCardProps) {
-  const toneClass = tone === 'accent' ? 'text-emerald-400' : tone === 'warning' ? 'text-rose-400' : 'text-text'
+  const toneClass = tone === 'accent' ? 'text-green' : tone === 'warning' ? 'text-red' : 'text-text'
 
   return (
     <LinearBorderPanel className="bg-background-tertiary/80 p-4">
@@ -219,7 +219,7 @@ function UsageEventRow({
   const { t } = useTranslation()
   const label = getUsageEventLabel(event.eventType)
   const description = getUsageEventDescription(event.eventType)
-  const quantityClass = event.quantity >= 0 ? 'text-emerald-400' : 'text-rose-400'
+  const quantityClass = event.quantity >= 0 ? 'text-green' : 'text-red'
   const dateLabel = formatDateLabel(event.occurredAt, dateTimeFormatter)
   const relativeLabel = formatRelativeLabel(event.occurredAt, relativeTimeFormatter)
   const unitLabel

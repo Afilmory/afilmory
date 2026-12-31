@@ -42,7 +42,7 @@ export const STAGE_ORDER: PhotoSyncProgressStage[] = [
   'status-reconciliation',
 ]
 
-export const SUMMARY_FIELDS: Array<{ key: keyof PhotoSyncResultSummary; label: string }> = [
+export const SUMMARY_FIELDS: Array<{ key: keyof PhotoSyncResultSummary, label: string }> = [
   { key: 'inserted', label: '新增' },
   { key: 'updated', label: '更新' },
   { key: 'conflicts', label: '冲突' },
@@ -61,8 +61,8 @@ export const FILE_STATUS_LABEL = {
 export const FILE_STATUS_CLASS = {
   pending: 'text-text-tertiary',
   uploading: 'text-accent',
-  uploaded: 'text-sky-300',
-  processing: 'text-amber-300',
-  done: 'text-emerald-300',
-  error: 'text-rose-300',
+  uploaded: 'text-accent',
+  processing: 'text-orange',
+  done: 'text-green',
+  error: 'text-red',
 } as const

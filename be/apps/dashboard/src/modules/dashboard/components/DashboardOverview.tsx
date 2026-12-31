@@ -171,21 +171,21 @@ function formatTakenAtValue(iso: string | null, dateFormatter: Intl.DateTimeForm
 const STATUS_META = {
   synced: {
     labelKey: 'dashboard.overview.status.synced',
-    barClass: 'bg-emerald-400/80',
-    dotClass: 'bg-emerald-400/90',
-    badgeClass: 'bg-emerald-500/10 text-emerald-300',
+    barClass: 'bg-green/80',
+    dotClass: 'bg-green/90',
+    badgeClass: 'bg-green/10 text-green',
   },
   pending: {
     labelKey: 'dashboard.overview.status.pending',
-    barClass: 'bg-orange-400/80',
-    dotClass: 'bg-orange-400/90',
-    badgeClass: 'bg-orange-500/10 text-orange-300',
+    barClass: 'bg-orange/80',
+    dotClass: 'bg-orange/90',
+    badgeClass: 'bg-orange/10 text-orange',
   },
   conflict: {
     labelKey: 'dashboard.overview.status.conflict',
-    barClass: 'bg-red-500/80',
-    dotClass: 'bg-red-500/90',
-    badgeClass: 'bg-red-500/10 text-red-300',
+    barClass: 'bg-red/80',
+    dotClass: 'bg-red/90',
+    badgeClass: 'bg-red/10 text-red',
   },
 } satisfies Record<
   DashboardRecentActivityItem['syncStatus'],
@@ -443,7 +443,7 @@ export function DashboardOverview() {
               ))}
             </div>
           ) : isError ? (
-            <div className="mt-5 text-sm text-red-400">{t(overviewI18nKeys.activityError)}</div>
+            <div className="mt-5 text-sm text-red">{t(overviewI18nKeys.activityError)}</div>
           ) : (
             <ActivityList
               items={data?.recentActivity ?? []}

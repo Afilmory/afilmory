@@ -112,11 +112,11 @@ export function UploadFileList({ entries, overallProgress, onRemoveEntry }: Uplo
                   <div
                     className={
                       entry.status === 'done'
-                        ? 'bg-emerald-400 h-full rounded-full'
+                        ? 'bg-green h-full rounded-full'
                         : entry.status === 'error'
-                          ? 'bg-rose-400 h-full rounded-full'
+                          ? 'bg-red h-full rounded-full'
                           : entry.status === 'processing'
-                            ? 'bg-amber-300 h-full rounded-full'
+                            ? 'bg-orange h-full rounded-full'
                             : 'bg-accent h-full rounded-full'
                     }
                     style={{ width: `${Math.min(100, entry.progress * 100)}%` }}
@@ -132,7 +132,7 @@ export function UploadFileList({ entries, overallProgress, onRemoveEntry }: Uplo
                     type="button"
                     size="xs"
                     variant="ghost"
-                    className="text-text-tertiary hover:text-rose-300"
+                    className="text-text-tertiary hover:text-red/80"
                     aria-label="删除文件"
                     disabled={!(entry.status === 'pending' || entry.status === 'error')}
                     onClick={() => (entry.status === 'pending' || entry.status === 'error') && onRemoveEntry(entry)}

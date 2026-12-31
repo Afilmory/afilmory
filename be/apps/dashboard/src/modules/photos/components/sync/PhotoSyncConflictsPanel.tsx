@@ -83,8 +83,8 @@ const photoSyncConflictsKeys = {
   title: I18nKeys
   description: I18nKeys
   total: I18nKeys
-  selection: { selected: I18nKeys; none: I18nKeys; clear: I18nKeys }
-  strategy: { storage: I18nKeys; database: I18nKeys }
+  selection: { selected: I18nKeys, none: I18nKeys, clear: I18nKeys }
+  strategy: { storage: I18nKeys, database: I18nKeys }
   actions: {
     selectedStorage: I18nKeys
     selectedDatabase: I18nKeys
@@ -177,12 +177,15 @@ export function PhotoSyncConflictsPanel({
     }
     try {
       return dateTimeFormatter.format(new Date(value))
-    } catch {
+    }
+    catch {
       return value
     }
   }
   const sortedConflicts = useMemo(() => {
-    if (!conflicts) return []
+    if (!conflicts) {
+      return []
+    }
     return conflicts.toSorted((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
   }, [conflicts])
 
@@ -219,7 +222,7 @@ export function PhotoSyncConflictsPanel({
   }, [sortedConflicts])
 
   const selectedConflicts = useMemo(
-    () => sortedConflicts.filter((conflict) => selectedIds.has(conflict.id)),
+    () => sortedConflicts.filter(conflict => selectedIds.has(conflict.id)),
     [sortedConflicts, selectedIds],
   )
 
@@ -234,7 +237,8 @@ export function PhotoSyncConflictsPanel({
       const next = new Set(prev)
       if (checked) {
         next.add(conflictId)
-      } else {
+      }
+      else {
         next.delete(conflictId)
       }
       return next
@@ -243,8 +247,9 @@ export function PhotoSyncConflictsPanel({
 
   const toggleAllSelection = (checked: boolean) => {
     if (checked) {
-      setSelectedIds(new Set(sortedConflicts.map((conflict) => conflict.id)))
-    } else {
+      setSelectedIds(new Set(sortedConflicts.map(conflict => conflict.id)))
+    }
+    else {
       setSelectedIds(new Set())
     }
   }
@@ -254,15 +259,18 @@ export function PhotoSyncConflictsPanel({
   }
 
   const toggleExpand = (conflictId: string) => {
-    setExpandedId((prev) => (prev === conflictId ? null : conflictId))
+    setExpandedId(prev => (prev === conflictId ? null : conflictId))
   }
 
   const handleOpenStorage = async (storageKey?: string | null) => {
-    if (!storageKey || !onRequestStorageUrl) return
+    if (!storageKey || !onRequestStorageUrl) {
+      return
+    }
     try {
       const url = await onRequestStorageUrl(storageKey)
       window.open(url, '_blank', 'noopener,noreferrer')
-    } catch (error) {
+    }
+    catch (error) {
       const fallback = t(photoSyncConflictsKeys.toast.openStorageFailed)
       const message = getRequestErrorMessage(error, fallback)
       toast.error(fallback, { description: message })
@@ -298,7 +306,8 @@ export function PhotoSyncConflictsPanel({
         if (shouldClearSelection) {
           setSelectedIds(new Set())
         }
-      } catch {
+      }
+      catch {
         // Error handling handled by caller
       }
       return
@@ -335,8 +344,8 @@ export function PhotoSyncConflictsPanel({
       : t(photoSyncConflictsKeys.strategy.database)
 
   const buildBulkConfirmMessage = (strategy: PhotoSyncResolution, scope: 'all' | 'selected', count: number) => {
-    const scopeLabel =
-      scope === 'all'
+    const scopeLabel
+      = scope === 'all'
         ? t(photoSyncConflictsKeys.prompts.scopeAll)
         : t(photoSyncConflictsKeys.prompts.scopeSelected, { count })
     return t(photoSyncConflictsKeys.prompts.bulk, {
@@ -376,7 +385,9 @@ export function PhotoSyncConflictsPanel({
   }
 
   const handleResolve = async (conflict: PhotoSyncConflict, strategy: PhotoSyncResolution) => {
-    if (!onResolve) return
+    if (!onResolve) {
+      return
+    }
 
     return confirmAction(buildSingleConfirmMessage(strategy, conflict), async () => {
       await onResolve(conflict, strategy)
@@ -411,7 +422,7 @@ export function PhotoSyncConflictsPanel({
 
         {isLoading ? (
           <div className="mt-6 grid gap-3">
-            {[...Array.from({ length: 3 }).keys()].map((index) => (
+            {Array.from(Array.from({ length: 3 }).keys(), index => (
               <div key={`conflict-skeleton-${index}`} className="bg-fill/20 h-28 animate-pulse rounded-lg" />
             ))}
           </div>
@@ -422,7 +433,7 @@ export function PhotoSyncConflictsPanel({
                 <Checkbox
                   checked={allCheckboxState}
                   disabled={isProcessing || sortedConflicts.length === 0}
-                  onCheckedChange={(checked) => toggleAllSelection(Boolean(checked))}
+                  onCheckedChange={checked => toggleAllSelection(Boolean(checked))}
                 />
                 <span className="text-text-tertiary text-xs">
                   {hasSelection
@@ -507,12 +518,12 @@ export function PhotoSyncConflictsPanel({
                       <Checkbox
                         checked={isSelected}
                         disabled={isProcessing}
-                        onCheckedChange={(checked) => toggleSelection(conflict.id, Boolean(checked))}
+                        onCheckedChange={checked => toggleSelection(conflict.id, Boolean(checked))}
                       />
                       <div className="flex-1 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-400">
+                            <span className="rounded-full bg-orange/10 px-2.5 py-1 text-xs font-semibold text-orange">
                               {typeLabel}
                             </span>
                             <code className="text-text-secondary text-xs">
@@ -646,8 +657,8 @@ function ConflictManifestPreview({
   }
 
   const dimensions = manifest.width && manifest.height ? `${manifest.width} × ${manifest.height}` : t('common.unknown')
-  const sizeMB =
-    typeof manifest.size === 'number' && manifest.size > 0
+  const sizeMB
+    = typeof manifest.size === 'number' && manifest.size > 0
       ? `${(manifest.size / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 2 })} MB`
       : t('common.unknown')
   const updatedAt = manifest.lastModified

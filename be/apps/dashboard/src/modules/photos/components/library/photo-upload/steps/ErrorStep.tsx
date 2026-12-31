@@ -8,14 +8,14 @@ import { usePhotoUploadStore } from '../store'
 
 export function ErrorStep() {
   const { processingState, processingLogs, errorMessage } = usePhotoUploadStore(
-    useShallow((state) => ({
+    useShallow(state => ({
       processingState: state.processingState,
       processingLogs: state.processingLogs,
       errorMessage: state.uploadError ?? state.processingError ?? '上传过程中发生错误，请稍后再试。',
     })),
   )
-  const reset = usePhotoUploadStore((state) => state.reset)
-  const closeModal = usePhotoUploadStore((state) => state.closeModal)
+  const reset = usePhotoUploadStore(state => state.reset)
+  const closeModal = usePhotoUploadStore(state => state.closeModal)
 
   return (
     <div className="space-y-4">
@@ -24,7 +24,7 @@ export function ErrorStep() {
         <p className="text-text-tertiary text-sm">请查看错误信息后重试，或稍后再尝试上传。</p>
       </div>
 
-      <LinearBorderPanel className="border border-rose-400/40 bg-rose-500/5 px-3 py-2 text-xs text-rose-200 min-w-0 overflow-auto max-h-64">
+      <LinearBorderPanel className="border border-red/40 bg-red/5 px-3 py-2 text-xs text-red min-w-0 overflow-auto max-h-64">
         {errorMessage}
       </LinearBorderPanel>
 

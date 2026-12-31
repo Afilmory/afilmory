@@ -10,11 +10,11 @@ type ProcessingPanelProps = {
   logs: ProcessingLogEntry[]
 }
 
-const LOG_LEVEL_CONFIG: Record<ProcessingLogEntry['level'], { label: string; className: string }> = {
-  info: { label: 'INFO', className: 'text-slate-300' },
-  success: { label: 'OK', className: 'text-emerald-300' },
-  warn: { label: 'WARN', className: 'text-amber-300' },
-  error: { label: 'ERR', className: 'text-rose-300' },
+const LOG_LEVEL_CONFIG: Record<ProcessingLogEntry['level'], { label: string, className: string }> = {
+  info: { label: 'INFO', className: 'text-text-secondary' },
+  success: { label: 'OK', className: 'text-green' },
+  warn: { label: 'WARN', className: 'text-orange' },
+  error: { label: 'ERR', className: 'text-red' },
 }
 
 const formatTimestamp = (timestamp: number) => {
@@ -24,7 +24,8 @@ const formatTimestamp = (timestamp: number) => {
       minute: '2-digit',
       second: '2-digit',
     }).format(timestamp)
-  } catch {
+  }
+  catch {
     return new Date(timestamp).toLocaleTimeString('zh-CN')
   }
 }
@@ -66,7 +67,7 @@ export function ProcessingPanel({ state, logs }: ProcessingPanelProps) {
         })}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {SUMMARY_FIELDS.map((field) => (
+        {SUMMARY_FIELDS.map(field => (
           <LinearBorderPanel key={field.key} className="bg-background/40 px-3 py-2 text-xs">
             <p className="text-text-tertiary uppercase tracking-wide">{field.label}</p>
             <p className="text-text mt-1 text-lg font-semibold">{state.summary[field.key]}</p>
@@ -77,7 +78,11 @@ export function ProcessingPanel({ state, logs }: ProcessingPanelProps) {
       <LinearBorderPanel className="bg-background/50 px-3 py-2">
         <div className="flex items-center justify-between text-xs">
           <span className="text-text font-medium">服务器日志</span>
-          <span className="text-text-tertiary">{logs.length} 条</span>
+          <span className="text-text-tertiary">
+            {logs.length}
+            {' '}
+            条
+          </span>
         </div>
         <ScrollArea rootClassName="mt-2 h-36 -mx-3 px-3">
           {logs.length === 0 ? (

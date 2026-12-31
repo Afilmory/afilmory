@@ -27,19 +27,19 @@ const SUMMARY_STATS = [
     id: 'synced',
     labelKey: 'data-management.summary.stats.synced.label',
     chipKey: 'data-management.summary.stats.synced.chip',
-    accent: 'text-emerald-300',
+    accent: 'text-green',
   },
   {
     id: 'pending',
     labelKey: 'data-management.summary.stats.pending.label',
     chipKey: 'data-management.summary.stats.pending.chip',
-    accent: 'text-amber-300',
+    accent: 'text-orange',
   },
   {
     id: 'conflicts',
     labelKey: 'data-management.summary.stats.conflicts.label',
     chipKey: 'data-management.summary.stats.conflicts.chip',
-    accent: 'text-rose-300',
+    accent: 'text-red',
   },
 ] as const satisfies readonly {
   id: keyof typeof SUMMARY_PLACEHOLDER
@@ -212,7 +212,7 @@ export function DataManagementPanel() {
         </div>
       </LinearBorderPanel>
 
-      <LinearBorderPanel className="bg-red-500/5 p-4 sm:p-6">
+      <LinearBorderPanel className="bg-red/5 p-4 sm:p-6">
         <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1.5 sm:space-y-2">
             <div className="flex items-center gap-1.5 sm:gap-2 text-red">

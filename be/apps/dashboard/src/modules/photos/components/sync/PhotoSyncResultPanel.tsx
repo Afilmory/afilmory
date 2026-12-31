@@ -32,11 +32,11 @@ type SummaryCardProps = {
 }
 
 function SummaryCard({ label, value, tone }: SummaryCardProps) {
-  const toneClass =
-    tone === 'accent'
+  const toneClass
+    = tone === 'accent'
       ? 'text-accent'
       : tone === 'warning'
-        ? 'text-amber-400'
+        ? 'text-orange'
         : tone === 'muted'
           ? 'text-text-secondary'
           : 'text-text'
@@ -334,10 +334,10 @@ export function PhotoSyncResultPanel({
       return result.actions
     }
 
-    return result.actions.filter((action) => action.type === selectedActionType)
+    return result.actions.filter(action => action.type === selectedActionType)
   }, [result, selectedActionType])
 
-  const activeFilter = actionFilters.find((item) => item.type === selectedActionType)
+  const activeFilter = actionFilters.find(item => item.type === selectedActionType)
 
   const handleSelectActionType = (type: 'all' | PhotoSyncAction['type']) => {
     setSelectedActionType(type)
@@ -345,12 +345,14 @@ export function PhotoSyncResultPanel({
   }
 
   const handleToggleAction = (key: string) => {
-    setExpandedActionKey((prev) => (prev === key ? null : key))
+    setExpandedActionKey(prev => (prev === key ? null : key))
   }
 
   const handleOpenOriginal = async (action: PhotoSyncAction) => {
     const manifest = action.manifestAfter ?? action.manifestBefore
-    if (!manifest) return
+    if (!manifest) {
+      return
+    }
 
     const candidate = manifest.originalUrl ?? manifest.thumbnailUrl
     if (candidate) {
@@ -358,12 +360,15 @@ export function PhotoSyncResultPanel({
       return
     }
 
-    if (!onRequestStorageUrl) return
+    if (!onRequestStorageUrl) {
+      return
+    }
 
     try {
       const url = await onRequestStorageUrl(action.storageKey)
       window.open(url, '_blank', 'noopener,noreferrer')
-    } catch (error) {
+    }
+    catch (error) {
       const fallback = t(photoSyncResultKeys.alerts.openOriginalFailed)
       const description = error instanceof Error ? error.message : String(error)
       toast.error(fallback, { description })
@@ -381,8 +386,8 @@ export function PhotoSyncResultPanel({
       photoId,
       applied,
     } = action
-    const resolutionLabel =
-      resolution === 'prefer-storage'
+    const resolutionLabel
+      = resolution === 'prefer-storage'
         ? t('photos.sync.conflicts.strategy.storage')
         : resolution === 'prefer-database'
           ? t('photos.sync.conflicts.strategy.database')
@@ -400,13 +405,20 @@ export function PhotoSyncResultPanel({
             <code className="text-text-secondary text-xs">{storageKey}</code>
             {photoId ? (
               <span className="text-text-tertiary text-xs">
-                {t(photoSyncResultKeys.info.photoId)} {photoId}
+                {t(photoSyncResultKeys.info.photoId)}
+                {' '}
+                {photoId}
               </span>
             ) : null}
           </div>
           <span className="text-text-tertiary inline-flex items-center gap-1 text-xs">
             <span>{applied ? t(photoSyncResultKeys.actions.applied) : t(photoSyncResultKeys.actions.pending)}</span>
-            {resolutionLabel ? <span>· {resolutionLabel}</span> : null}
+            {resolutionLabel ? (
+              <span>
+                ·
+                {resolutionLabel}
+              </span>
+            ) : null}
           </span>
         </div>
 
@@ -416,7 +428,9 @@ export function PhotoSyncResultPanel({
           <div className="text-text-tertiary text-xs">
             {conflictTypeLabel ? (
               <span>
-                {t(photoSyncResultKeys.info.conflictType)} {conflictTypeLabel}
+                {t(photoSyncResultKeys.info.conflictType)}
+                {' '}
+                {conflictTypeLabel}
               </span>
             ) : null}
             {conflictPayload?.incomingStorageKey ? (
@@ -484,7 +498,7 @@ export function PhotoSyncResultPanel({
             </div>
             {summaryItems.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {summaryItems.map((item) => (
+                {summaryItems.map(item => (
                   <SummaryCard key={item.label} label={item.label} value={item.value} tone={item.tone} />
                 ))}
               </div>
@@ -512,13 +526,13 @@ export function PhotoSyncResultPanel({
           </div>
           {showSkeleton ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {SUMMARY_SKELETON_KEYS.map((key) => (
+              {SUMMARY_SKELETON_KEYS.map(key => (
                 <div key={key} className="bg-fill/30 h-24 animate-pulse rounded-lg" />
               ))}
             </div>
           ) : summaryItems.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              {summaryItems.map((item) => (
+              {summaryItems.map(item => (
                 <SummaryCard key={item.label} label={item.label} value={item.value} tone={item.tone} />
               ))}
             </div>
@@ -576,7 +590,7 @@ export function PhotoSyncResultPanel({
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            {actionFilters.map((filter) => (
+            {actionFilters.map(filter => (
               <Button
                 key={filter.type}
                 type="button"
@@ -603,15 +617,15 @@ export function PhotoSyncResultPanel({
               {filteredActions.map((action, index) => {
                 const actionKey = `${action.storageKey}-${action.type}-${action.photoId ?? 'none'}-${action.manifestAfter?.id ?? action.manifestBefore?.id ?? 'unknown'}`
                 const { label, badgeClass } = getActionTypeMeta(action.type)
-                const resolutionLabel =
-                  action.resolution === 'prefer-storage'
+                const resolutionLabel
+                  = action.resolution === 'prefer-storage'
                     ? t('photos.sync.conflicts.strategy.storage')
                     : action.resolution === 'prefer-database'
                       ? t('photos.sync.conflicts.strategy.database')
                       : null
                 const { conflictPayload } = action
-                const conflictTypeLabel =
-                  action.type === 'conflict' ? getConflictTypeLabel(conflictPayload?.type) : null
+                const conflictTypeLabel
+                  = action.type === 'conflict' ? getConflictTypeLabel(conflictPayload?.type) : null
                 const incomingKey = conflictPayload?.incomingStorageKey
                 const isExpanded = expandedActionKey === actionKey
 
@@ -638,7 +652,9 @@ export function PhotoSyncResultPanel({
                             <code className="text-text-secondary text-xs">{action.storageKey}</code>
                             {action.photoId ? (
                               <span className="text-text-tertiary text-xs">
-                                {t(photoSyncResultKeys.info.photoId)} {action.photoId}
+                                {t(photoSyncResultKeys.info.photoId)}
+                                {' '}
+                                {action.photoId}
                               </span>
                             ) : null}
                           </div>
@@ -648,7 +664,12 @@ export function PhotoSyncResultPanel({
                                 ? t(photoSyncResultKeys.actions.applied)
                                 : t(photoSyncResultKeys.actions.pending)}
                             </span>
-                            {resolutionLabel ? <span>· {resolutionLabel}</span> : null}
+                            {resolutionLabel ? (
+                              <span>
+                                ·
+                                {resolutionLabel}
+                              </span>
+                            ) : null}
                             <Button
                               type="button"
                               size="xs"
@@ -668,7 +689,9 @@ export function PhotoSyncResultPanel({
                           <div className="text-text-tertiary text-xs">
                             {conflictTypeLabel ? (
                               <span>
-                                {t(photoSyncResultKeys.info.conflictType)} {conflictTypeLabel}
+                                {t(photoSyncResultKeys.info.conflictType)}
+                                {' '}
+                                {conflictTypeLabel}
                               </span>
                             ) : null}
                             {incomingKey ? (
@@ -707,12 +730,12 @@ function ManifestPreview({
 }) {
   const { t, i18n } = useTranslation()
   const locale = i18n.language ?? i18n.resolvedLanguage ?? 'en'
-  const titleKey =
-    variant === 'database'
+  const titleKey
+    = variant === 'database'
       ? 'photos.sync.conflicts.preview.database.title'
       : 'photos.sync.conflicts.preview.storage.title'
-  const emptyLabel =
-    variant === 'database' ? 'photos.sync.conflicts.preview.database.empty' : photoSyncResultKeys.manifest.empty
+  const emptyLabel
+    = variant === 'database' ? 'photos.sync.conflicts.preview.database.empty' : photoSyncResultKeys.manifest.empty
   if (!manifest) {
     return (
       <div className="border-border/20 bg-background-secondary/60 text-text-tertiary rounded-md border p-3 text-xs">
@@ -722,10 +745,10 @@ function ManifestPreview({
     )
   }
 
-  const dimensions =
-    manifest.width && manifest.height ? `${manifest.width} × ${manifest.height}` : t('photos.sync.metadata.unknown')
-  const sizeMB =
-    typeof manifest.size === 'number' && manifest.size > 0
+  const dimensions
+    = manifest.width && manifest.height ? `${manifest.width} × ${manifest.height}` : t('photos.sync.metadata.unknown')
+  const sizeMB
+    = typeof manifest.size === 'number' && manifest.size > 0
       ? `${(manifest.size / (1024 * 1024)).toLocaleString(locale, { maximumFractionDigits: 2 })} MB`
       : t('photos.sync.metadata.unknown')
   const updatedAt = manifest.lastModified
@@ -776,9 +799,11 @@ type MetadataSnapshotProps = {
 export function MetadataSnapshot({ snapshot }: MetadataSnapshotProps) {
   const { t, i18n } = useTranslation()
   const locale = i18n.language ?? i18n.resolvedLanguage ?? 'en'
-  if (!snapshot) return null
-  const sizeLabel =
-    snapshot.size !== null
+  if (!snapshot) {
+    return null
+  }
+  const sizeLabel
+    = snapshot.size !== null
       ? `${(snapshot.size / 1024 / 1024).toLocaleString(locale, { maximumFractionDigits: 2 })} MB`
       : t('photos.sync.metadata.unknown')
   const etagLabel = snapshot.etag ?? t('photos.sync.metadata.unknown')

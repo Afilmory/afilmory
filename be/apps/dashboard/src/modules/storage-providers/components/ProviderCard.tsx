@@ -35,43 +35,43 @@ const providerTypeConfig: Record<
 > = {
   s3: {
     Icon: Database,
-    color: 'text-orange-500',
-    bgColor: 'bg-orange-500/10',
+    color: 'text-orange',
+    bgColor: 'bg-orange/10',
   },
   oss: {
     Icon: CloudDrizzle,
-    color: 'text-emerald-500',
-    bgColor: 'bg-emerald-500/10',
+    color: 'text-green',
+    bgColor: 'bg-green/10',
   },
   cos: {
     Icon: CloudSnow,
-    color: 'text-cyan-500',
-    bgColor: 'bg-cyan-500/10',
+    color: 'text-cyan',
+    bgColor: 'bg-cyan/10',
   },
   b2: {
     Icon: Cloud,
-    color: 'text-sky-500',
-    bgColor: 'bg-sky-500/10',
+    color: 'text-accent',
+    bgColor: 'bg-accent/10',
   },
   github: {
     Icon: GithubIcon,
-    color: 'text-purple-500',
+    color: 'text-purple',
     bgColor: 'bg-white',
   },
   local: {
     Icon: Folder,
-    color: 'text-blue-500',
-    bgColor: 'bg-blue-500/10',
+    color: 'text-blue',
+    bgColor: 'bg-blue/10',
   },
   minio: {
     Icon: Server,
-    color: 'text-red-500',
-    bgColor: 'bg-red-500/10',
+    color: 'text-red',
+    bgColor: 'bg-red/10',
   },
   eagle: {
     Icon: Image,
-    color: 'text-amber-500',
-    bgColor: 'bg-amber-500/10',
+    color: 'text-orange',
+    bgColor: 'bg-orange/10',
   },
 }
 

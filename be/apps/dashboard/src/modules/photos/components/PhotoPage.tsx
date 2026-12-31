@@ -1,35 +1,56 @@
-import { useParams } from 'react-router'
+import { useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 
-import type { PhotoPageTab } from './PhotoPageTabs'
-import { PHOTO_TABS } from './PhotoPageTabs'
-import { PhotoLibraryTab } from './tabs/PhotoLibraryTab'
-import { PhotoStorageTab } from './tabs/PhotoStorageTab'
+import { SideSheet } from '~/components/ui-kit/SideSheet'
+
+import { PhotoLibraryProvider } from './library/photo-library'
+import { PhotoLibraryDropUpload } from './library/PhotoLibraryDropUpload'
+import { PhotoLibraryGrid } from './library/PhotoLibraryGrid'
+import { PhotoPageScaffold } from './PhotoPageScaffold'
 import { PhotoSyncTab } from './tabs/PhotoSyncTab'
-import { PhotoUsageTab } from './tabs/PhotoUsageTab'
 
-const DEFAULT_TAB: PhotoPageTab = 'library'
+/** Search param value that opens the import sheet: /photos?sheet=import. */
+export const PHOTO_IMPORT_SHEET = 'import'
 
-function isPhotoPageTab(value?: string): value is PhotoPageTab {
-  return Boolean(value && PHOTO_TABS.includes(value as PhotoPageTab))
-}
-
+/** /photos: the library grid; "Import from storage" opens the storage sync in a side sheet (?sheet=import). */
 export function PhotoPage() {
-  const { tab } = useParams<{ tab?: string }>()
-  const activeTab = isPhotoPageTab(tab) ? (tab as PhotoPageTab) : DEFAULT_TAB
+  const { t } = useTranslation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const importOpen = searchParams.get('sheet') === PHOTO_IMPORT_SHEET
 
-  switch (activeTab) {
-    case 'sync': {
-      return <PhotoSyncTab />
-    }
-    case 'storage': {
-      return <PhotoStorageTab />
-    }
-    case 'usage': {
-      return <PhotoUsageTab />
-    }
-    case 'library': {
-      return <PhotoLibraryTab />
-    }
-  }
-  return <PhotoLibraryTab />
+  const setImportOpen = useCallback(
+    (open: boolean) => {
+      setSearchParams((previous) => {
+        const next = new URLSearchParams(previous)
+        if (open) {
+          next.set('sheet', PHOTO_IMPORT_SHEET)
+        }
+        else {
+          next.delete('sheet')
+        }
+        return next
+      })
+    },
+    [setSearchParams],
+  )
+  const openImport = useCallback(() => setImportOpen(true), [setImportOpen])
+  const closeImport = useCallback(() => setImportOpen(false), [setImportOpen])
+
+  return (
+    <PhotoLibraryProvider isActive>
+      <PhotoPageScaffold onOpenImport={openImport}>
+        <PhotoLibraryDropUpload />
+        <PhotoLibraryGrid />
+        <SideSheet
+          open={importOpen}
+          onClose={closeImport}
+          ariaLabel={t('photos.import.title')}
+          header={<h2 className="text-text text-base font-semibold">{t('photos.import.title')}</h2>}
+        >
+          <PhotoSyncTab />
+        </SideSheet>
+      </PhotoPageScaffold>
+    </PhotoLibraryProvider>
+  )
 }

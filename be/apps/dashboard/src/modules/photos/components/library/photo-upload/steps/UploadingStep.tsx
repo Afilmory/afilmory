@@ -6,12 +6,12 @@ import { UploadFileList } from '../UploadFileList'
 
 export function UploadingStep() {
   const { uploadEntries, progress } = usePhotoUploadStore(
-    useShallow((state) => ({
+    useShallow(state => ({
       uploadEntries: state.uploadEntries,
       progress: state.totalSize === 0 ? 0 : Math.min(1, state.uploadedBytes / state.totalSize),
     })),
   )
-  const abortCurrent = usePhotoUploadStore((state) => state.abortCurrent)
+  const abortCurrent = usePhotoUploadStore(state => state.abortCurrent)
 
   return (
     <div className="space-y-4">
@@ -23,13 +23,7 @@ export function UploadingStep() {
       <UploadFileList entries={uploadEntries} overallProgress={progress} />
 
       <div className="flex items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={abortCurrent}
-          className="text-rose-300 hover:text-rose-200"
-        >
+        <Button type="button" variant="ghost" size="sm" onClick={abortCurrent} className="text-red hover:text-red/80">
           停止上传
         </Button>
         <Button type="button" variant="primary" size="sm" disabled isLoading>

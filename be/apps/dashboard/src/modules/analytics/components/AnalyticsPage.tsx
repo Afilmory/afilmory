@@ -195,7 +195,7 @@ function UploadTrendsChart({ data }: { data: UploadTrendPoint[] }) {
   )
 }
 
-function ProvidersList({ providers, totalBytes }: { providers: StorageProviderUsage[]; totalBytes: number }) {
+function ProvidersList({ providers, totalBytes }: { providers: StorageProviderUsage[], totalBytes: number }) {
   const { t } = useTranslation()
   if (providers.length === 0) {
     return (
@@ -247,7 +247,7 @@ function RankedList({
   items,
   emptyTextKey,
 }: {
-  items: Array<{ label: string; value: number }>
+  items: Array<{ label: string, value: number }>
   emptyTextKey: I18nKeys
 }) {
   const { t } = useTranslation()
@@ -269,7 +269,10 @@ function RankedList({
             transition={{ ...Spring.presets.smooth, delay: index * 0.03 }}
             className="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm"
           >
-            <div className="text-text-tertiary w-5 sm:w-6 text-right text-[10px] sm:text-[11px]">#{index + 1}</div>
+            <div className="text-text-tertiary w-5 sm:w-6 text-right text-[10px] sm:text-[11px]">
+              #
+              {index + 1}
+            </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-text truncate">{item.label}</span>
@@ -345,12 +348,12 @@ export function DashboardAnalytics() {
 
   const storageUsage = data?.storageUsage
 
-  const popularTagItems = data?.popularTags?.map((entry) => ({
+  const popularTagItems = data?.popularTags?.map(entry => ({
     label: entry.tag,
     value: entry.count,
   }))
 
-  const deviceItems = data?.topDevices?.map((entry) => ({
+  const deviceItems = data?.topDevices?.map(entry => ({
     label: entry.device,
     value: entry.count,
   }))
@@ -397,7 +400,7 @@ export function DashboardAnalytics() {
                         <span
                           className={clsxm(
                             'ml-1 sm:ml-2 text-[11px] sm:text-[13px]',
-                            uploadTrendStats.growth >= 0 ? 'text-emerald-300' : 'text-red-300',
+                            uploadTrendStats.growth >= 0 ? 'text-green' : 'text-red',
                           )}
                         >
                           {uploadTrendStats.growth === 0
@@ -444,7 +447,8 @@ export function DashboardAnalytics() {
                   const deltaValue = `${prefix}${formatBytes(Math.abs(monthDeltaBytes))}`
                   monthDeltaDescription = t(analyticsKeys.sections.storage.deltaCompare, { delta: deltaValue })
                 }
-              } else if (storageUsage.currentMonthBytes > 0) {
+              }
+              else if (storageUsage.currentMonthBytes > 0) {
                 monthDeltaDescription = t(analyticsKeys.sections.storage.deltaFirst)
               }
 

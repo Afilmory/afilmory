@@ -22,7 +22,7 @@ import type {
   PhotoSyncResolution,
   PhotoSyncResult,
 } from '../../types'
-import { PhotoPageScaffold } from '../PhotoPageScaffold'
+import { PhotoSyncActions } from '../sync/PhotoSyncActions'
 import { PhotoSyncConflictsPanel } from '../sync/PhotoSyncConflictsPanel'
 import { PhotoSyncControllerProvider } from '../sync/PhotoSyncControllerContext'
 import { PhotoSyncProgressPanel } from '../sync/PhotoSyncProgressPanel'
@@ -332,7 +332,8 @@ export function PhotoSyncTab() {
 
   return (
     <PhotoSyncControllerProvider value={controllerValue}>
-      <PhotoPageScaffold activeTab="sync">
+      <div className="space-y-4">
+        <PhotoSyncActions />
         {syncProgress ? <PhotoSyncProgressPanel progress={syncProgress} /> : null}
         <div className="space-y-6">
           {conflictsPanel}
@@ -346,7 +347,7 @@ export function PhotoSyncTab() {
             onRequestStorageUrl={getPhotoStorageUrl}
           />
         </div>
-      </PhotoPageScaffold>
+      </div>
     </PhotoSyncControllerProvider>
   )
 }

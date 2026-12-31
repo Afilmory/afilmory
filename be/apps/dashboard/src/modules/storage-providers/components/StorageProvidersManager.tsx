@@ -15,11 +15,7 @@ import { getRequestErrorMessage } from '~/lib/errors'
 import { useManagedStoragePlansQuery } from '~/modules/storage-plans'
 
 import { MANAGED_STORAGE_ACTIVE_ID, storageProvidersI18nKeys } from '../constants'
-import {
-  useStorageProviderSchemaQuery,
-  useStorageProvidersQuery,
-  useUpdateStorageProvidersMutation,
-} from '../hooks'
+import { useStorageProviderSchemaQuery, useStorageProvidersQuery, useUpdateStorageProvidersMutation } from '../hooks'
 import type { StorageProvider } from '../types'
 import { createEmptyProvider } from '../utils'
 import { ManagedStorageEntryCard } from './ManagedStorageEntryCard'
@@ -167,8 +163,7 @@ export function StorageProvidersManager() {
       {
         onSuccess: () => {
           setIsDirty(false)
-          const hadProvidersInitially
-            = initialProviderStateRef.current ?? ((data?.providers.length ?? 0) > 0)
+          const hadProvidersInitially = initialProviderStateRef.current ?? (data?.providers.length ?? 0) > 0
           if (!hadProvidersInitially && providers.length > 0 && !hasShownSyncPromptRef.current) {
             initialProviderStateRef.current = true
             hasShownSyncPromptRef.current = true
@@ -179,7 +174,7 @@ export function StorageProvidersManager() {
               onCancelText: t(storageProvidersI18nKeys.prompt.cancel),
               onConfirm: () => {
                 setPhotoSyncAutoRun('apply')
-                navigate('/photos/sync')
+                navigate('/photos?sheet=import')
               },
             })
           }
@@ -365,7 +360,6 @@ export function StorageProvidersManager() {
           </div>
         </LinearBorderPanel>
       </m.div>
-
     </>
   )
 }
