@@ -9,6 +9,8 @@ import { currentSectionTitleAtom } from './current-section'
 import { GallerySection } from './GallerySection'
 import type { GalleryScale } from './group-photos'
 import { groupPhotosByScale } from './group-photos'
+import { subscribeGalleryScroll } from './scroll-viewport'
+import { useReturnToViewedPhoto } from './useReturnToViewedPhoto'
 import type { HomeLayout } from './view-state'
 
 const useElementWidth = (element: HTMLElement | null) => {
@@ -36,10 +38,8 @@ const useTrackCurrentSection = (container: HTMLElement | null) => {
     if (!container) {
       return
     }
-    let frame = 0
     const update = () => {
-      frame = 0
-      const top = Math.max(scrollElement?.scrollTop ?? 0, window.scrollY)
+      const top = Math.max(scrollElement?.scrollTop ?? 0, window.scrollY, document.body.scrollTop)
       if (top < SHOW_TITLE_AFTER) {
         setTitle(null)
         return
@@ -51,22 +51,10 @@ const useTrackCurrentSection = (container: HTMLElement | null) => {
         }
       }
     }
-    const onScroll = () => {
-      frame ||= requestAnimationFrame(update)
-    }
-    const targets: (HTMLElement | Window)[] = [window]
-    if (scrollElement && scrollElement !== document.body) {
-      targets.push(scrollElement)
-    }
-    for (const target of targets) {
-      target.addEventListener('scroll', onScroll, { passive: true })
-    }
     update()
+    const unsubscribe = subscribeGalleryScroll(scrollElement, update)
     return () => {
-      for (const target of targets) {
-        target.removeEventListener('scroll', onScroll)
-      }
-      cancelAnimationFrame(frame)
+      unsubscribe()
       setTitle(null)
     }
   }, [container, scrollElement, setTitle])
@@ -84,6 +72,7 @@ export const SectionedGallery = ({ photos, scale, layout }: SectionedGalleryProp
   const isMobile = useMobile()
   const sections = useMemo(() => groupPhotosByScale(photos, scale), [photos, scale])
   useTrackCurrentSection(element)
+  useReturnToViewedPhoto({ container: element, sections, layout, width, isMobile })
 
   return (
     <div ref={setElement} className="flex flex-col gap-2 px-1 lg:gap-4 lg:px-4">

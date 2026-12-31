@@ -1,20 +1,19 @@
 import { photoLoader } from '@afilmory/data'
 import { Thumbhash } from '@afilmory/ui'
+import { getViewerTransitionTriggerProps } from '@afilmory/viewer-motion'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { siteConfig } from '~/config'
 import { useMobile } from '~/hooks/useMobile'
 import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
-import { photoAccentOrNull } from '~/lib/accent-hue'
+import { photoTextAccentOrNull } from '~/lib/accent-hue'
 import { deriveAccentFromSources } from '~/lib/color'
 import { convertPhotosToMarkersFromEXIF } from '~/lib/map-utils'
 import type { PhotoManifest } from '~/types/photo'
 
 import { toIntlLocale } from '../sections/section-title'
 import { countPlaces, pickOpeningPhoto, summarizeSpan } from './pick-opening'
-
-const WEB_FORMATS = /^(?:jpe?g|png|webp|avif)$/i
 
 // One pick per page load: going to a photo and back must not change the opening.
 let openingPick: PhotoManifest | null | undefined
@@ -57,7 +56,7 @@ const usePhotoAccent = (photo: PhotoManifest | null) => {
     let cancelled = false
     deriveAccentFromSources({ thumbHash: photo.thumbHash, thumbnailUrl: photo.thumbnailUrl })
       .then((color) => {
-        const accent = photoAccentOrNull(color)
+        const accent = photoTextAccentOrNull(color)
         if (!cancelled && accent) {
           document.documentElement.style.setProperty('--color-accent', accent)
         }
@@ -85,7 +84,8 @@ export const OpeningFrame = () => {
     return null
   }
 
-  const src = WEB_FORMATS.test(photo.format) ? photo.originalUrl : photo.thumbnailUrl
+  // The manifest has no mid-size variant, and an original runs to tens of megabytes: the opening shows the thumbnail.
+  const src = photo.thumbnailUrl
   const span = summary.span
     ? new Intl.DateTimeFormat(toIntlLocale(i18n.language), { year: 'numeric', month: 'short' }).formatRange(
         summary.span.start,
@@ -112,6 +112,7 @@ export const OpeningFrame = () => {
         className="absolute inset-0 block size-full cursor-zoom-in"
         onClick={openPhoto}
         aria-label={photo.title || photo.id}
+        {...getViewerTransitionTriggerProps(photo.id)}
       >
         {photo.thumbHash && (
           <Thumbhash thumbHash={photo.thumbHash} className="absolute inset-0 size-full scale-105 blur-sm" />

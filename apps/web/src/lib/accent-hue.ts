@@ -52,3 +52,57 @@ export const photoAccentOrNull = (hex: string | null | undefined): string | null
   const hue = hueOf(rgb)
   return hue <= 75 ? null : hex!
 }
+
+/** The dark page background accent text sits on. */
+export const TEXT_BACKGROUND = '#1c1c1e'
+const TEXT_CONTRAST = 4.5
+
+const channel = (value: number) => {
+  const x = value / 255
+  return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+}
+const luminanceOf = ({ r, g, b }: Rgb) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+const toHex = ({ r, g, b }: Rgb) =>
+  `#${[r, g, b]
+    .map(v =>
+      Math.round(Math.max(0, Math.min(255, v)))
+        .toString(16)
+        .padStart(2, '0'))
+    .join('')}`
+
+/** WCAG contrast ratio of two hex colours; 1 when either does not parse. */
+export const contrastOn = (hex: string, background: string = TEXT_BACKGROUND) => {
+  const a = parseHex(hex)
+  const b = parseHex(background)
+  if (!a || !b) {
+    return 1
+  }
+  const [hi, lo] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** Lighten an accent toward white until text in it reaches 4.5:1 on the dark background. */
+export const liftForText = (hex: string, background: string = TEXT_BACKGROUND): string => {
+  const rgb = parseHex(hex)
+  if (!rgb || contrastOn(hex, background) >= TEXT_CONTRAST) {
+    return hex
+  }
+  for (let step = 1; step <= 100; step++) {
+    const t = step / 100
+    const candidate = toHex({
+      r: rgb.r + (255 - rgb.r) * t,
+      g: rgb.g + (255 - rgb.g) * t,
+      b: rgb.b + (255 - rgb.b) * t,
+    })
+    if (contrastOn(candidate, background) >= TEXT_CONTRAST) {
+      return candidate
+    }
+  }
+  return '#ffffff'
+}
+
+/** The photo accent as it is used on the page: gated by hue, then lifted so text in it reads. */
+export const photoTextAccentOrNull = (hex: string | null | undefined): string | null => {
+  const accent = photoAccentOrNull(hex)
+  return accent ? liftForText(accent) : null
+}

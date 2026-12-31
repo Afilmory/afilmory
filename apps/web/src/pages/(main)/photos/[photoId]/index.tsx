@@ -9,13 +9,17 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import { isHydrationEnded } from '~/atoms/hydration'
 import { setViewer, viewerAtom } from '~/atoms/viewer'
 import { NotFound } from '~/components/common/NotFound'
+import { siteConfig } from '~/config'
 import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
 import { useTitle } from '~/hooks/useTitle'
-import { photoAccentOrNull } from '~/lib/accent-hue'
+import { photoTextAccentOrNull } from '~/lib/accent-hue'
 import { deriveAccentFromSources } from '~/lib/color'
 import { PhotoViewer } from '~/modules/viewer'
 import { PhotoGone } from '~/modules/viewer/PhotoGone'
 import { resolveViewerTarget, stripFilterParams } from '~/modules/viewer/resolve-viewer-target'
+
+// The opening photo puts its accent on the document; a photo without one falls back to the site accent, not to that.
+const SITE_ACCENT = siteConfig.accentColor || '#86c9ae'
 
 export const Component = () => {
   const photoViewer = usePhotoViewer()
@@ -135,7 +139,7 @@ export const Component = () => {
             $css.remove()
           }, 100)
 
-          setAccentColor(photoAccentOrNull(color))
+          setAccentColor(photoTextAccentOrNull(color))
         }
       }
       catch {
@@ -170,7 +174,7 @@ export const Component = () => {
         <RemoveScroll
           style={
             {
-              ...(accentColor ? { '--color-accent': accentColor } : {}),
+              '--color-accent': accentColor ?? SITE_ACCENT,
             } as React.CSSProperties
           }
           ref={setRef}
