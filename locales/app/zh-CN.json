@@ -394,6 +394,7 @@
   "gallery.layout.label": "排版",
   "gallery.layout.masonry": "瀑布流",
   "gallery.layout.sheet": "印样",
+  "gallery.map.empty": "这批照片都没有地点信息。",
   "gallery.opening.places_one": "{{count}} 个地点",
   "gallery.opening.places_other": "{{count}} 个地点",
   "gallery.opening.scroll": "往下看",

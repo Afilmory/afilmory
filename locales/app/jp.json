@@ -363,6 +363,7 @@
   "gallery.layout.label": "レイアウト",
   "gallery.layout.masonry": "メイソンリー",
   "gallery.layout.sheet": "コンタクト",
+  "gallery.map.empty": "これらの写真には位置情報がありません。",
   "gallery.opening.places_one": "{{count}} か所",
   "gallery.opening.places_other": "{{count}} か所",
   "gallery.opening.scroll": "下へ",

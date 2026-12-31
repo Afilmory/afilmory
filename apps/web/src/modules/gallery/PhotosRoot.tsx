@@ -11,13 +11,16 @@ import { AfilmoryBadge } from './AfilmoryBadge'
 import { useCanvasUrlSync } from './canvas/useCanvasUrlSync'
 import { useEffectiveViewMode } from './canvas/useEffectiveViewMode'
 import { EmptyGallery } from './EmptyGallery'
+import { MapScale } from './MapScale'
 import { OpeningFrame } from './opening/OpeningFrame'
 import { PageFooter } from './PageFooter'
 import { PageHeader } from './PageHeader'
 import { ScaleCapsule } from './ScaleCapsule'
 import { homeViewAtom } from './sections/atoms'
+import { galleryHasLocations } from './sections/has-locations'
 import { SectionedGallery } from './sections/SectionedGallery'
 import { useHomeViewUrlSync } from './sections/useHomeViewUrlSync'
+import { resolveScale } from './sections/view-state'
 
 const CanvasView = lazy(() => import('./canvas/CanvasView').then(module => ({ default: module.CanvasView })))
 
@@ -25,7 +28,8 @@ export const PhotosRoot = () => {
   useCanvasUrlSync()
   useHomeViewUrlSync()
   const viewMode = useEffectiveViewMode()
-  const { scale, layout } = useAtomValue(homeViewAtom)
+  const view = useAtomValue(homeViewAtom)
+  const scale = resolveScale(view.scale, galleryHasLocations())
   const photos = useContextPhotos()
   const hasActiveFilters = useHasActiveFilters()
 
@@ -49,6 +53,16 @@ export const PhotosRoot = () => {
     )
   }
 
+  if (scale === 'map') {
+    return (
+      <>
+        <PageHeader />
+        <MapScale photos={photos} />
+        <ScaleCapsule />
+      </>
+    )
+  }
+
   return (
     <>
       <PageHeader />
@@ -56,7 +70,7 @@ export const PhotosRoot = () => {
       {hasActiveFilters ? <ActiveFiltersHero /> : <OpeningFrame />}
 
       <div className={clsx('**:select-none!', 'pb-20 lg:pb-24', !hasActiveFilters && 'pt-4')}>
-        <SectionedGallery photos={photos} scale={scale === 'map' ? 'day' : scale} layout={layout} />
+        <SectionedGallery photos={photos} scale={scale} layout={view.layout} />
       </div>
 
       <ScaleCapsule />

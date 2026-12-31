@@ -154,8 +154,8 @@ const PhotoMarkerCardContent = ({
 
     <div className="space-y-3 p-4">
       <Link
-        to={`/photos/${marker.photo.id}`}
-        target="_blank"
+        // Same tab, keeping the map scale and filters so closing the photo comes back here.
+        to={{ pathname: `/photos/${marker.photo.id}`, search: window.location.search }}
         className="group/link hover:text-blue flex items-center gap-2 transition-colors"
       >
         <h3 className="text-text flex-1 truncate text-sm font-semibold">

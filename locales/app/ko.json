@@ -363,6 +363,7 @@
   "gallery.layout.label": "배치",
   "gallery.layout.masonry": "메이슨리",
   "gallery.layout.sheet": "밀착",
+  "gallery.map.empty": "이 사진들에는 위치 정보가 없습니다.",
   "gallery.opening.places_one": "{{count}}곳",
   "gallery.opening.places_other": "{{count}}곳",
   "gallery.opening.scroll": "아래로",
