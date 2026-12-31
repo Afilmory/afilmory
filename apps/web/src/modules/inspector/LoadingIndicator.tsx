@@ -2,6 +2,8 @@ import clsx from 'clsx'
 import { useCallback, useImperativeHandle, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ApertureArt } from '~/components/common/ApertureArt'
+
 interface LoadingState {
   isVisible: boolean
   isConverting: boolean
@@ -86,7 +88,7 @@ export const LoadingIndicator = ({ ref }: { ref?: React.Ref<LoadingIndicatorRef 
       <div className="flex items-center gap-3 text-white">
         <div className="relative">
           {loadingState.isError ? (
-            <div className="i-mingcute-warning-line text-lg text-red-400" />
+            <ApertureArt variant="error" size="sm" />
           ) : (
             <div className="i-mingcute-loading-3-line animate-spin text-lg" />
           )}

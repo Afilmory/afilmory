@@ -306,6 +306,10 @@ The recurring pattern for reveal-on-hover chrome:
 
 ---
 
+### Empty and error states
+
+Every empty or error state uses `ApertureArt` (`apps/web/src/components/common/ApertureArt.tsx`): a lens aperture drawn in SVG, its setting telling the state. `gone` closes and reopens (a photo that is not there), `empty` breathes wide open (nothing to show yet; also the ∞ map without locations), `narrow` holds near f/22 (filters too tight), `error` twitches stuck (an image that failed to load), `lost` sits closed and turns (404). `lg` carries the f-stop scale with the lit stop, `md` adds bokeh, `sm` is the bare iris for inline use. Motion runs only under `prefers-reduced-motion: no-preference`; otherwise each variant rests at its own setting. Copy sits under it: title, one line, one action.
+
 ## 7. Layering (z-index)
 
 z-index is scoped to the nearest positioned ancestor, so there are two tiers, not one.

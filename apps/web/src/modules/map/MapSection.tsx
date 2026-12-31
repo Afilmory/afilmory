@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 
+import { ApertureArt } from '~/components/common/ApertureArt'
 import { GenericMap, MapBackButton, MapInfoPanel, MapLoadingState } from '~/components/ui/map'
 import {
   calculateMapBounds,
@@ -165,8 +166,11 @@ const MapSectionContent = ({ photos: photosProp, embedded = false }: MapSectionP
       {/* Map info panel */}
       {!embedded && <MapInfoPanel markersCount={markers.length} bounds={bounds} />}
       {embedded && markers.length === 0 && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/3 z-10 text-center">
-          <p className="text-text-secondary text-sm">{t('gallery.map.empty')}</p>
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="bg-material-thick flex flex-col items-center gap-3 rounded-2xl border border-white/10 px-10 py-8 text-center backdrop-blur-2xl">
+            <ApertureArt variant="empty" size="md" />
+            <p className="text-text-secondary text-sm">{t('gallery.map.empty')}</p>
+          </div>
         </div>
       )}
 

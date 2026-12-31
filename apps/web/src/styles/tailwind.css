@@ -274,3 +274,64 @@ html body {
     }
   }
 }
+
+/* ApertureArt: the iris group scales (--k: hole size) and turns (--a) about the lens centre. */
+[data-aperture] {
+  --k: 1;
+  --a: 0deg;
+}
+[data-aperture='gone'] {
+  --k: 0.35;
+  --a: 24deg;
+}
+[data-aperture='empty'] {
+  --k: 1.9;
+  --a: -8deg;
+}
+[data-aperture='narrow'] {
+  --k: 0.28;
+  --a: 30deg;
+}
+[data-aperture='lost'] {
+  --k: 0.12;
+  --a: 40deg;
+}
+.aperture-iris {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transform: rotate(var(--a)) scale(var(--k));
+}
+@keyframes aperture-gone {
+  0%, 12%, 100% { transform: rotate(-8deg) scale(1.8); }
+  55%, 70% { transform: rotate(36deg) scale(0.1); }
+}
+@keyframes aperture-breathe {
+  from { transform: rotate(-8deg) scale(1.95); }
+  to { transform: rotate(2deg) scale(1.45); }
+}
+@keyframes aperture-narrow {
+  from { transform: rotate(28deg) scale(0.24); }
+  to { transform: rotate(33deg) scale(0.34); }
+}
+@keyframes aperture-stuck {
+  0%, 78%, 100% { transform: rotate(0deg) scale(1); }
+  82% { transform: rotate(-4deg) scale(0.9); }
+  86% { transform: rotate(3deg) scale(1.06); }
+  90% { transform: rotate(-2deg) scale(0.95); }
+}
+@keyframes aperture-spin {
+  from { transform: rotate(40deg) scale(0.12); }
+  to { transform: rotate(400deg) scale(0.12); }
+}
+@keyframes aperture-drift {
+  0%, 100% { transform: translate(0, 0); opacity: 0.6; }
+  50% { transform: translate(8px, -10px); opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-aperture='gone'] .aperture-iris { animation: aperture-gone 7s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+  [data-aperture='empty'] .aperture-iris { animation: aperture-breathe 6s ease-in-out infinite alternate; }
+  [data-aperture='narrow'] .aperture-iris { animation: aperture-narrow 4s ease-in-out infinite alternate; }
+  [data-aperture='error'] .aperture-iris { animation: aperture-stuck 2.4s linear infinite; }
+  [data-aperture='lost'] .aperture-iris { animation: aperture-spin 24s linear infinite; }
+  .aperture-bokeh circle { animation: aperture-drift 6s ease-in-out infinite; }
+}

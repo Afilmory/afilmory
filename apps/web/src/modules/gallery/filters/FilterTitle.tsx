@@ -2,6 +2,7 @@ import { photoLoader } from '@afilmory/data'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ApertureArt } from '~/components/common/ApertureArt'
 import { useContextPhotos } from '~/hooks/usePhotoViewer'
 
 import { summarizeSpan } from '../opening/pick-opening'
@@ -78,6 +79,11 @@ export const FilterTitle = () => {
           {t('gallery.filter.clear')}
         </button>
       </div>
+      {photos.length === 0 && (
+        <div className="flex justify-center py-12 lg:py-16">
+          <ApertureArt variant="narrow" />
+        </div>
+      )}
     </section>
   )
 }
