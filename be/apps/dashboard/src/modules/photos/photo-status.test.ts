@@ -2,7 +2,13 @@ import assert from 'node:assert/strict'
 // eslint-disable-next-line test/no-import-node-test -- Runs with `tsx --test`, not vitest.
 import { describe, it } from 'node:test'
 
-import { derivePhotoBadge, getConflictActions, getDeleteStorageChoice, isPhotoNeedingAttention } from './photo-status'
+import {
+  derivePhotoBadge,
+  getBulkConflictActions,
+  getConflictActions,
+  getDeleteStorageChoice,
+  isPhotoNeedingAttention,
+} from './photo-status'
 
 describe('derivePhotoBadge', () => {
   it('names a conflict by its type, never the raw status', () => {
@@ -71,6 +77,36 @@ describe('getConflictActions', () => {
 
   it('offers nothing for an unknown conflict', () => {
     assert.deepEqual(getConflictActions(null), [])
+  })
+})
+
+describe('getBulkConflictActions', () => {
+  const ids = (types: Parameters<typeof getBulkConflictActions>[0]) =>
+    getBulkConflictActions(types).map(action => [action.id, action.strategy, action.confirm])
+
+  it('every selected photo is missing: keep showing, or remove after a confirm', () => {
+    assert.deepEqual(ids(['missing-in-storage', 'missing-in-storage']), [
+      ['keep-showing', 'prefer-database', false],
+      ['remove-from-gallery', 'prefer-storage', true],
+    ])
+  })
+
+  it('every selected photo changed in storage: use the new files or keep the published versions', () => {
+    assert.deepEqual(ids(['metadata-mismatch', 'metadata-mismatch', 'metadata-mismatch']), [
+      ['use-new-file', 'prefer-storage', false],
+      ['keep-published', 'prefer-database', false],
+    ])
+  })
+
+  it('a mixed selection offers no bulk resolve', () => {
+    assert.deepEqual(ids(['missing-in-storage', 'metadata-mismatch']), [])
+    assert.deepEqual(ids(['missing-in-storage', undefined]), [])
+    assert.deepEqual(ids(['metadata-mismatch', null]), [])
+  })
+
+  it('duplicates are resolved one by one (the choice names each file), and nothing selected offers nothing', () => {
+    assert.deepEqual(ids(['photo-id-conflict', 'photo-id-conflict']), [])
+    assert.deepEqual(ids([]), [])
   })
 })
 

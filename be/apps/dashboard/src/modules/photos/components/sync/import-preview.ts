@@ -62,10 +62,14 @@ export function summarizeImportPreview(result: Pick<PhotoSyncResult, 'summary' |
 
 export type ImportRunPart = 'added' | 'updated' | 'removed' | 'skipped' | 'attention' | 'failed'
 
-/** One history row of GET /data-sync/runs: the counts that happened, toned by what needs the owner. */
+/**
+ * One history row of GET /data-sync/runs: the counts that happened, toned by what needs the owner. A run with
+ * errors still finished, so it reads "Done with errors" in orange rather than a plain "Done".
+ */
 export function summarizeImportRun(run: PhotoSyncRunRecord): {
   parts: Array<[ImportRunPart, number]>
-  tone: 'ok' | 'warn' | 'bad'
+  tone: 'ok' | 'warn'
+  status: 'done' | 'done-with-errors'
 } {
   const { inserted, updated, deleted, skipped, conflicts, errors } = run.summary
   const parts = (
@@ -78,5 +82,9 @@ export function summarizeImportRun(run: PhotoSyncRunRecord): {
       ['failed', errors],
     ] as Array<[ImportRunPart, number]>
   ).filter(([, count]) => count > 0)
-  return { parts, tone: errors > 0 ? 'bad' : conflicts > 0 ? 'warn' : 'ok' }
+  return {
+    parts,
+    tone: errors > 0 || conflicts > 0 ? 'warn' : 'ok',
+    status: errors > 0 ? 'done-with-errors' : 'done',
+  }
 }

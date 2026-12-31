@@ -3,12 +3,19 @@ import { Tags, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/shallow'
 
-import type { PhotoAssetListItem } from '../../types'
+import type { PhotoAssetListItem, PhotoSyncConflictType } from '../../types'
 import { usePhotoLibraryStore } from './photo-library'
+import { PhotoBulkConflictActions } from './PhotoBulkConflictActions'
 import { PhotoTagEditorModal } from './PhotoTagEditorModal'
 
-/** Bulk actions while photos are selected: Edit tags, Delete (prompt per D10), select all visible, clear. */
-export function PhotoSelectionBar({ visibleAssets }: { visibleAssets: PhotoAssetListItem[] }) {
+type PhotoSelectionBarProps = {
+  visibleAssets: PhotoAssetListItem[]
+  /** Conflict type by photo id, for the bulk outcome actions. */
+  conflictTypes: ReadonlyMap<string, PhotoSyncConflictType | null>
+}
+
+/** Bulk actions while photos are selected: conflict outcomes, Edit tags, Delete (prompt per D10), select all, clear. */
+export function PhotoSelectionBar({ visibleAssets, conflictTypes }: PhotoSelectionBarProps) {
   const { t } = useTranslation()
   const { selectedIds, assets, availableTags, isDeleting, deleteSelected, clearSelection, selectMany }
     = usePhotoLibraryStore(
@@ -35,6 +42,7 @@ export function PhotoSelectionBar({ visibleAssets }: { visibleAssets: PhotoAsset
         {t('photos.library.actions.selected-count', { count: selectedIds.length })}
       </span>
       <span className="flex-1" />
+      <PhotoBulkConflictActions selectedIds={selectedIds} conflictTypes={conflictTypes} onResolved={clearSelection} />
       <Button
         type="button"
         variant="ghost"

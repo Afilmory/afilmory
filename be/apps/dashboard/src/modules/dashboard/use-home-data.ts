@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { useWorkspaceRole } from '~/modules/auth/hooks/useWorkspaceRole'
 import { createUsageValueFormatter } from '~/modules/billing/components/usage/usage-model'
 import { useBillingOverviewQuery } from '~/modules/billing/hooks'
 import { useContentReportsQuery, useNewCommentsSummary } from '~/modules/comments/hooks'
@@ -10,6 +11,7 @@ import { useTenantDomainsQuery } from '~/modules/site-settings/hooks'
 import type { NeedsYouInput } from './needs-you'
 import { buildNeedsYou } from './needs-you'
 import type { NeedsYouFormatters } from './needs-you-copy'
+import { selectNeedsYouSources } from './needs-you-sources'
 
 /** Formatters in the UI language for Home (spec D20). */
 export function useHomeFormatters(): NeedsYouFormatters {
@@ -40,8 +42,10 @@ export function useHomeFormatters(): NeedsYouFormatters {
 
 /** Every source of the "Needs you" panel, built into rows; `failed` when a source could not be read. */
 export function useNeedsYou() {
+  const enabled = selectNeedsYouSources(useWorkspaceRole())
   const conflictsQuery = usePhotoSyncConflictsQuery()
-  const overviewQuery = useBillingOverviewQuery()
+  // Billing is owner-only; an admin would get a 403 that never clears, so the source is skipped.
+  const overviewQuery = useBillingOverviewQuery({ enabled: enabled.billing })
   const domainsQuery = useTenantDomainsQuery()
   const reportsQuery = useContentReportsQuery()
   const { summary: newComments, query: newCommentsQuery } = useNewCommentsSummary()

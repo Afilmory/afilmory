@@ -41,8 +41,9 @@ function SkippedNotice({ skipped, job }: { skipped: SkippedUploadFile[], job: Up
       title={t('photos.upload.tray.skipped-count', { count: skipped.length })}
     >
       <ul className="space-y-0.5">
-        {skipped.map(file => (
-          <li key={file.name}>
+        {skipped.map((file, index) => (
+          // Two folders can hold files with the same name; the position keeps the key unique.
+          <li key={`${index}:${file.name}`}>
             {job.input.planName
               ? t('photos.upload.tray.skipped-size', {
                   name: file.name,

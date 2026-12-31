@@ -115,6 +115,32 @@ export function useResolvePhotoSyncConflictMutation() {
   })
 }
 
+/** Resolves several conflicts with one strategy, one after another; the failures are returned, not thrown. */
+export function useResolvePhotoSyncConflictsMutation() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (variables: { ids: readonly string[], strategy: PhotoSyncResolution }) => {
+      const resolved: Array<Awaited<ReturnType<typeof resolvePhotoSyncConflict>>> = []
+      const failed: Array<{ id: string, error: unknown }> = []
+      for (const id of variables.ids) {
+        try {
+          resolved.push(await resolvePhotoSyncConflict(id, { strategy: variables.strategy }))
+        }
+        catch (error) {
+          failed.push({ id, error })
+        }
+      }
+      return { resolved, failed }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: PHOTO_SYNC_CONFLICTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: PHOTO_ASSET_LIST_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: PHOTO_ASSET_SUMMARY_QUERY_KEY })
+    },
+  })
+}
+
 export function useUpdatePhotoTagsMutation() {
   const queryClient = useQueryClient()
 

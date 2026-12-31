@@ -3,9 +3,11 @@ import { clsxm, Spring } from '@afilmory/utils'
 import { X } from 'lucide-react'
 import { AnimatePresence, m } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+
+import { shouldSheetCloseOnEscape } from './side-sheet-escape'
 
 type SideSheetProps = {
   open: boolean
@@ -19,16 +21,24 @@ type SideSheetProps = {
   children?: ReactNode
 }
 
-/** 420px sheet sliding in from the right over the content (photo details, import); Escape or the close button dismisses it. */
+/**
+ * 420px sheet sliding in from the right over the content (photo details, import); Escape or the close button
+ * dismisses it. Escape is left alone while a Prompt or modal is open above the sheet.
+ */
 export function SideSheet({ open, onClose, header, footer, ariaLabel, className, children }: SideSheetProps) {
   const { t } = useTranslation()
+  const sheetRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (!open) {
       return
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key !== 'Escape') {
+        return
+      }
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')
+      if (shouldSheetCloseOnEscape(event, sheetRef.current, dialogs)) {
         onClose()
       }
     }
@@ -41,7 +51,9 @@ export function SideSheet({ open, onClose, header, footer, ariaLabel, className,
       {open ? (
         <m.aside
           key="side-sheet"
+          ref={sheetRef}
           role="dialog"
+          data-side-sheet=""
           aria-label={ariaLabel}
           initial={{ x: '100%' }}
           animate={{ x: 0 }}

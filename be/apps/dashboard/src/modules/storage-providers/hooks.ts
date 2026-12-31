@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { getStorageProviderFormSchema, getStorageSettings, updateStorageSettings } from './api'
+import { getStorageProviderFormSchema, getStorageSettings, testStorageConnection, updateStorageSettings } from './api'
 import { STORAGE_SETTING_KEYS } from './constants'
 import type { StorageProvider, StorageProvidersPayload } from './types'
 import {
@@ -17,10 +17,7 @@ export function useStorageProvidersQuery(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: STORAGE_PROVIDERS_QUERY_KEY,
     queryFn: async () => {
-      const response = await getStorageSettings([
-        STORAGE_SETTING_KEYS.providers,
-        STORAGE_SETTING_KEYS.activeProvider,
-      ])
+      const response = await getStorageSettings([STORAGE_SETTING_KEYS.providers, STORAGE_SETTING_KEYS.activeProvider])
 
       const rawProviders = response.values[STORAGE_SETTING_KEYS.providers] ?? '[]'
       const providers = parseStorageProviders(rawProviders).map(provider => normalizeStorageProviderConfig(provider))
@@ -41,6 +38,13 @@ export function useStorageProviderSchemaQuery(options?: { enabled?: boolean }) {
     queryKey: STORAGE_PROVIDER_SCHEMA_QUERY_KEY,
     queryFn: async () => await getStorageProviderFormSchema(),
     enabled: options?.enabled ?? true,
+  })
+}
+
+/** Tests one saved provider (Storage page "Test connection"). */
+export function useTestStorageConnectionMutation() {
+  return useMutation({
+    mutationFn: async (providerId: string) => await testStorageConnection(providerId),
   })
 }
 

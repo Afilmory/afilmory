@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/shallow'
 
 import { Notice } from '~/components/ui-kit/Notice'
+import { useCanReadBilling } from '~/modules/auth/hooks/useWorkspaceRole'
 import { useTenantPlanQuery } from '~/modules/billing/hooks'
 
 import { AutoSelect } from './AutoSelect'
@@ -16,7 +17,8 @@ import { deriveDirectoryFromTags, formatBytes, readRecentTags, rememberRecentTag
 /** Upload Review (the one decision before sending): tags = folder, files over the plan's size flagged; Upload hands off to the tray. */
 export function PhotoUploadReview() {
   const { t } = useTranslation()
-  const planQuery = useTenantPlanQuery()
+  // Billing is owner-only: for an admin the plan is unknown, so nothing is flagged here and the server decides.
+  const planQuery = useTenantPlanQuery({ enabled: useCanReadBilling() })
   const { files, entries, totalSize, hasMovFile, unmatchedMovFiles, availableTags, selectedTags } = usePhotoUploadStore(
     useShallow(state => ({
       files: state.files,

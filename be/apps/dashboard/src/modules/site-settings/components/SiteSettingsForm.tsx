@@ -13,6 +13,7 @@ import { SchemaFormRenderer } from '../../schema-form/SchemaFormRenderer'
 import type { SchemaFormValue, UiFieldNode } from '../../schema-form/types'
 import { collectFieldNodes } from '../../schema-form/utils'
 import { useSiteSettingUiSchemaQuery, useUpdateSiteSettingsMutation } from '../hooks'
+import { normalizeFieldValue } from '../normalize-field-value'
 import type { SiteSettingEntryInput, SiteSettingUiSchemaResponse, SiteSettingValueState } from '../types'
 
 const siteSettingsKeys = {
@@ -153,7 +154,7 @@ export function SiteSettingsForm() {
   const handleChange = useCallback(
     (key: string, value: SchemaFormValue) => {
       const field = fieldMap.get(key)
-      const normalizedValue: SchemaFormValue = (value ?? field?.component.type === 'switch') ? false : ''
+      const normalizedValue = normalizeFieldValue(value, field?.component.type)
 
       setFormState(prev => ({
         ...prev,

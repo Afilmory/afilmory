@@ -5,6 +5,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Prompt,
 } from '@afilmory/ui'
 import { useQuery } from '@tanstack/react-query'
 import { Check, LogOut } from 'lucide-react'
@@ -15,7 +16,11 @@ import { currentSupportedLanguages } from '~/@types/constants'
 import { useAuthUserValue } from '~/atoms/auth'
 import { usePageRedirect } from '~/hooks/usePageRedirect'
 import { AUTH_SESSION_QUERY_KEY, fetchSession } from '~/modules/auth/api/session'
+import { useCanReadBilling } from '~/modules/auth/hooks/useWorkspaceRole'
 import { useTenantPlanQuery } from '~/modules/billing'
+import { cancelPhotoUpload } from '~/modules/photos/components/library/photo-upload/upload-job-store'
+import { LEAVE_MESSAGE_KEYS } from '~/modules/photos/components/tray/photo-tasks-leave'
+import { usePhotoTasksLeaveReason } from '~/modules/photos/components/tray/use-photo-tasks-leave'
 
 import { WORKSPACE_ROLE_KEYS } from './sidebar-nav'
 
@@ -30,7 +35,9 @@ export function UserMenu() {
   const user = useAuthUserValue()
   const { logout } = usePageRedirect()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const planQuery = useTenantPlanQuery({ enabled: Boolean(user) })
+  const leaveReason = usePhotoTasksLeaveReason()
+  const canReadBilling = useCanReadBilling()
+  const planQuery = useTenantPlanQuery({ enabled: Boolean(user) && canReadBilling })
   const { data: session } = useQuery({
     queryKey: AUTH_SESSION_QUERY_KEY,
     queryFn: fetchSession,
@@ -47,7 +54,7 @@ export function UserMenu() {
   const subtitle = [role ? t(WORKSPACE_ROLE_KEYS[role]) : null, planLabel].filter(Boolean).join(' · ')
   const currentLanguage = i18n.resolvedLanguage || i18n.language || 'en'
 
-  const handleLogout = async () => {
+  const runLogout = async () => {
     if (isLoggingOut) {
       return
     }
@@ -59,6 +66,27 @@ export function UserMenu() {
       console.error('Logout failed:', error)
       setIsLoggingOut(false)
     }
+  }
+
+  // Same guard as closing the tab: logging out mid-upload or mid-import stops it, so ask first.
+  const handleLogout = () => {
+    if (!leaveReason) {
+      void runLogout()
+      return
+    }
+    Prompt.prompt({
+      title: t('nav.user-menu.log-out-confirm.title'),
+      description: t(LEAVE_MESSAGE_KEYS[leaveReason]),
+      variant: 'danger',
+      onConfirmText: t('nav.user-menu.log-out'),
+      onCancelText: t('nav.user-menu.log-out-confirm.cancel'),
+      onConfirm: async () => {
+        if (leaveReason === 'upload') {
+          cancelPhotoUpload()
+        }
+        await runLogout()
+      },
+    })
   }
 
   return (
@@ -99,11 +127,7 @@ export function UserMenu() {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => void handleLogout()}
-          disabled={isLoggingOut}
-          icon={<LogOut className="text-red size-4" />}
-        >
+        <DropdownMenuItem onClick={handleLogout} disabled={isLoggingOut} icon={<LogOut className="text-red size-4" />}>
           <span className="text-red">{isLoggingOut ? t('nav.user-menu.logging-out') : t('nav.user-menu.log-out')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

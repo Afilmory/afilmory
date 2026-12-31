@@ -74,6 +74,7 @@ describe('summarizeImportRun', () => {
         ['skipped', 3],
       ],
       tone: 'ok',
+      status: 'done',
     })
     assert.deepEqual(summarizeImportRun(run({ inserted: 2, conflicts: 1 })), {
       parts: [
@@ -81,18 +82,20 @@ describe('summarizeImportRun', () => {
         ['attention', 1],
       ],
       tone: 'warn',
+      status: 'done',
     })
   })
 
-  it('errors turn the run red; nothing at all reads as no changes', () => {
+  it('errors read as done with errors (orange); nothing at all reads as no changes', () => {
     assert.deepEqual(summarizeImportRun(run({ updated: 1, deleted: 2, errors: 1 })), {
       parts: [
         ['updated', 1],
         ['removed', 2],
         ['failed', 1],
       ],
-      tone: 'bad',
+      tone: 'warn',
+      status: 'done-with-errors',
     })
-    assert.deepEqual(summarizeImportRun(run({})), { parts: [], tone: 'ok' })
+    assert.deepEqual(summarizeImportRun(run({})), { parts: [], tone: 'ok', status: 'done' })
   })
 })

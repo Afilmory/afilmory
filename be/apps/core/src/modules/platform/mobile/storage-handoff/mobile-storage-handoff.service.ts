@@ -1,10 +1,8 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 
 import { sha256Hex } from '@afilmory/be-utils'
-import { StorageFactory } from '@afilmory/builder/storage/index.js'
 import { mobileStorageHandoffs, tenantMemberships, tenants } from '@afilmory/db'
 import { env } from '@afilmory/env'
-import { STORAGE_PROVIDER_SECRET_PLACEHOLDER } from '@afilmory/utils'
 import { DbAccessor } from '@core/database/database.provider'
 import { BizException, ErrorCode } from '@core/errors'
 import type { SettingEntryInput } from '@core/modules/configuration/setting/setting.service'
@@ -17,15 +15,14 @@ import {
 } from '@core/modules/configuration/setting/storage-provider.constants'
 import type { BuilderStorageProvider } from '@core/modules/configuration/setting/storage-provider.utils'
 import { parseStorageProviders } from '@core/modules/configuration/setting/storage-provider.utils'
+import { StorageConnectionTester } from '@core/modules/configuration/storage-setting/storage-connection-tester.service'
 import { StorageSettingService } from '@core/modules/configuration/storage-setting/storage-setting.service'
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
-import { PhotoStorageService } from '@core/modules/content/photo/storage/photo-storage.service'
 import { and, eq, gt, inArray } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 const HANDOFF_LIFETIME_MS = 10 * 60 * 1000
 const CAPABILITY_LIFETIME_MS = 15 * 60 * 1000
-const CONNECTION_TEST_TIMEOUT_MS = 12_000
 
 @injectable()
 export class MobileStorageHandoffService {
@@ -34,7 +31,7 @@ export class MobileStorageHandoffService {
     private readonly settings: SettingService,
     private readonly storageSettings: StorageSettingService,
     private readonly systemSettings: SystemSettingService,
-    private readonly photoStorage: PhotoStorageService,
+    private readonly connectionTester: StorageConnectionTester,
   ) {}
 
   async create(input: { tenantId: string, userId: string }) {
@@ -128,22 +125,7 @@ export class MobileStorageHandoffService {
 
   async testConnection(capabilityToken: string, provider: BuilderStorageProvider): Promise<{ connected: true }> {
     const handoff = await this.requireCapability(capabilityToken)
-    const existing = (await this.settings.getStorageProvidersRaw({ tenantId: handoff.tenantId })).find(
-      candidate => candidate.id === provider.id,
-    )
-    const resolvedProvider: BuilderStorageProvider = {
-      ...provider,
-      config: Object.fromEntries(
-        Object.entries(provider.config).map(([key, value]) => [
-          key,
-          value === STORAGE_PROVIDER_SECRET_PLACEHOLDER ? (existing?.config[key] ?? value) : value,
-        ]),
-      ),
-    }
-    const config = this.photoStorage.mapProviderToStorageConfig(resolvedProvider)
-    const storage = StorageFactory.createProvider(config)
-    await this.withTimeout(storage.getFile(`.afilmory-connection-test/${randomUUID()}`))
-    return { connected: true }
+    return await this.connectionTester.assertConnection(handoff.tenantId, provider)
   }
 
   async save(
@@ -245,21 +227,5 @@ export class MobileStorageHandoffService {
     const url = new URL('storage-handoff', normalizedBase)
     url.searchParams.set('code', token)
     return url
-  }
-
-  private async withTimeout<T>(operation: Promise<T>): Promise<T> {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
-    const timeout = new Promise<never>((_, reject) => {
-      timeoutId = setTimeout(() => reject(new Error('STORAGE_CONNECTION_TEST_TIMEOUT')), CONNECTION_TEST_TIMEOUT_MS)
-      timeoutId.unref?.()
-    })
-    try {
-      return await Promise.race([operation, timeout])
-    }
-    finally {
-      if (timeoutId) {
-        clearTimeout(timeoutId)
-      }
-    }
   }
 }

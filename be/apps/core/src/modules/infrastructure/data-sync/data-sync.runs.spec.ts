@@ -1,4 +1,5 @@
 import { photoSyncRuns } from '@afilmory/db'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it, vi } from 'vitest'
 
 import { DataSyncService } from './data-sync.service'
@@ -19,7 +20,7 @@ const summary = {
 }
 
 describe('dataSyncService.listRuns', () => {
-  it('returns the latest 20 runs of the workspace, newest first', async () => {
+  it('returns the latest 20 import runs of the workspace (no dry runs), newest first', async () => {
     const rows = [
       {
         id: 'run-2',
@@ -33,23 +34,26 @@ describe('dataSyncService.listRuns', () => {
         updatedAt: '2026-12-31T00:01:00.000Z',
       },
     ]
-    const calls: { table?: unknown, limit?: number, orderBy?: number } = {}
+    const calls: { table?: unknown, limit?: number, orderBy?: number, where?: unknown } = {}
     const db = {
       select: () => ({
         from: (table: unknown) => {
           calls.table = table
           return {
-            where: () => ({
-              orderBy: (...order: unknown[]) => {
-                calls.orderBy = order.length
-                return {
-                  limit: async (limit: number) => {
-                    calls.limit = limit
-                    return rows
-                  },
-                }
-              },
-            }),
+            where: (condition: unknown) => {
+              calls.where = condition
+              return {
+                orderBy: (...order: unknown[]) => {
+                  calls.orderBy = order.length
+                  return {
+                    limit: async (limit: number) => {
+                      calls.limit = limit
+                      return rows
+                    },
+                  }
+                },
+              }
+            },
           }
         },
       }),
@@ -72,6 +76,10 @@ describe('dataSyncService.listRuns', () => {
     expect(calls.table).toBe(photoSyncRuns)
     expect(calls.limit).toBe(20)
     expect(calls.orderBy).toBeGreaterThan(0)
+    // Previews (dry runs) are filtered in SQL so they cannot crowd out real imports.
+    const where = new PgDialect().sqlToQuery(calls.where as never)
+    expect(where.sql).toContain('"photo_sync_run"."dry_run" = $2')
+    expect(where.params).toEqual(['tenant-1', false])
     expect(runs).toEqual([
       {
         id: 'run-2',

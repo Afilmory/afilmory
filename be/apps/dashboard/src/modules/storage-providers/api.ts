@@ -21,6 +21,16 @@ export async function updateStorageSettings(entries: readonly StorageSettingEntr
   })
 }
 
+export type StorageConnectionResult = { connected: boolean, message: string | null }
+
+/** Reads a random key through a saved provider; the storage error comes back in `message`. */
+export async function testStorageConnection(providerId: string) {
+  return await coreApi<StorageConnectionResult>(`${STORAGE_SETTINGS_ENDPOINT}/test`, {
+    method: 'POST',
+    body: { providerId },
+  })
+}
+
 export async function getStorageProviderFormSchema(): Promise<StorageProviderFormSchema> {
   const response = await coreApi<{ providerForm: StorageProviderFormSchema }>(`${STORAGE_SETTINGS_ENDPOINT}/ui-schema`)
   return response.providerForm

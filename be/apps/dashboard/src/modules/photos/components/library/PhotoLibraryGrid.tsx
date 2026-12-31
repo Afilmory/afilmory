@@ -140,7 +140,7 @@ export function PhotoLibraryGrid() {
         cameras={cameras}
         onChange={patch}
       />
-      <PhotoSelectionBar visibleAssets={visibleAssets} />
+      <PhotoSelectionBar visibleAssets={visibleAssets} conflictTypes={conflictTypes} />
       {content}
     </div>
   )

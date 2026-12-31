@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Panel, StatusBadge } from '~/components/ui-kit'
 
 import { storageProvidersI18nKeys } from '../constants'
+import { useTestStorageConnectionMutation } from '../hooks'
 import type { StorageProvider, StorageProviderFieldDefinition } from '../types'
 
 const MAX_FACTS = 4
@@ -32,6 +33,15 @@ export function ProviderPanel({
   onRemove,
 }: ProviderPanelProps) {
   const { t } = useTranslation()
+  const connectionTest = useTestStorageConnectionMutation()
+  const testResult = connectionTest.data
+  const testFailure = connectionTest.isError
+    ? connectionTest.error instanceof Error
+      ? connectionTest.error.message
+      : String(connectionTest.error)
+    : testResult && !testResult.connected
+      ? (testResult.message ?? '')
+      : null
   const facts = fields
     .filter(field => !field.sensitive && (provider.config[field.key] ?? '').trim().length > 0)
     .slice(0, MAX_FACTS)
@@ -63,10 +73,29 @@ export function ProviderPanel({
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onEdit}>
           {t(storageProvidersI18nKeys.card.edit)}
         </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy || connectionTest.isPending}
+          isLoading={connectionTest.isPending}
+          onClick={() => connectionTest.mutate(provider.id)}
+        >
+          {t('storage.panel.test')}
+        </Button>
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onRemove}>
           {t('storage.panel.remove')}
         </Button>
       </div>
+      {connectionTest.isPending ? null : testFailure !== null ? (
+        <p className="text-red mt-2 text-xs break-words" role="status">
+          {t('storage.panel.test-failed', { message: testFailure })}
+        </p>
+      ) : testResult?.connected ? (
+        <p className="text-green mt-2 text-xs" role="status">
+          {t('storage.panel.test-ok')}
+        </p>
+      ) : null}
     </Panel>
   )
 }

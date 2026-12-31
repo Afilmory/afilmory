@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 
 import { useAuthUserValue } from '~/atoms/auth'
 import { MainPageLayout } from '~/components/layouts/MainPageLayout'
+import { useCanReadBilling } from '~/modules/auth/hooks/useWorkspaceRole'
 import { PhotoUploadButton } from '~/modules/photos/components/library/PhotoUploadButton'
 
 import { useDashboardOverviewQuery } from '../hooks'
@@ -35,6 +36,8 @@ export function HomePage() {
   const format = useHomeFormatters()
   const overviewQuery = useDashboardOverviewQuery()
   const totalPhotos = overviewQuery.data?.stats.totalPhotos
+  // Plan & usage is the owner's; admins see Library alone.
+  const showPlan = useCanReadBilling()
 
   const greeting = t(greetingKey(new Date().getHours()), { name: user?.name || user?.email || '' })
   const description
@@ -59,9 +62,9 @@ export function HomePage() {
       <div className="flex flex-col gap-4">
         <NeedsYouPanel />
         <JustPublishedPanel />
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={showPlan ? 'grid gap-4 md:grid-cols-2' : 'grid gap-4'}>
           <LibraryPanel />
-          <PlanPanel />
+          {showPlan ? <PlanPanel /> : null}
         </div>
       </div>
     </MainPageLayout>

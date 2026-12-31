@@ -8,7 +8,12 @@ import { usePhotoSyncRunsQuery } from '../../hooks'
 import { summarizeImportRun } from './import-preview'
 import { useImportRunLine } from './use-import-run-line'
 
-/** Live import runs from GET /data-sync/runs (previews wrote nothing and are left out). */
+const STATUS_KEYS = {
+  'done': 'photos.import.history.done',
+  'done-with-errors': 'photos.import.history.done-with-errors',
+} as const satisfies Record<ReturnType<typeof summarizeImportRun>['status'], I18nKeys>
+
+/** Live import runs from GET /data-sync/runs (the server leaves previews out). */
 export function ImportHistory() {
   const { t, i18n } = useTranslation()
   const runsQuery = usePhotoSyncRunsQuery()
@@ -38,14 +43,14 @@ export function ImportHistory() {
       ) : (
         <ul className="divide-separator divide-y">
           {runs.map((run) => {
-            const { tone } = summarizeImportRun(run)
+            const { tone, status } = summarizeImportRun(run)
             return (
               <li key={run.id} className="flex items-center gap-3 py-2.5">
                 <span className="text-text-tertiary w-14 shrink-0 text-xs">
                   {new Date(run.completedAt).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' })}
                 </span>
                 <span className="text-text min-w-0 flex-1 text-xs">{lineOf(run.summary)}</span>
-                <StatusBadge tone={tone}>{t('photos.import.history.done')}</StatusBadge>
+                <StatusBadge tone={tone}>{t(STATUS_KEYS[status])}</StatusBadge>
               </li>
             )
           })}

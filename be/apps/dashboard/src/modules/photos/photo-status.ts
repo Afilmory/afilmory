@@ -80,6 +80,23 @@ export function getConflictActions(type: PhotoSyncConflictType | null | undefine
   }
 }
 
+/** Conflict types whose two outcomes read the same for any number of photos (duplicates name each file, so no bulk). */
+const BULK_CONFLICT_TYPES: ReadonlySet<PhotoSyncConflictType> = new Set(['missing-in-storage', 'metadata-mismatch'])
+
+/**
+ * Selection-bar outcomes for the selected photos: offered only when every one has the same bulk-able conflict
+ * type; a mixed selection (or one with a photo that is not in conflict) offers none.
+ */
+export function getBulkConflictActions(
+  types: ReadonlyArray<PhotoSyncConflictType | null | undefined>,
+): ConflictAction[] {
+  const [first] = types
+  if (!first || !BULK_CONFLICT_TYPES.has(first) || types.some(type => type !== first)) {
+    return []
+  }
+  return getConflictActions(first)
+}
+
 const MANAGED_PROVIDER = 'managed'
 const DATABASE_ONLY_PROVIDER = 'database-only'
 

@@ -1,23 +1,28 @@
 import { BizException, ErrorCode } from '@core/errors'
 import { TenantRoles } from '@core/guards/roles.decorator'
 import { BypassResponseTransform } from '@core/interceptors/response-transform.decorator'
-import { Body, Controller, Delete, Get, Param, Post } from '@tsuki-hono/common'
+import { requireTenantContext } from '@core/modules/platform/tenant/tenant.context'
+import { Body, Controller, createZodSchemaDto, Delete, Get, Param, Post } from '@tsuki-hono/common'
+import { z } from 'zod'
 
 import type { GetSettingsBodyDto } from '../setting/setting.dto'
 import { DeleteSettingDto, GetSettingDto, SetSettingDto } from '../setting/setting.dto'
 import type { SettingEntryInput } from '../setting/setting.service'
+import { StorageConnectionTester } from './storage-connection-tester.service'
 import { StorageSettingService } from './storage-setting.service'
 
-const STORAGE_SETTING_KEYS = [
-  'builder.storage.providers',
-  'builder.storage.activeProvider',
-] as const
+const STORAGE_SETTING_KEYS = ['builder.storage.providers', 'builder.storage.activeProvider'] as const
 type StorageSettingKey = (typeof STORAGE_SETTING_KEYS)[number]
+
+class TestConnectionDto extends createZodSchemaDto(z.object({ providerId: z.string().trim().min(1).max(100) })) {}
 
 @Controller('storage/settings')
 @TenantRoles('admin')
 export class StorageSettingController {
-  constructor(private readonly storageSettingService: StorageSettingService) {}
+  constructor(
+    private readonly storageSettingService: StorageSettingService,
+    private readonly connectionTester: StorageConnectionTester,
+  ) {}
 
   @Get('/ui-schema')
   @BypassResponseTransform()
@@ -41,6 +46,13 @@ export class StorageSettingController {
     return { values }
   }
 
+  /** Reads a random key through a saved provider; the outcome (connected or the storage error) is in the body. */
+  @Post('/test')
+  async testConnection(@Body() { providerId }: TestConnectionDto) {
+    const tenant = requireTenantContext()
+    return await this.connectionTester.checkSavedProvider(tenant.tenant.id, providerId)
+  }
+
   @Post('/batch')
   @BypassResponseTransform()
   async getMany(@Body() { keys }: GetSettingsBodyDto) {
@@ -57,7 +69,7 @@ export class StorageSettingController {
 
   @Post('/')
   async set(@Body() { entries }: SetSettingDto) {
-    entries.forEach((entry) => this.ensureKeyAllowed(entry.key))
+    entries.forEach(entry => this.ensureKeyAllowed(entry.key))
     await this.storageSettingService.setMany(entries as readonly SettingEntryInput[])
     return { updated: entries }
   }

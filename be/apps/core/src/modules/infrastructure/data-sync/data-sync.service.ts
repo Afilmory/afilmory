@@ -295,7 +295,8 @@ export class DataSyncService {
       .get()
       .select()
       .from(photoSyncRuns)
-      .where(eq(photoSyncRuns.tenantId, tenant.tenant.id))
+      // Import history only: previews (dry runs) would crowd real imports out of the limit.
+      .where(and(eq(photoSyncRuns.tenantId, tenant.tenant.id), eq(photoSyncRuns.dryRun, false)))
       .orderBy(desc(photoSyncRuns.completedAt), desc(photoSyncRuns.id))
       .limit(SYNC_RUN_HISTORY_LIMIT)
 
