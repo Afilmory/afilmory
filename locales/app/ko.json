@@ -205,7 +205,7 @@
   "exif.gps.view.map": "고트맵에서 보기",
   "exif.grain.effect.intensity": "그레인 효과 강도",
   "exif.grain.effect.size": "그레인 효과 크기",
-  "exif.header.title": "사진 검사기",
+  "exif.header.title": "정보",
   "exif.highlight.ratio": "하이라이트 비율",
   "exif.highlight.tone": "하이라이트 톤",
   "exif.histogram": "히스토그램",
@@ -439,10 +439,12 @@
   "photo.live.tooltip.mobile.main": "라이브 배지를 탭하여 라이브 포토 재생",
   "photo.live.tooltip.mobile.zoom": "라이브 배지를 탭하여 라이브 포토 재생/더블 탭하여 확대",
   "photo.regions.hide": "영역 박스 숨기기",
+  "photo.regions.mark-all": "사진에 표시",
   "photo.regions.preview": "{{name}} 영역 미리보기",
   "photo.regions.region": "영역",
   "photo.regions.show": "영역 박스 표시",
   "photo.regions.title": "영역",
+  "photo.regions.unmark-all": "표시 숨기기",
   "photo.regions.unnamed": "이름 없는 영역",
   "photo.share.actions": "작업",
   "photo.share.copy.failed": "복사 실패",
@@ -488,5 +490,6 @@
   "video.format.mov.not.supported": "브라우저가 MOV 형식을 지원하지 않아 변환이 필요합니다.",
   "video.format.mov.supported": "브라우저가 MOV 형식을 기본적으로 지원하므로 변환을 건너뜁니다.",
   "video.motion-photo.extracting": "내장된 비디오 추출 중...",
+  "viewer.close": "닫기",
   "viewer.info.toggle": "정보"
 }

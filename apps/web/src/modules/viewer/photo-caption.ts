@@ -2,6 +2,8 @@ import type { PhotoManifest } from '../../types/photo'
 import { getCaptureTime } from '../gallery/capture-time'
 
 export interface PhotoCaption {
+  /** The photo's own title; a camera file name is replaced by its first region or tag, else null */
+  title: string | null
   /** "date · place · camera", null when none of them is known */
   primary: string | null
   /** "600mm  f/6.3  1/250s  ISO 1400", null when no parameter is known */
@@ -78,11 +80,29 @@ const joinParts = (parts: (string | null | undefined)[], separator: string) => {
   return present.length > 0 ? present.join(separator) : null
 }
 
+const normalize = (value: string) => value.toLowerCase().replaceAll(/[\s_-]+/g, '')
+
+// DSC_7132, DSCF0842, IMG_5469, PXL_2024…, _MG_1234, P1010001, 20240101_123456: names cameras and phones give files.
+const CAMERA_FILE_NAME = /^(?:dscf?|img|pxl|_?mg|dji|gopr|p\d{3}|r\d{3}|\d{8})[\s_-]?\d+(?:[\s_-]\d+)*$/i
+
+const isFileName = (title: string, id: string) =>
+  normalize(title) === normalize(id) || CAMERA_FILE_NAME.test(title.trim())
+
+const captionTitle = (photo: PhotoManifest): string | null => {
+  const title = photo.title?.trim()
+  if (title && !isFileName(title, photo.id)) {
+    return title
+  }
+  const region = photo.regions?.find(item => item.name?.trim())?.name?.trim()
+  return region || photo.tags?.find(tag => tag.trim())?.trim() || null
+}
+
 export const formatPhotoCaption = (photo: PhotoManifest, language: string): PhotoCaption => {
   const locale = toIntlLocale(language)
   const place = photo.location?.city || photo.location?.locationName
 
   return {
+    title: captionTitle(photo),
     primary: joinParts([formatCaptureDate(photo, locale), place, photo.exif?.Model], ' · '),
     params: joinParts([formatFocalLength(photo), formatAperture(photo), formatShutter(photo), formatIso(photo)], '  '),
   }

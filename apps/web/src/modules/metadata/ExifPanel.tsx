@@ -14,13 +14,6 @@ import { useNavigate } from 'react-router'
 import { isExiftoolLoadedAtom } from '~/atoms/app'
 import { showPhotoFileNames } from '~/config'
 import { useMobile } from '~/hooks/useMobile'
-import {
-  CarbonIsoOutline,
-  MaterialSymbolsExposure,
-  MaterialSymbolsShutterSpeed,
-  StreamlineImageAccessoriesLensesPhotosCameraShutterPicturePhotographyPicturesPhotoLens,
-  TablerAperture,
-} from '~/icons'
 import { convertExifGPSToDecimal } from '~/lib/map-utils'
 import { getRenderablePhotoRegions } from '~/modules/viewer/photo-region-bounds'
 
@@ -32,7 +25,35 @@ import { MiniMap } from './MiniMap'
 import { PhotoRegionsSection } from './PhotoRegionsSection'
 import { RawExifViewer } from './RawExifViewer'
 
-const captureChipClassName = 'border-accent/20 bg-accent/10 flex h-6 items-center gap-2 rounded-md border px-2'
+type FormattedExif = NonNullable<ReturnType<typeof formatExifData>>
+
+const splitUnit = (value: string, unit: string) =>
+  value.endsWith(unit) ? { value: value.slice(0, -unit.length), unit } : { value, unit: '' }
+
+const CaptureParams: FC<{ exif: FormattedExif }> = ({ exif }) => {
+  const focal = exif.focalLength ?? exif.focalLength35mm
+  const shutter = exif.shutterSpeed ? splitUnit(String(exif.shutterSpeed), 's') : null
+  const items = [
+    focal ? { value: String(focal), unit: 'mm' } : null,
+    exif.aperture ? { value: String(exif.aperture), unit: '' } : null,
+    shutter,
+    exif.iso ? { value: String(exif.iso), unit: 'ISO' } : null,
+  ].filter(Boolean) as { value: string, unit: string }[]
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-4 gap-1 font-mono tabular-nums">
+        {items.map(item => (
+          <div key={item.value + item.unit} className="flex items-baseline gap-0.5">
+            <span className="text-text text-base">{item.value}</span>
+            {item.unit && <span className="text-text-tertiary text-[11px]">{item.unit}</span>}
+          </div>
+        ))}
+      </div>
+      {exif.exposureBias && <span className="text-text-tertiary font-mono text-xs">{exif.exposureBias}</span>}
+    </div>
+  )
+}
 
 interface ExifPanelBaseProps {
   currentPhoto: PhotoManifestItem
@@ -63,8 +84,8 @@ export const ExifPanel: FC<ExifPanelProps> = ({
       className={`${
         isMobile
           ? 'exif-panel-mobile fixed right-0 bottom-0 left-0 z-10 max-h-[60vh] w-full rounded-t-2xl backdrop-blur-2xl'
-          : 'relative w-80 shrink-0 backdrop-blur-2xl'
-      } border-accent/20 flex flex-col text-white`}
+          : 'bg-material-thick relative w-80 shrink-0 border-l border-white/10 backdrop-blur-2xl'
+      } flex flex-col text-white`}
       initial={{
         opacity: 0,
         ...(isMobile ? { y: 100 } : { x: 100 }),
@@ -78,24 +99,13 @@ export const ExifPanel: FC<ExifPanelProps> = ({
         ...(isMobile ? { y: 100 } : { x: 100 }),
       }}
       transition={Spring.presets.smooth}
-      style={{
-        pointerEvents: visible ? 'auto' : 'none',
-        backgroundImage:
-          'linear-gradient(to bottom right, rgba(var(--color-materialMedium)), rgba(var(--color-materialThick)), transparent)',
-        boxShadow:
-          '0 8px 32px color-mix(in srgb, var(--color-accent) 8%, transparent), 0 4px 16px color-mix(in srgb, var(--color-accent) 6%, transparent), 0 2px 8px rgba(0, 0, 0, 0.1)',
-      }}
+      style={{ pointerEvents: visible ? 'auto' : 'none' }}
     >
-      {/* Inner glow layer */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(to bottom right, color-mix(in srgb, var(--color-accent) 5%, transparent), transparent, color-mix(in srgb, var(--color-accent) 5%, transparent))',
-        }}
-      />
-      <div className="relative z-10 mb-4 flex shrink-0 items-center justify-between p-4 pb-0">
-        <h3 className={`${isMobile ? 'text-base' : 'text-lg'} font-semibold`}>{t('exif.header.title')}</h3>
+      <div className="relative z-10 mb-4 flex shrink-0 items-center justify-between gap-2 p-4 pb-0">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h3 className="text-base font-semibold">{t('exif.header.title')}</h3>
+          <span className="text-text-secondary truncate text-xs">{currentPhoto.id}</span>
+        </div>
         {!isMobile && isExiftoolLoaded && <RawExifViewer currentPhoto={currentPhoto} />}
         {isMobile && onClose && (
           <button
@@ -180,56 +190,9 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
             || formattedExifData.exposureBias
             || formattedExifData.focalLength35mm) && (
           <ExifSection title={t('exif.capture.parameters')}>
-            <div className="grid grid-cols-2 gap-2">
-              {formattedExifData.focalLength35mm && (
-                <div className={captureChipClassName}>
-                  <StreamlineImageAccessoriesLensesPhotosCameraShutterPicturePhotographyPicturesPhotoLens className="text-sm text-white/70" />
-                  <span className="text-xs">
-                    {formattedExifData.focalLength35mm}
-                    mm
-                  </span>
-                </div>
-              )}
-
-              {formattedExifData.aperture && (
-                <div className={captureChipClassName}>
-                  <TablerAperture className="text-sm text-white/70" />
-                  <span className="text-xs">{formattedExifData.aperture}</span>
-                </div>
-              )}
-
-              {formattedExifData.shutterSpeed && (
-                <div className={captureChipClassName}>
-                  <MaterialSymbolsShutterSpeed className="text-sm text-white/70" />
-                  <span className="text-xs">{formattedExifData.shutterSpeed}</span>
-                </div>
-              )}
-
-              {formattedExifData.iso && (
-                <div className={captureChipClassName}>
-                  <CarbonIsoOutline className="text-sm text-white/70" />
-                  <span className="text-xs">
-                    ISO
-                    {formattedExifData.iso}
-                  </span>
-                </div>
-              )}
-
-              {formattedExifData.exposureBias && (
-                <div className={captureChipClassName}>
-                  <MaterialSymbolsExposure className="text-sm text-white/70" />
-                  <span className="text-xs">{formattedExifData.exposureBias}</span>
-                </div>
-              )}
-            </div>
+            <CaptureParams exif={formattedExifData} />
           </ExifSection>
         )}
-
-        <PhotoRegionsSection
-          regions={regions}
-          activeRegionId={activeRegionId}
-          onActiveRegionChange={onActiveRegionChange}
-        />
 
         {formattedExifData?.gps && (
           <ExifSection title={t('exif.gps.location.info')} className="gap-3">
@@ -269,7 +232,7 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
                   type="button"
                   onClick={() => handleTagClick(tag)}
                   key={tag}
-                  className="glassmorphic-btn border-accent/20 bg-accent/10 inline-flex cursor-pointer items-center rounded-full border px-2 py-1 text-xs text-white/90 backdrop-blur-sm"
+                  className="bg-fill-secondary hover:bg-fill text-text inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-xs transition-colors duration-200"
                 >
                   {tag}
                 </MotionButtonBase>
@@ -277,6 +240,12 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
             </div>
           </ExifSection>
         )}
+
+        <PhotoRegionsSection
+          regions={regions}
+          activeRegionId={activeRegionId}
+          onActiveRegionChange={onActiveRegionChange}
+        />
 
         {formattedExifData && (
           <Fragment>
@@ -431,11 +400,6 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
                 />
               </div>
             </ExifRowGroup>
-          </ExifSection>
-        )}
-
-        {currentPhoto.toneAnalysis && (
-          <ExifSection title={t('exif.histogram')}>
             <HistogramChart thumbnailUrl={currentPhoto.thumbnailUrl} />
           </ExifSection>
         )}

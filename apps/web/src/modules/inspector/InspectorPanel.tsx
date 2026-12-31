@@ -3,7 +3,6 @@ import { ActionButton, MobileTabGroup, MobileTabItem, SegmentGroup, SegmentItem 
 import { Spring } from '@afilmory/utils'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { PanelRightClose } from 'lucide-react'
 import { m } from 'motion/react'
 import type { FC } from 'react'
 import { useState } from 'react'
@@ -44,8 +43,8 @@ export const InspectorPanel: FC<{
       className={`${
         isMobile
           ? 'inspector-panel-mobile fixed right-0 bottom-0 left-0 z-10 h-[60vh] w-full rounded-t-lg backdrop-blur-2xl'
-          : 'relative w-80 shrink-0 backdrop-blur-2xl'
-      } border-accent/20 flex flex-col text-white`}
+          : 'bg-material-thick relative w-80 shrink-0 border-l border-white/10 backdrop-blur-2xl'
+      } flex flex-col text-white`}
       initial={{
         opacity: 0,
         ...(isMobile ? { y: 100 } : { x: 100 }),
@@ -59,23 +58,8 @@ export const InspectorPanel: FC<{
         ...(isMobile ? { y: 100 } : { x: 100 }),
       }}
       transition={Spring.presets.smooth}
-      style={{
-        pointerEvents: visible ? 'auto' : 'none',
-        backgroundImage:
-          'linear-gradient(to bottom right, rgba(var(--color-materialMedium)), rgba(var(--color-materialThick)))',
-        boxShadow:
-          '0 8px 32px color-mix(in srgb, var(--color-accent) 8%, transparent), 0 4px 16px color-mix(in srgb, var(--color-accent) 6%, transparent), 0 2px 8px rgba(0, 0, 0, 0.1)',
-      }}
+      style={{ pointerEvents: visible ? 'auto' : 'none' }}
     >
-      {/* Inner glow layer */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(to bottom right, color-mix(in srgb, var(--color-accent) 5%, transparent), transparent, color-mix(in srgb, var(--color-accent) 5%, transparent))',
-        }}
-      />
-
       {/* Header with tabs and actions */}
       <div className="relative z-50 shrink-0">
         {isMobile ? (
@@ -150,8 +134,8 @@ export const InspectorPanel: FC<{
               )}
             </SegmentGroup>
             {onClose && (
-              <ActionButton onClick={onClose} aria-label="Collapse inspector panel">
-                <PanelRightClose className="size-4" />
+              <ActionButton onClick={onClose} aria-label={t('viewer.close')}>
+                <i className="i-mingcute-close-line" />
               </ActionButton>
             )}
           </div>

@@ -18,9 +18,9 @@ interface PhotoCaptionProps {
 
 export const PhotoCaption = ({ photo, hidden, isMobile, chromeOpacity }: PhotoCaptionProps) => {
   const { i18n } = useTranslation()
-  const { primary, params } = useMemo(() => formatPhotoCaption(photo, i18n.language), [photo, i18n.language])
+  const { title, primary, params } = useMemo(() => formatPhotoCaption(photo, i18n.language), [photo, i18n.language])
 
-  if (!primary && !params) {
+  if (!title && !primary && !params) {
     return null
   }
 
@@ -34,15 +34,28 @@ export const PhotoCaption = ({ photo, hidden, isMobile, chromeOpacity }: PhotoCa
         animate={{ opacity: hidden ? 0 : 1 }}
         transition={Spring.presets.snappy}
         aria-hidden={hidden}
-        className={isMobile ? 'relative px-3 pt-10 pb-3' : 'relative px-5 pt-16 pb-4'}
+        className={isMobile ? 'relative px-4 pt-12 pb-3' : 'relative px-6 pt-24 pb-5'}
       >
-        <div className="absolute inset-0 bg-linear-to-t from-black/55 via-black/20 to-transparent" />
-        <div className="relative flex max-w-[min(36rem,80%)] flex-col gap-0.5 text-white">
+        <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/25 to-transparent" />
+        <div className="relative flex max-w-[min(36rem,80%)] flex-col text-white">
+          {title && (
+            <p className={isMobile ? 'truncate text-sm font-semibold' : 'truncate text-lg font-semibold'}>{title}</p>
+          )}
           {primary && (
-            <p className={isMobile ? 'truncate text-xs font-medium' : 'truncate text-sm font-medium'}>{primary}</p>
+            <p className={isMobile ? 'mt-0.5 truncate text-xs text-white/75' : 'mt-1 truncate text-sm text-white/75'}>
+              {primary}
+            </p>
           )}
           {params && (
-            <p className="truncate font-mono text-[11px] whitespace-pre text-white/70 tabular-nums">{params}</p>
+            <p
+              className={
+                isMobile
+                  ? 'mt-1 truncate font-mono text-[11px] whitespace-pre text-white/55 tabular-nums'
+                  : 'mt-1.5 truncate font-mono text-xs whitespace-pre text-white/55 tabular-nums'
+              }
+            >
+              {params}
+            </p>
           )}
         </div>
       </m.div>

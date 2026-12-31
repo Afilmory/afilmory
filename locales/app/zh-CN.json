@@ -235,7 +235,7 @@
   "exif.gps.view.map": "在高德地图中查看",
   "exif.grain.effect.intensity": "颗粒效果强度",
   "exif.grain.effect.size": "颗粒效果大小",
-  "exif.header.title": "照片信息",
+  "exif.header.title": "信息",
   "exif.highlight.ratio": "高光占比",
   "exif.highlight.tone": "高光色调",
   "exif.histogram": "直方图",
@@ -473,10 +473,12 @@
   "photo.live.tooltip.mobile.zoom": "轻点实况标识播放实况照片/双击以缩放",
   "photo.reaction.success": "点赞成功",
   "photo.regions.hide": "隐藏识别框",
+  "photo.regions.mark-all": "在照片上标出",
   "photo.regions.preview": "预览{{name}}区域",
   "photo.regions.region": "区域",
   "photo.regions.show": "显示识别框",
   "photo.regions.title": "区域标注",
+  "photo.regions.unmark-all": "取消标出",
   "photo.regions.unnamed": "未命名区域",
   "photo.share.actions": "操作",
   "photo.share.copy.failed": "复制失败",
@@ -524,5 +526,6 @@
   "video.format.mov.not.supported": "浏览器不支持 MOV 格式，需要转换",
   "video.format.mov.supported": "浏览器原生支持 MOV 格式，跳过转换",
   "video.motion-photo.extracting": "正在提取嵌入的视频...",
+  "viewer.close": "关闭",
   "viewer.info.toggle": "信息"
 }

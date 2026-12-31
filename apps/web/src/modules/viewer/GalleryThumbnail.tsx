@@ -12,7 +12,7 @@ import type { PhotoManifest } from '~/types/photo'
 
 const thumbnailSize = {
   mobile: 48,
-  desktop: 64,
+  desktop: 48,
 }
 
 export const GalleryThumbnail: FC<{
@@ -128,7 +128,7 @@ export const GalleryThumbnail: FC<{
 
   return (
     <m.div
-      className="pb-safe bg-material-medium z-10 shrink-0 backdrop-blur-2xl"
+      className="pb-safe z-10 shrink-0 bg-black/35 backdrop-blur-2xl"
       initial={disableEntryTransition ? false : { y: 100, opacity: 0 }}
       animate={{
         y: visible ? 0 : 48,
@@ -136,19 +136,8 @@ export const GalleryThumbnail: FC<{
       }}
       exit={{ y: 100, opacity: 0 }}
       transition={Spring.presets.smooth}
-      style={{
-        pointerEvents: visible ? 'auto' : 'none',
-        boxShadow:
-          '0 -8px 32px color-mix(in srgb, var(--color-accent) 8%, transparent), 0 -4px 16px color-mix(in srgb, var(--color-accent) 6%, transparent), 0 -2px 8px rgba(0, 0, 0, 0.1)',
-      }}
+      style={{ pointerEvents: visible ? 'auto' : 'none' }}
     >
-      {/* Inner glow layer */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: 'linear-gradient(to top, color-mix(in srgb, var(--color-accent) 5%, transparent), transparent)',
-        }}
-      />
       <div ref={scrollContainerRef} className="scrollbar-none relative z-10 overflow-x-auto">
         <div
           style={{
@@ -179,11 +168,10 @@ export const GalleryThumbnail: FC<{
                       <button
                         type="button"
                         className={clsxm(
-                          'contain-intrinsic-size h-full w-full overflow-hidden transition-all',
-                          'hover:grayscale-0',
+                          'contain-intrinsic-size relative h-full w-full overflow-hidden transition-opacity duration-200',
                           isCurrent
-                            ? 'scale-110 border-accent shadow-[0_0_20px_color-mix(in_srgb,var(--color-accent)_20%,transparent)]'
-                            : 'grayscale border-accent/20',
+                            ? 'opacity-100 after:absolute after:inset-0 after:z-10 after:ring-2 after:ring-accent after:ring-inset'
+                            : 'opacity-50 hover:opacity-100',
                         )}
                         onClick={() => onIndexChange(virtualItem.index)}
                       >
@@ -240,11 +228,10 @@ export const GalleryThumbnail: FC<{
                   <button
                     type="button"
                     className={clsxm(
-                      'contain-intrinsic-size h-full w-full overflow-hidden transition-all',
-                      'hover:grayscale-0',
+                      'contain-intrinsic-size relative h-full w-full overflow-hidden transition-opacity duration-200',
                       isCurrent
-                        ? 'scale-110 border-accent shadow-[0_0_20px_color-mix(in_srgb,var(--color-accent)_20%,transparent)]'
-                        : 'grayscale border-accent/20',
+                        ? 'opacity-100 after:absolute after:inset-0 after:z-10 after:ring-2 after:ring-accent after:ring-inset'
+                        : 'opacity-50',
                     )}
                     onClick={() => onIndexChange(virtualItem.index)}
                   >

@@ -87,6 +87,33 @@ describe('formatPhotoCaption', () => {
 
   it('returns nulls when there is nothing to say', () => {
     const caption = formatPhotoCaption(makePhoto({ dateTaken: '' }, null), 'en')
-    assert.deepEqual(caption, { primary: null, params: null })
+    assert.deepEqual(caption, { title: null, primary: null, params: null })
+  })
+})
+
+describe('formatPhotoCaption title', () => {
+  it('uses a real title as it is', () => {
+    assert.equal(formatPhotoCaption(makePhoto({ id: 'DSC_7132', title: 'Morning robin' }), 'en').title, 'Morning robin')
+  })
+
+  it('replaces a file-name title with the first region name, then the first tag', () => {
+    const regions = [{ name: '旅鸫', type: 'Object' }] as unknown as PhotoManifest['regions']
+    assert.equal(
+      formatPhotoCaption(makePhoto({ id: 'DSC_7132', title: 'DSC 7132', regions, tags: ['bird'] }), 'en').title,
+      '旅鸫',
+    )
+    assert.equal(
+      formatPhotoCaption(makePhoto({ id: 'DSCF0842', title: 'DSCF0842', tags: ['street'] }), 'en').title,
+      'street',
+    )
+    assert.equal(
+      formatPhotoCaption(makePhoto({ id: 'IMG_20251111_002156', title: 'IMG 20251111 002156' }), 'en').title,
+      null,
+    )
+  })
+
+  it('treats camera-style names as file names even when they differ from the id', () => {
+    assert.equal(formatPhotoCaption(makePhoto({ id: 'a1', title: 'IMG_5469', tags: ['tea'] }), 'en').title, 'tea')
+    assert.equal(formatPhotoCaption(makePhoto({ id: 'a2', title: 'PXL_20240101_123456789' }), 'en').title, null)
   })
 })

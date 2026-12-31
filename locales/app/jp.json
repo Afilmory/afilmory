@@ -205,7 +205,7 @@
   "exif.gps.view.map": "高德地図で表示",
   "exif.grain.effect.intensity": "グレインエフェクト強度",
   "exif.grain.effect.size": "グレインエフェクトサイズ",
-  "exif.header.title": "フォトインスペクター",
+  "exif.header.title": "情報",
   "exif.highlight.ratio": "ハイライト比率",
   "exif.highlight.tone": "ハイライトトーン",
   "exif.histogram": "ヒストグラム",
@@ -439,10 +439,12 @@
   "photo.live.tooltip.mobile.main": "ライブバッジをタップしてライブフォトを再生",
   "photo.live.tooltip.mobile.zoom": "ライブバッジをタップしてライブフォトを再生/ダブルタップしてズーム",
   "photo.regions.hide": "領域ボックスを隠す",
+  "photo.regions.mark-all": "写真上に表示",
   "photo.regions.preview": "{{name}}の領域をプレビュー",
   "photo.regions.region": "領域",
   "photo.regions.show": "領域ボックスを表示",
   "photo.regions.title": "領域",
+  "photo.regions.unmark-all": "表示を消す",
   "photo.regions.unnamed": "名前のない領域",
   "photo.share.actions": "アクション",
   "photo.share.copy.failed": "コピーに失敗しました",
@@ -488,5 +490,6 @@
   "video.format.mov.not.supported": "ブラウザが MOV 形式をサポートしていないため、変換が必要です",
   "video.format.mov.supported": "ブラウザが MOV 形式をネイティブでサポートしているため、変換をスキップします",
   "video.motion-photo.extracting": "埋め込み動画を抽出しています...",
+  "viewer.close": "閉じる",
   "viewer.info.toggle": "情報"
 }

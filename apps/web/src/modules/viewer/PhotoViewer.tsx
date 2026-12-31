@@ -15,8 +15,9 @@ import {
   useViewerMobileInteractions,
   useViewerTransitions,
 } from '@afilmory/viewer-motion'
+import { useAtom } from 'jotai'
 import { AnimatePresence, m } from 'motion/react'
-import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Swiper as SwiperType } from 'swiper'
 import { Navigation, Virtual } from 'swiper/modules'
@@ -40,6 +41,7 @@ import { MobilePhotoInspectorSheet } from './MobilePhotoInspectorSheet'
 import { getRenderablePhotoRegions } from './photo-region-bounds'
 import { PhotoCaption } from './PhotoCaption'
 import { ProgressiveImage } from './ProgressiveImage'
+import { showAllRegionsAtom } from './regions-visibility'
 import { useDesktopInfoPanel } from './useDesktopInfoPanel'
 import { usePhotoPrefetch } from './usePhotoPrefetch'
 
@@ -57,7 +59,7 @@ interface PhotoViewerProps {
 
 const AFILMORY_VIEWER_FRAME_LAYOUT = {
   desktopSidebarWidthRem: 20,
-  desktopThumbnailStripHeight: 64,
+  desktopThumbnailStripHeight: 48,
   mobileThumbnailStripHeight: 48,
 } as const
 
@@ -101,22 +103,8 @@ export const PhotoViewer = ({
     isOpen,
     photos,
   })
-  const [showAllRegions, setShowAllRegions] = useState(false)
+  const [showAllRegions, setShowAllRegions] = useAtom(showAllRegionsAtom)
   const [activeRegionId, setActiveRegionId] = useState<string | null>(null)
-  const currentRegions = useMemo(
-    () =>
-      currentPhoto
-        ? getRenderablePhotoRegions(
-            currentPhoto.regions ?? [],
-            currentPhoto.width,
-            currentPhoto.height,
-            currentPhoto.exif?.Orientation,
-            currentPhoto.exif?.RegionInfo,
-          )
-        : [],
-    [currentPhoto],
-  )
-  const hasRegions = currentRegions.length > 0
   const regionAccentSource = siteConfig.viewer?.regions?.accentSource ?? 'system'
   const regionLabelPlacement = siteConfig.viewer?.regions?.labelPlacement ?? 'edge'
 
@@ -282,11 +270,11 @@ export const PhotoViewer = ({
       }
       setShowAllRegions(false)
     }
-  }, [dragDismissExitFrame, isMobile, isOpen, resetMobileInteractions])
+  }, [dragDismissExitFrame, isMobile, isOpen, resetMobileInteractions, setShowAllRegions])
 
   useEffect(() => {
     setShowAllRegions(false)
-  }, [currentPhoto?.id])
+  }, [currentPhoto?.id, setShowAllRegions])
 
   const handlePrevious = useCallback(() => {
     if (currentIndex > 0) {
@@ -502,35 +490,13 @@ export const PhotoViewer = ({
                         {/* 信息面板开关（桌面端，状态记在本机） */}
                         {!isMobile && (
                           <ActionButton
-                            pill
                             active={isInspectorVisible}
                             onClick={toggleDesktopInspector}
                             title={t('viewer.info.toggle')}
+                            aria-label={t('viewer.info.toggle')}
                             aria-pressed={isInspectorVisible}
                           >
-                            <i className="i-mingcute-information-line text-base" aria-hidden="true" />
-                            <span className="text-xs font-medium">{t('viewer.info.toggle')}</span>
-                          </ActionButton>
-                        )}
-
-                        {hasRegions && (
-                          <ActionButton
-                            disabled={!isMobileChromeInteractive}
-                            style={{ '--color-accent': regionAccentColor } as React.CSSProperties}
-                            className={mobileChromeButtonClassName}
-                            pill={!isMobile}
-                            active={showAllRegions}
-                            onClick={() => setShowAllRegions(visible => !visible)}
-                            title={showAllRegions ? t('photo.regions.hide') : t('photo.regions.show')}
-                            aria-label={showAllRegions ? t('photo.regions.hide') : t('photo.regions.show')}
-                            aria-pressed={showAllRegions}
-                          >
-                            <i className="i-mingcute-frame-line text-base" aria-hidden="true" />
-                            {!isMobile && (
-                              <span className="text-[11px] font-medium tabular-nums text-white/82">
-                                {currentRegions.length}
-                              </span>
-                            )}
+                            <i className="i-mingcute-information-line" aria-hidden="true" />
                           </ActionButton>
                         )}
 
@@ -554,6 +520,8 @@ export const PhotoViewer = ({
                           disabled={!isMobileChromeInteractive}
                           className={mobileChromeButtonClassName}
                           onClick={handleCloseRequest}
+                          aria-label={t('viewer.close')}
+                          title={t('viewer.close')}
                         >
                           <i className="i-mingcute-close-line" />
                         </ActionButton>

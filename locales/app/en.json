@@ -235,7 +235,7 @@
   "exif.gps.view.map": "View on Amap",
   "exif.grain.effect.intensity": "Grain Effect Intensity",
   "exif.grain.effect.size": "Grain Effect Size",
-  "exif.header.title": "Photo Inspector",
+  "exif.header.title": "Info",
   "exif.highlight.ratio": "Highlight Ratio",
   "exif.highlight.tone": "Highlight Tone",
   "exif.histogram": "Histogram",
@@ -473,10 +473,12 @@
   "photo.live.tooltip.mobile.zoom": "Tap the Live badge to play Live Photo / Double-tap to zoom",
   "photo.reaction.success": "Reaction added",
   "photo.regions.hide": "Hide region boxes",
+  "photo.regions.mark-all": "Mark on photo",
   "photo.regions.preview": "Preview {{name}} region",
   "photo.regions.region": "Region",
   "photo.regions.show": "Show region boxes",
   "photo.regions.title": "Regions",
+  "photo.regions.unmark-all": "Hide marks",
   "photo.regions.unnamed": "Unnamed region",
   "photo.share.actions": "Actions",
   "photo.share.copy.failed": "Copy failed",
@@ -524,5 +526,6 @@
   "video.format.mov.not.supported": "Browser does not support MOV format, conversion required",
   "video.format.mov.supported": "Browser natively supports MOV format, skipping conversion",
   "video.motion-photo.extracting": "Extracting embedded video...",
+  "viewer.close": "Close",
   "viewer.info.toggle": "Info"
 }
