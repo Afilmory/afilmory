@@ -11,6 +11,8 @@ import { SwitchProvider, useSwitch } from './switch.context'
 type SwitchProps = Omit<React.ComponentProps<typeof SwitchPrimitives.Root>, 'asChild'> & HTMLMotionProps<'button'>
 
 function Switch(props: SwitchProps) {
+  // Radix Root consumes onCheckedChange; spreading it onto the DOM button makes React warn about an unknown handler.
+  const { onCheckedChange: _onCheckedChange, ...buttonProps } = props
   const [isPressed, setIsPressed] = React.useState(false)
   const [isChecked, setIsChecked] = useControlledState({
     value: props.checked,
@@ -48,15 +50,15 @@ function Switch(props: SwitchProps) {
           }}
           onTapCancel={() => setIsPressed(false)}
           onTap={() => setIsPressed(false)}
-          {...props}
+          {...buttonProps}
         />
       </SwitchPrimitives.Root>
     </SwitchProvider>
   )
 }
 
-type SwitchThumbProps = Omit<React.ComponentProps<typeof SwitchPrimitives.Thumb>, 'asChild'> &
-  HTMLMotionProps<'div'> & {
+type SwitchThumbProps = Omit<React.ComponentProps<typeof SwitchPrimitives.Thumb>, 'asChild'>
+  & HTMLMotionProps<'div'> & {
     pressedAnimation?: TargetAndTransition | VariantLabels | boolean | LegacyAnimationControls
   }
 
@@ -72,7 +74,9 @@ function SwitchThumb({ pressedAnimation, transition, ...props }: SwitchThumbProp
 
   React.useLayoutEffect(() => {
     const el = thumbRef.current
-    if (!el) return
+    if (!el) {
+      return
+    }
 
     // Ensure baseline is current on mount/update
     if (!prevRectRef.current) {
@@ -87,8 +91,8 @@ function SwitchThumb({ pressedAnimation, transition, ...props }: SwitchThumbProp
       const deltaY = prevRect.top - newRect.top
 
       if (deltaX !== 0 || deltaY !== 0) {
-        const durationMs =
-          typeof (resolvedTransition as any)?.duration === 'number' ? (resolvedTransition as any).duration * 1000 : 200
+        const durationMs
+          = typeof (resolvedTransition as any)?.duration === 'number' ? (resolvedTransition as any).duration * 1000 : 200
         const easing = (resolvedTransition as any)?.ease || 'cubic-bezier(0.22, 1, 0.36, 1)'
 
         // Defer to next frame to ensure layout settles in scroll containers
@@ -108,11 +112,15 @@ function SwitchThumb({ pressedAnimation, transition, ...props }: SwitchThumbProp
   React.useLayoutEffect(() => {
     captureBaselineRef.current = () => {
       const el = thumbRef.current
-      if (!el) return
+      if (!el) {
+        return
+      }
       prevRectRef.current = el.getBoundingClientRect()
     }
     return () => {
-      if (captureBaselineRef.current) captureBaselineRef.current = null
+      if (captureBaselineRef.current) {
+        captureBaselineRef.current = null
+      }
     }
   }, [captureBaselineRef])
 
@@ -144,9 +152,15 @@ function SwitchIcon({ position, transition, ...props }: SwitchIconProps) {
   const resolvedTransition = React.useMemo(() => transition ?? ({ type: 'spring', bounce: 0 } as const), [transition])
 
   const isAnimated = React.useMemo(() => {
-    if (position === 'right') return !isChecked
-    if (position === 'left') return isChecked
-    if (position === 'thumb') return true
+    if (position === 'right') {
+      return !isChecked
+    }
+    if (position === 'left') {
+      return isChecked
+    }
+    if (position === 'thumb') {
+      return true
+    }
     return false
   }, [position, isChecked])
 

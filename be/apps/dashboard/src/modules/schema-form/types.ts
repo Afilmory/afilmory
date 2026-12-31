@@ -1,12 +1,7 @@
+import type { ReactNode } from 'react'
+
 export type UiFieldComponentType
-  = | 'color'
-    | 'multiSelect'
-    | 'secret'
-    | 'select'
-    | 'slot'
-    | 'switch'
-    | 'text'
-    | 'textarea'
+  = 'color' | 'multiSelect' | 'secret' | 'select' | 'slot' | 'switch' | 'text' | 'textarea'
 
 interface UiFieldComponentBase<Type extends UiFieldComponentType> {
   readonly type: Type
@@ -120,5 +115,25 @@ export interface UiSchemaResponse<Key extends string = string, Value = string | 
 }
 
 export type SchemaFormValue = string | number | boolean | null
+
+export interface SchemaRendererContext<Key extends string> {
+  readonly values: SchemaFormState<Key>
+}
+
+export type SlotRenderer<Key extends string> = (
+  field: UiFieldNode<Key> & { component: UiSlotComponent<Key> },
+  context: SchemaRendererContext<Key>,
+  onChange: (key: Key, value: SchemaFormValue) => void,
+) => ReactNode
+
+export interface SchemaFormRendererProps<Key extends string> {
+  schema: UiSchema<Key>
+  values: SchemaFormState<Key>
+  onChange: (key: Key, value: SchemaFormValue) => void
+  shouldRenderNode?: (node: UiNode<Key>, context: SchemaRendererContext<Key>) => boolean
+  renderSlot?: SlotRenderer<Key>
+  /** `panels`: each section is a flat ui-kit Panel with fields in a two-column grid (Appearance). */
+  variant?: 'default' | 'panels'
+}
 
 export type SchemaFormState<Key extends string = string> = Record<Key, SchemaFormValue | undefined>

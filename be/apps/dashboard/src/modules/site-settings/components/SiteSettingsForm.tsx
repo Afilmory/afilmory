@@ -261,7 +261,7 @@ export function SiteSettingsForm() {
         transition={Spring.presets.smooth}
         className="space-y-4"
       >
-        <SchemaFormRenderer schema={schema} values={formState} onChange={handleChange} />
+        <SchemaFormRenderer schema={schema} values={formState} onChange={handleChange} variant="panels" />
 
         {mutationErrorMessage || changedEntries.length > 0 ? (
           <p className={mutationErrorMessage ? 'text-red text-right text-xs' : 'text-text-tertiary text-right text-xs'}>
