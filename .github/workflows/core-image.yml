@@ -6,6 +6,12 @@ on:
       - main
   workflow_dispatch:
 
+# One publish at a time: a run waiting behind another is replaced by a newer one, so the
+# image tagged latest (and deployed) is always the newest commit, not whichever build ended last.
+concurrency:
+  group: core-image
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: afilmory/afilmory-core
