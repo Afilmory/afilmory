@@ -5,9 +5,10 @@ function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 export function AppSkeleton() {
-  // 定义不同高度的骨架卡片来模拟瀑布流效果
-  const skeletonHeights = [
-    320, 240, 280, 200, 360, 260, 300, 220, 340, 180, 280, 240, 320, 260, 200, 300, 240, 280, 220, 360,
+  const skeletonRows = [
+    [3, 2, 4, 3],
+    [2, 3, 3],
+    [4, 2, 3, 2],
   ]
 
   return (
@@ -52,15 +53,14 @@ export function AppSkeleton() {
 
       <div className="h-12" />
 
-      {/* 瀑布流网格骨架 */}
-      <main className="p-1">
-        <div className="columns-2 gap-1 sm:columns-3 md:columns-4 lg:columns-5 xl:columns-6">
-          {skeletonHeights.map((height, index) => (
-            <div key={index} className="mb-1 break-inside-avoid">
-              <Skeleton className="w-full rounded-none bg-neutral-800" style={{ height: `${height}px` }} />
-            </div>
-          ))}
-        </div>
+      <main className="flex flex-col gap-1 p-1 pt-4 lg:px-4">
+        {skeletonRows.map((row, rowIndex) => (
+          <div key={rowIndex} className="flex h-[150px] gap-1 lg:h-[240px]">
+            {row.map((grow, index) => (
+              <Skeleton key={index} className="h-full rounded-none bg-neutral-800" style={{ flexGrow: grow }} />
+            ))}
+          </div>
+        ))}
       </main>
     </div>
   )

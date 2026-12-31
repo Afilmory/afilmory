@@ -3,21 +3,11 @@ import { useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { homeViewAtom } from './atoms'
-import { LAYOUT_STORAGE_KEY, parseHomeView, writeHomeView } from './view-state'
-
-const readStoredLayout = () => {
-  try {
-    return localStorage.getItem(LAYOUT_STORAGE_KEY)
-  }
-  catch {
-    return null
-  }
-}
+import { parseHomeView, writeHomeView } from './view-state'
 
 /**
- * Keep `?scale=` / `?layout=` and the home view atom in step.
+ * Keep `?scale=` and the home view atom in step.
  * The URL wins on navigation (back/forward, shared links); state changes write back with replace.
- * The layout is also remembered on this device.
  */
 export const useHomeViewUrlSync = () => {
   const [view, setView] = useAtom(homeViewAtom)
@@ -26,8 +16,8 @@ export const useHomeViewUrlSync = () => {
   const search = searchParams.toString()
 
   useEffect(() => {
-    const fromUrl = parseHomeView(new URLSearchParams(search), readStoredLayout())
-    if (fromUrl.scale !== view.scale || fromUrl.layout !== view.layout) {
+    const fromUrl = parseHomeView(new URLSearchParams(search))
+    if (fromUrl.scale !== view.scale) {
       skipNextWriteRef.current = true
       setView(fromUrl)
     }
@@ -35,12 +25,6 @@ export const useHomeViewUrlSync = () => {
   }, [search])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(LAYOUT_STORAGE_KEY, view.layout)
-    }
-    catch {
-      // storage may be unavailable (private mode); the URL still carries the layout
-    }
     if (skipNextWriteRef.current) {
       skipNextWriteRef.current = false
       return

@@ -45,5 +45,5 @@ export const resolveViewMode = (input: {
   if (input.requested !== 'canvas') {
     return input.requested
   }
-  return input.supported && input.isLargeScreen ? 'canvas' : 'masonry'
+  return input.supported && input.isLargeScreen ? 'canvas' : 'sheet'
 }

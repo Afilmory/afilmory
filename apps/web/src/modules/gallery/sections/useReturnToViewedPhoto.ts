@@ -9,19 +9,17 @@ import type { PhotoSection } from './group-photos'
 import { scrollGalleryBy, viewportBand } from './scroll-viewport'
 import { SECTION_GAP, sectionRows } from './section-layout'
 import { SECTION_HEADER_HEIGHT } from './SectionHeader'
-import type { HomeLayout } from './view-state'
 import { rowCenterOfItem } from './visible-rows'
 
 interface ReturnOptions {
   container: HTMLElement | null
   sections: PhotoSection[]
-  layout: HomeLayout
   width: number
   isMobile: boolean
 }
 
-/** Where the photo sits, in client coordinates: its cell when rendered, else its row (sheet) or its section (masonry). */
-const locatePhoto = ({ container, sections, layout, width, isMobile }: ReturnOptions, photoId: string) => {
+/** Where the photo sits, in client coordinates: its cell when rendered, else else its row. */
+const locatePhoto = ({ container, sections, width, isMobile }: ReturnOptions, photoId: string) => {
   if (!container) {
     return null
   }
@@ -37,7 +35,7 @@ const locatePhoto = ({ container, sections, layout, width, isMobile }: ReturnOpt
   }
   const rect = node.getBoundingClientRect()
   const index = section.photos.findIndex(photo => photo.id === photoId)
-  const center = rowCenterOfItem(sectionRows(section, layout, width, isMobile), SECTION_GAP, index)
+  const center = rowCenterOfItem(sectionRows(section, width, isMobile), SECTION_GAP, index)
   const y = center === null ? rect.top + rect.height / 2 : rect.top + SECTION_HEADER_HEIGHT + center
   return { top: y, bottom: y }
 }

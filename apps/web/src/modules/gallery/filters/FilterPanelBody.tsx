@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 
 import { useContextPhotos } from '~/hooks/usePhotoViewer'
 
-import { normalizeDateRange } from '../dateRangeUtils'
 import { cameraLabel, cameraModelLabels } from './camera-labels'
+import { DateRangeField } from './DateRangeField'
 import { facetCounts } from './facets'
 import { useGalleryFilters } from './useGalleryFilters'
 
@@ -66,11 +66,6 @@ export const FilterPanelBody = () => {
 
   const counts = useMemo(() => facetCounts(photoLoader.getPhotos(), filters), [filters])
   const cameraLabels = useMemo(() => cameraModelLabels(photoLoader.getPhotos()), [])
-
-  const updateDate = (key: 'from' | 'to', value: string) => {
-    const next = { from: filters.dateRange?.from ?? null, to: filters.dateRange?.to ?? null, [key]: value || null }
-    setDateRange(normalizeDateRange(next.from, next.to))
-  }
 
   return (
     <div className="flex max-h-[70vh] w-full flex-col gap-5 overflow-y-auto p-4 lg:w-[380px]">
@@ -148,25 +143,21 @@ export const FilterPanelBody = () => {
           ))}
         </Group>
       )}
-      <Group title={t('gallery.filter.date')}>
-        <label className="text-text-secondary flex items-center gap-2 text-xs">
-          {t('gallery.filter.from')}
-          <input
-            type="date"
-            value={filters.dateRange?.from ?? ''}
-            onChange={event => updateDate('from', event.target.value)}
-            className="bg-fill-tertiary text-text h-7 rounded-lg px-2 text-xs [color-scheme:dark]"
-          />
-        </label>
-        <label className="text-text-secondary flex items-center gap-2 text-xs">
-          {t('gallery.filter.to')}
-          <input
-            type="date"
-            value={filters.dateRange?.to ?? ''}
-            onChange={event => updateDate('to', event.target.value)}
-            className="bg-fill-tertiary text-text h-7 rounded-lg px-2 text-xs [color-scheme:dark]"
-          />
-        </label>
+      <Group
+        title={t('gallery.filter.date')}
+        extra={
+          filters.dateRange && (
+            <button
+              type="button"
+              onClick={() => setDateRange(null)}
+              className="text-text-tertiary hover:text-text text-xs transition-colors duration-200"
+            >
+              {t('gallery.filter.clear')}
+            </button>
+          )
+        }
+      >
+        <DateRangeField value={filters.dateRange} onChange={setDateRange} />
       </Group>
       <footer className="border-fill-tertiary flex items-center justify-between border-t pt-3 text-sm">
         <span className="text-text-secondary tabular-nums">{t('gallery.section.count', { count: photos.length })}</span>

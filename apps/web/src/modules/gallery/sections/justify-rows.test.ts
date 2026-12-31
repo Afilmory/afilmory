@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { describe, it } from 'vitest'
 
-import { estimateMasonryHeight, justifyRows, rowsHeight } from './justify-rows'
+import { justifyRows, rowsHeight } from './justify-rows'
 
 const sumWidth = (aspects: number[], row: { indices: number[], height: number }, gap: number) =>
   row.indices.reduce((acc, i) => acc + aspects[i] * row.height, 0) + gap * (row.indices.length - 1)
@@ -52,12 +52,5 @@ describe('justifyRows', () => {
       ),
       154,
     )
-  })
-})
-
-describe('estimateMasonryHeight', () => {
-  it('places each photo in the shortest column', () => {
-    // two columns of width 100: heights 100, 50, then 200 goes under the 50
-    assert.equal(estimateMasonryHeight([1, 2, 0.5], 204, 100, 4), 254)
   })
 })

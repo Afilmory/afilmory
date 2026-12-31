@@ -11,7 +11,6 @@ import type { GalleryScale } from './group-photos'
 import { groupPhotosByScale } from './group-photos'
 import { subscribeGalleryScroll } from './scroll-viewport'
 import { useReturnToViewedPhoto } from './useReturnToViewedPhoto'
-import type { HomeLayout } from './view-state'
 
 const useElementWidth = (element: HTMLElement | null) => {
   const [width, setWidth] = useState(0)
@@ -63,22 +62,21 @@ const useTrackCurrentSection = (container: HTMLElement | null) => {
 interface SectionedGalleryProps {
   photos: PhotoManifest[]
   scale: GalleryScale
-  layout: HomeLayout
 }
 
-export const SectionedGallery = ({ photos, scale, layout }: SectionedGalleryProps) => {
+export const SectionedGallery = ({ photos, scale }: SectionedGalleryProps) => {
   const [element, setElement] = useState<HTMLElement | null>(null)
   const width = useElementWidth(element)
   const isMobile = useMobile()
   const sections = useMemo(() => groupPhotosByScale(photos, scale), [photos, scale])
   useTrackCurrentSection(element)
-  useReturnToViewedPhoto({ container: element, sections, layout, width, isMobile })
+  useReturnToViewedPhoto({ container: element, sections, width, isMobile })
 
   return (
     <div ref={setElement} className="flex flex-col gap-2 px-1 lg:gap-4 lg:px-4">
       {width > 0
         && sections.map(section => (
-          <GallerySection key={section.key} section={section} layout={layout} width={width} isMobile={isMobile} />
+          <GallerySection key={section.key} section={section} width={width} isMobile={isMobile} />
         ))}
     </div>
   )

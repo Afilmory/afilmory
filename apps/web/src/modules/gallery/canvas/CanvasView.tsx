@@ -83,7 +83,7 @@ export const CanvasView = () => {
     if (!canvas) {
       return
     }
-    const leaveCanvas = () => setGallerySetting(prev => ({ ...prev, viewMode: 'masonry' }))
+    const leaveCanvas = () => setGallerySetting(prev => ({ ...prev, viewMode: 'sheet' }))
     let engine: PhotoCanvasEngine
     try {
       engine = new PhotoCanvasEngine(canvas, {

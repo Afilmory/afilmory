@@ -93,7 +93,7 @@ See Afilmory in action:
 
 - 🖼️ **WebGPU Image Viewer** - Custom GPU viewer that renders through WebGPU by default and falls back to WebGL when `navigator.gpu` is unavailable; smooth zoom, pan, pinch, and double-tap cycling between fit, fill, and 100%
 - 🧩 **Tiled Rendering** - Large photos are decoded off the main thread in a worker and streamed to the GPU as tiles
-- 📱 **Responsive Masonry Layout** - Powered by Masonic, adapts seamlessly to any screen size
+- 📱 **Contact Sheet Layout** - Justified rows grouped by day, month or year, adapting to any screen size
 - 🎨 **Modern UI/UX** - Tailwind CSS 4 with the Apple UIKit color palette, glass materials, and spring motion
 - ⚡ **Incremental Sync** - Smart change detection processes only new or modified photos
 - 🌐 **Internationalization** - English, 简体中文, 繁體中文 (HK/TW), 日本語, and 한국어

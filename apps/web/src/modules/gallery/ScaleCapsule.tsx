@@ -6,7 +6,7 @@ import { useMobile } from '~/hooks/useMobile'
 
 import { homeViewAtom } from './sections/atoms'
 import { galleryHasLocations } from './sections/has-locations'
-import type { HomeLayout, HomeScale } from './sections/view-state'
+import type { HomeScale } from './sections/view-state'
 import { resolveScale } from './sections/view-state'
 
 const SCALES: {
@@ -18,11 +18,6 @@ const SCALES: {
   { scale: 'month', label: 'gallery.scale.month', short: 'gallery.scale.month-short' },
   { scale: 'year', label: 'gallery.scale.year', short: 'gallery.scale.year-short' },
   { scale: 'map', label: 'gallery.scale.map', short: 'gallery.scale.map' },
-]
-
-const LAYOUTS: { layout: HomeLayout, label: 'gallery.layout.sheet' | 'gallery.layout.masonry', icon: string }[] = [
-  { layout: 'sheet', label: 'gallery.layout.sheet', icon: 'i-mingcute-grid-line' },
-  { layout: 'masonry', label: 'gallery.layout.masonry', icon: 'i-mingcute-columns-3-line' },
 ]
 
 const Segment = ({
@@ -55,7 +50,7 @@ const Segment = ({
   </button>
 )
 
-/** Floating control at the bottom of the home gallery: how photos are grouped, and how they are laid out. */
+/** Floating control at the bottom of the home gallery: how photos are grouped. */
 export const ScaleCapsule = () => {
   const { t } = useTranslation()
   const compact = useMobile()
@@ -84,24 +79,6 @@ export const ScaleCapsule = () => {
             </Segment>
           ))}
         </div>
-        {scale !== 'map' && (
-          <>
-            <span aria-hidden className={clsxm('bg-fill-secondary h-4 w-px', compact ? 'mx-0.5' : 'mx-1')} />
-            <div role="radiogroup" aria-label={t('gallery.layout.label')} className="flex items-center gap-0.5">
-              {LAYOUTS.map(item => (
-                <Segment
-                  key={item.layout}
-                  active={view.layout === item.layout}
-                  label={t(item.label)}
-                  compact={compact}
-                  onClick={() => setView(prev => ({ ...prev, layout: item.layout }))}
-                >
-                  {compact ? <i className={clsxm(item.icon, 'text-base')} aria-hidden="true" /> : undefined}
-                </Segment>
-              ))}
-            </div>
-          </>
-        )}
       </div>
     </div>
   )

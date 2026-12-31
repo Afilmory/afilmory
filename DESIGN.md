@@ -120,7 +120,7 @@ together: a material fill, a backdrop blur matched to its role, and a hairline b
 | Role                                                | Class               | Canonical examples                                                                                                                                        |
 | --------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Floating panel, menu, popover, toast, viewer chrome | `backdrop-blur-2xl` | `context-menu`, `dropdown-menu`, `hover-card`, `dialog`, `sonner`, `tooltip`, `InspectorPanel`, `ExifPanel`, `ScaleCapsule`, filter panel, `PhotoViewer` chrome |
-| Secondary control floating **on a photograph**      | `backdrop-blur-md`  | `MasonryPhotoItem` badges, opening-frame controls, map markers, `GlassButton`                                                                  |
+| Secondary control floating **on a photograph**      | `backdrop-blur-md`  | `SheetPhotoItem` live badge, opening-frame controls, map markers, `GlassButton`                                                                  |
 | Scrim / overlay behind a modal                      | `backdrop-blur-sm`  | `Dialog.Overlay`, filter sheet overlay                                                                                                                   |
 | Top / bottom fade band over scrolling content       | `<LinearBlur />`    | `PageHeader`, `PageFooter`                                                                                                                                |
 
@@ -365,13 +365,12 @@ The home page reads top to bottom (spec `docs/ryugi/specs/2026-12-31-web-gallery
    **filter title** (`filters/FilterTitle`) instead: what the set is, its size, how to undo it.
 2. **Sections** (`modules/gallery/sections`) — photos grouped by capture day, month or year
    (`groupPhotosByScale`), each under a one-line header (date · place · camera · count). Inside a
-   section the layout is the **contact sheet** (justified rows, `justifyRows`) or the
-   **masonry** (`MasonryView`). Sections off screen render as placeholders of their computed
+   section the layout is the **contact sheet** (justified rows, `justifyRows`); there is no
+   other layout. Sections off screen render as placeholders of their computed
    height. Item height always comes from `aspectRatio`, never measured.
 3. **∞** — the map, inside the same page (`MapScale`); `/map` redirects to `/?scale=map`.
 
-State lives in the URL: `?scale=day|month|year|map`, `?layout=sheet|masonry` (also remembered
-on the device), plus the filter params. The wander wall (`?view=canvas`) is unchanged.
+State lives in the URL: `?scale=day|month|year|map` plus the filter params. The wander wall (`?view=canvas`) is unchanged.
 There is no list view.
 
 ### 8.3 Scrolling

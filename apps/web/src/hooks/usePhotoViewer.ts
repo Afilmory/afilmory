@@ -69,7 +69,7 @@ const useFilteredPhotos = (enabled: boolean) => {
     tagFilterMode,
   } = useAtomValue(gallerySettingAtom)
 
-  const masonryItems = useMemo(() => {
+  const filtered = useMemo(() => {
     if (!enabled) {
       return null
     }
@@ -93,7 +93,7 @@ const useFilteredPhotos = (enabled: boolean) => {
     tagFilterMode,
   ])
 
-  return masonryItems
+  return filtered
 }
 
 export const usePhotos = () => useFilteredPhotos(true)!

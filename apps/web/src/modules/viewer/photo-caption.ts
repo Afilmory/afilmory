@@ -13,7 +13,7 @@ export interface PhotoCaption {
 // i18n codes that are not valid BCP 47 tags for Intl.
 const INTL_LOCALE_OVERRIDES: Record<string, string> = { jp: 'ja' }
 
-const toIntlLocale = (language: string) => INTL_LOCALE_OVERRIDES[language] ?? language
+export const toIntlLocale = (language: string) => INTL_LOCALE_OVERRIDES[language] ?? language
 
 const createDateFormatter = (locale: string) => {
   const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }

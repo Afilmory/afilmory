@@ -25,7 +25,7 @@ export const WanderToggle = () => {
       type="button"
       aria-pressed={active}
       title={t('gallery.view.wander')}
-      onClick={() => setSettings(prev => ({ ...prev, viewMode: active ? 'masonry' : 'canvas' }))}
+      onClick={() => setSettings(prev => ({ ...prev, viewMode: active ? 'sheet' : 'canvas' }))}
       className={clsxm(
         'flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors duration-200',
         active ? 'bg-fill-secondary text-text' : 'text-text-secondary hover:text-text',

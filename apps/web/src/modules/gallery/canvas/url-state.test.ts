@@ -45,14 +45,14 @@ it('writing does not mutate the params it was given', () => {
   assert.equal(original.toString(), 'tags=bird')
 })
 
-it('canvas falls back to masonry on a small screen or without WebGL2', () => {
+it('canvas falls back to the sheet on a small screen or without WebGL2', () => {
   assert.equal(resolveViewMode({ requested: 'canvas', supported: true, isLargeScreen: true }), 'canvas')
-  assert.equal(resolveViewMode({ requested: 'canvas', supported: false, isLargeScreen: true }), 'masonry')
-  assert.equal(resolveViewMode({ requested: 'canvas', supported: true, isLargeScreen: false }), 'masonry')
+  assert.equal(resolveViewMode({ requested: 'canvas', supported: false, isLargeScreen: true }), 'sheet')
+  assert.equal(resolveViewMode({ requested: 'canvas', supported: true, isLargeScreen: false }), 'sheet')
 })
 
 it('other view modes are never changed', () => {
-  assert.equal(resolveViewMode({ requested: 'masonry', supported: true, isLargeScreen: true }), 'masonry')
+  assert.equal(resolveViewMode({ requested: 'sheet', supported: true, isLargeScreen: true }), 'sheet')
 })
 
 it('the colour arrangement round-trips through the URL', () => {

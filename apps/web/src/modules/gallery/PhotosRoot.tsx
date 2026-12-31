@@ -62,9 +62,9 @@ export const PhotosRoot = () => {
       {hasActiveFilters ? <FilterTitle /> : <OpeningFrame />}
 
       <div className={clsx('**:select-none!', 'pb-20 lg:pb-24', !hasActiveFilters && 'pt-4')}>
-        {/* Re-keyed on every change of scale or layout so the new arrangement racks into focus. */}
-        <div key={`${scale}:${view.layout}`} className="animate-rack-focus">
-          <SectionedGallery photos={photos} scale={scale} layout={view.layout} />
+        {/* Re-keyed on every change of scale so the new arrangement racks into focus. */}
+        <div key={scale} className="animate-rack-focus">
+          <SectionedGallery photos={photos} scale={scale} />
         </div>
       </div>
 

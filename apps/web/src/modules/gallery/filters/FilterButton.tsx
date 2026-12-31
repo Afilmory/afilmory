@@ -14,6 +14,7 @@ const Trigger = ({ count, ...props }: { count: number } & React.ComponentProps<'
   return (
     <button
       type="button"
+      aria-label={t('gallery.filter.title')}
       {...props}
       className={clsxm(
         'relative flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors duration-200',
@@ -26,6 +27,11 @@ const Trigger = ({ count, ...props }: { count: number } & React.ComponentProps<'
     </button>
   )
 }
+
+const POPPER_LAYER = '[data-radix-popper-content-wrapper]'
+
+const insidePanel = (root: HTMLElement | null, target: EventTarget | null) =>
+  target instanceof Node && (!!root?.contains(target) || (target instanceof Element && !!target.closest(POPPER_LAYER)))
 
 /** The top-bar entry to filtering: a popover on desktop, a bottom sheet on phones. */
 export const FilterButton = () => {
@@ -83,11 +89,11 @@ const FilterPopover = ({ count }: { count: number }) => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        close(rootRef.current?.contains(document.activeElement) ?? false)
+        close(insidePanel(rootRef.current, document.activeElement))
       }
     }
     const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      if (!insidePanel(rootRef.current, event.target)) {
         close(false)
       }
     }
@@ -105,7 +111,7 @@ const FilterPopover = ({ count }: { count: number }) => {
       className="relative"
       onBlur={(event) => {
         // Tabbing out past the last field closes the panel.
-        if (open && event.relatedTarget && !rootRef.current?.contains(event.relatedTarget as Node)) {
+        if (open && event.relatedTarget && !insidePanel(rootRef.current, event.relatedTarget)) {
           close(false)
         }
       }}

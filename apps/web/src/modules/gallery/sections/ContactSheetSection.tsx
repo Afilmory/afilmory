@@ -1,11 +1,11 @@
 import { useScrollViewElement } from '@afilmory/ui'
 import { memo, useEffect, useMemo, useState } from 'react'
 
-import { MasonryPhotoItem } from '../MasonryPhotoItem'
 import type { PhotoSection } from './group-photos'
 import type { JustifiedRow } from './justify-rows'
 import { subscribeGalleryScroll, viewportBand } from './scroll-viewport'
 import { SECTION_GAP } from './section-layout'
+import { SheetPhotoItem } from './SheetPhotoItem'
 import type { RowRange } from './visible-rows'
 import { visibleRowRange } from './visible-rows'
 
@@ -56,7 +56,7 @@ export const ContactSheetSection = memo(({ section, rows }: { section: PhotoSect
               const width = photo.aspectRatio * row.height
               return (
                 <div key={photo.id} className="shrink-0" style={{ width }}>
-                  <MasonryPhotoItem data={photo} width={width} />
+                  <SheetPhotoItem data={photo} width={width} height={row.height} />
                 </div>
               )
             })}

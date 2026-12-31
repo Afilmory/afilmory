@@ -22,7 +22,7 @@ export const useCanvasUrlSync = () => {
       skipNextWriteRef.current = true
       setSettings(prev => ({
         ...prev,
-        viewMode: urlIsCanvas ? 'canvas' : prev.viewMode === 'canvas' ? 'masonry' : prev.viewMode,
+        viewMode: urlIsCanvas ? 'canvas' : prev.viewMode === 'canvas' ? 'sheet' : prev.viewMode,
       }))
     }
     if (urlIsCanvas && fromUrl.arrange !== arrange) {
