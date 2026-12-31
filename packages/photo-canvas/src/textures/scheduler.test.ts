@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { it } from 'vitest'
+import { afterEach, it, vi } from 'vitest'
 
 import { TextureScheduler } from './scheduler'
 
@@ -13,6 +13,10 @@ interface Call {
 }
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const setup = (overrides: { concurrency?: number, budgetBytes?: number } = {}) => {
   const calls: Call[] = []
@@ -27,7 +31,8 @@ const setup = (overrides: { concurrency?: number, budgetBytes?: number } = {}) =
     onEvict: id => evicted.push(id),
     concurrency: overrides.concurrency ?? 2,
     budgetBytes: overrides.budgetBytes ?? 10 * 128 * 128 * 4,
-    maxRetries: 1,
+    retryBaseMs: 1000,
+    retryMaxMs: 8000,
   })
   return { scheduler, calls, loaded, evicted }
 }
@@ -62,15 +67,52 @@ it('starts the next queued photo when a load finishes', async () => {
   assert.equal(scheduler.has('a'), 128)
 })
 
-it('aborts an in-flight load that is no longer wanted and drops its result', async () => {
+it('lets a load that left the view finish while no wanted photo needs its slot', async () => {
   const { scheduler, calls, loaded } = setup()
   scheduler.update([want('a', 1)], false)
   scheduler.update([], false)
-  assert.equal(calls[0].signal.aborted, true)
+  assert.equal(calls[0].signal.aborted, false)
   calls[0].resolve('A')
   await flush()
-  assert.deepEqual(loaded, [])
-  assert.equal(scheduler.has('a'), 0)
+  assert.deepEqual(loaded, [['a', 128]])
+  assert.equal(scheduler.has('a'), 128)
+})
+
+it('aborts a load that left the view when a wanted photo needs its slot', () => {
+  const { scheduler, calls } = setup({ concurrency: 1 })
+  scheduler.update([want('gone', 1)], false)
+  scheduler.update([want('here', 1)], false)
+  assert.equal(calls[0].signal.aborted, true)
+  assert.deepEqual(
+    calls.map(call => call.id),
+    ['gone', 'here'],
+  )
+})
+
+it('keeps a load whose wanted tier changed and upgrades it once it lands', async () => {
+  const { scheduler, calls, loaded } = setup()
+  scheduler.update([want('a', 1, 128)], false)
+  scheduler.update([want('a', 1, 512)], false)
+  assert.equal(calls[0].signal.aborted, false)
+  assert.equal(calls.length, 1)
+  calls[0].resolve('small')
+  await flush()
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].tier, 512)
+  calls[1].resolve('large')
+  await flush()
+  assert.deepEqual(loaded, [
+    ['a', 128],
+    ['a', 512],
+  ])
+})
+
+it('keeps a load that left the view while the camera moves fast', () => {
+  const { scheduler, calls } = setup({ concurrency: 1 })
+  scheduler.update([want('a', 1)], false)
+  scheduler.update([want('b', 1)], true)
+  assert.equal(calls[0].signal.aborted, false)
+  assert.equal(calls.length, 1)
 })
 
 it('starts no new loads while the camera is moving fast', () => {
@@ -141,18 +183,49 @@ it('never evicts photos that are wanted right now, even over budget', async () =
   assert.deepEqual(evicted, [])
 })
 
-it('retries a failed load once and then leaves the photo on its placeholder', async () => {
+it('retries a failed load after a growing backoff and never gives up', async () => {
+  vi.useFakeTimers()
   const { scheduler, calls, loaded } = setup()
   scheduler.update([want('a', 1)], false)
-  calls[0].reject(new Error('cors'))
-  await flush()
+  for (const [attempt, wait] of [
+    [0, 1000],
+    [1, 2000],
+    [2, 4000],
+    [3, 8000],
+    [4, 8000],
+  ] as const) {
+    calls[attempt].reject(new Error('network'))
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(wait - 1)
+    assert.equal(calls.length, attempt + 1, `attempt ${attempt} retried too early`)
+    await vi.advanceTimersByTimeAsync(1)
+    assert.equal(calls.length, attempt + 2, `attempt ${attempt} was not retried`)
+  }
+  calls[5].resolve('A')
+  await vi.advanceTimersByTimeAsync(0)
+  assert.deepEqual(loaded, [['a', 128]])
+})
+
+it('does not retry a failed photo that is no longer wanted', async () => {
+  vi.useFakeTimers()
+  const { scheduler, calls } = setup()
   scheduler.update([want('a', 1)], false)
-  assert.equal(calls.length, 2)
-  calls[1].reject(new Error('cors'))
-  await flush()
+  calls[0].reject(new Error('network'))
+  await vi.advanceTimersByTimeAsync(0)
+  scheduler.update([], false)
+  await vi.advanceTimersByTimeAsync(10_000)
+  assert.equal(calls.length, 1)
+})
+
+it('retryFailed skips the backoff, for when the network comes back', async () => {
+  vi.useFakeTimers()
+  const { scheduler, calls } = setup()
   scheduler.update([want('a', 1)], false)
+  calls[0].reject(new Error('network'))
+  await vi.advanceTimersByTimeAsync(0)
+  assert.equal(calls.length, 1)
+  scheduler.retryFailed()
   assert.equal(calls.length, 2)
-  assert.deepEqual(loaded, [])
 })
 
 it('dispose aborts everything in flight', () => {

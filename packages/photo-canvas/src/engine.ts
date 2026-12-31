@@ -86,6 +86,7 @@ export class PhotoCanvasEngine {
     this.resizeObserver.observe(canvas)
     canvas.addEventListener('webglcontextlost', this.handleContextLost)
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored)
+    window.addEventListener('online', this.handleOnline)
     this.handleResize()
   }
 
@@ -149,6 +150,7 @@ export class PhotoCanvasEngine {
     this.resizeObserver.disconnect()
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost)
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored)
+    window.removeEventListener('online', this.handleOnline)
     this.disposeGpuState()
   }
 
@@ -179,6 +181,10 @@ export class PhotoCanvasEngine {
     this.scheduler = null
     this.renderer?.dispose()
     this.renderer = null
+  }
+
+  private readonly handleOnline = () => {
+    this.scheduler?.retryFailed()
   }
 
   private readonly handleContextLost = (event: Event) => {
