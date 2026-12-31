@@ -1,6 +1,7 @@
 import type { PhotoManifest } from '~/types/photo'
 
-import { getPhotoDateMs } from '../dateRangeUtils'
+import type { CaptureTime } from '../capture-time'
+import { getCaptureTime } from '../capture-time'
 
 export type GalleryScale = 'day' | 'month' | 'year'
 
@@ -8,7 +9,7 @@ export interface PhotoSection {
   /** `YYYY-MM-DD`, `YYYY-MM`, `YYYY`, or `undated` */
   key: string
   scale: GalleryScale
-  /** Local midnight of the section's first day; null for undated photos */
+  /** The section's first wall-clock day as a local midnight (for formatting); null for undated photos */
   start: number | null
   count: number
   /** Most common camera model in the section */
@@ -24,17 +25,16 @@ export const UNDATED_SECTION_KEY = 'undated'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-const keyFor = (ms: number, scale: GalleryScale): { key: string, start: number } => {
-  const date = new Date(ms)
-  const y = date.getFullYear()
-  const m = date.getMonth()
+const keyFor = (time: CaptureTime, scale: GalleryScale): { key: string, start: number } => {
+  const y = time.year
+  const m = time.month - 1
   if (scale === 'year') {
     return { key: String(y), start: new Date(y, 0, 1).getTime() }
   }
   if (scale === 'month') {
     return { key: `${y}-${pad(m + 1)}`, start: new Date(y, m, 1).getTime() }
   }
-  const d = date.getDate()
+  const d = time.day
   return { key: `${y}-${pad(m + 1)}-${pad(d)}`, start: new Date(y, m, d).getTime() }
 }
 
@@ -58,20 +58,21 @@ const mostCommon = (values: (string | null | undefined)[]) => {
 }
 
 /**
- * Split photos (already in display order) into calendar sections in the viewer's local time.
- * Sections keep the order in which they first appear; photos without a usable date go last.
+ * Split photos (already in display order) into calendar sections by each photo's own wall-clock
+ * capture date (exif.DateTimeOriginal, offset ignored), so a section matches the date its photos show.
+ * Sections keep the order in which they first appear; photos without a capture time go last.
  */
 export const groupPhotosByScale = (photos: readonly PhotoManifest[], scale: GalleryScale): PhotoSection[] => {
   const buckets = new Map<string, { start: number | null, photos: PhotoManifest[] }>()
   const undated: PhotoManifest[] = []
 
   for (const photo of photos) {
-    const ms = getPhotoDateMs(photo)
-    if (ms === null) {
+    const time = getCaptureTime(photo)
+    if (!time) {
       undated.push(photo)
       continue
     }
-    const { key, start } = keyFor(ms, scale)
+    const { key, start } = keyFor(time, scale)
     const bucket = buckets.get(key)
     if (bucket) {
       bucket.photos.push(photo)

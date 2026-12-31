@@ -70,12 +70,19 @@ describe('formatPhotoCaption', () => {
     )
   })
 
-  it('falls back to dateTaken when EXIF has no capture time', () => {
+  it('reads the EXIF colon format on its own calendar day', () => {
+    assert.equal(
+      formatPhotoCaption(makePhoto({}, { DateTimeOriginal: '2026:07:26 00:10:00' }), 'en').primary,
+      'July 26, 2026 · NIKON Z f',
+    )
+  })
+
+  it('shows no date when EXIF has no capture time, even with a dateTaken', () => {
     const caption = formatPhotoCaption(
-      makePhoto({ dateTaken: '2024-01-15T12:00:00.000Z' }, { DateTimeOriginal: undefined, Model: undefined }),
+      makePhoto({ dateTaken: '2024-01-15T12:00:00.000Z' }, { DateTimeOriginal: undefined }),
       'en',
     )
-    assert.equal(caption.primary, 'January 15, 2024')
+    assert.equal(caption.primary, 'NIKON Z f')
   })
 
   it('returns nulls when there is nothing to say', () => {

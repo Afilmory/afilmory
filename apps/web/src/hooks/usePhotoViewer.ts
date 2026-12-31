@@ -8,17 +8,19 @@ import { gallerySettingAtom } from '~/atoms/app'
 import { setViewer, viewerAtom } from '~/atoms/viewer'
 import { jotaiStore } from '~/lib/jotai'
 import { trackView } from '~/lib/tracker'
+import { sortPhotosByCaptureTime } from '~/modules/gallery/capture-time'
 import type { GalleryFilters } from '~/modules/gallery/filters/facets'
 import { photoMatches } from '~/modules/gallery/filters/facets'
 import { PhotosContext } from '~/providers/photos-provider'
+import type { PhotoManifest } from '~/types/photo'
 
 const data = photoLoader.getPhotos()
 
 // 抽取照片筛选和排序逻辑为独立函数
-// Note: filter uses parsed-instant comparison via getPhotoDateMs, while sort
-// below uses a lexical string compare. For well-formed ISO/EXIF datetimes the
-// two orderings agree; they may diverge for EXIF strings carrying explicit
-// timezone offsets — filter intentionally honors viewer-local calendar day.
+// Sort uses each photo's own wall-clock capture time (exif.DateTimeOriginal, offset ignored), the
+// same date sections and captions show; photos without one go last. The date-range filter still
+// compares the parsed instant (getPhotoDateMs) against viewer-local calendar days, so near midnight
+// a photo can sit in a section whose day differs from the range that matched it.
 const filterAndSortPhotos = (
   selectedTags: string[],
   selectedCameras: string[],
@@ -38,29 +40,7 @@ const filterAndSortPhotos = (
   }
   const filteredPhotos = data.filter(photo => photoMatches(photo, filters))
 
-  // 然后排序
-  const sortedPhotos = filteredPhotos.toSorted((a, b) => {
-    let aDateStr = ''
-    let bDateStr = ''
-
-    if (a.exif && a.exif.DateTimeOriginal) {
-      aDateStr = a.exif.DateTimeOriginal as unknown as string
-    }
-    else {
-      aDateStr = a.lastModified
-    }
-
-    if (b.exif && b.exif.DateTimeOriginal) {
-      bDateStr = b.exif.DateTimeOriginal as unknown as string
-    }
-    else {
-      bDateStr = b.lastModified
-    }
-
-    return sortOrder === 'asc' ? aDateStr.localeCompare(bDateStr) : bDateStr.localeCompare(aDateStr)
-  })
-
-  return sortedPhotos
+  return sortPhotosByCaptureTime(filteredPhotos, sortOrder)
 }
 
 // 提供一个 getter 函数供非 UI 组件使用
@@ -78,7 +58,7 @@ export const getFilteredPhotos = () => {
   )
 }
 
-export const usePhotos = () => {
+const useFilteredPhotos = (enabled: boolean) => {
   const {
     sortOrder,
     selectedTags,
@@ -90,6 +70,9 @@ export const usePhotos = () => {
   } = useAtomValue(gallerySettingAtom)
 
   const masonryItems = useMemo(() => {
+    if (!enabled) {
+      return null
+    }
     return filterAndSortPhotos(
       selectedTags,
       selectedCameras,
@@ -99,10 +82,21 @@ export const usePhotos = () => {
       sortOrder,
       tagFilterMode,
     )
-  }, [sortOrder, selectedTags, selectedCameras, selectedLenses, selectedRatings, selectedDateRange, tagFilterMode])
+  }, [
+    enabled,
+    sortOrder,
+    selectedTags,
+    selectedCameras,
+    selectedLenses,
+    selectedRatings,
+    selectedDateRange,
+    tagFilterMode,
+  ])
 
   return masonryItems
 }
+
+export const usePhotos = () => useFilteredPhotos(true)!
 
 export const useContextPhotos = () => {
   const photos = use(PhotosContext)
@@ -113,7 +107,11 @@ export const useContextPhotos = () => {
 }
 
 export const usePhotoViewer = () => {
-  const photos = usePhotos()
+  // Read the list the provider already filtered and sorted; only filter here when there is no provider,
+  // so the many gallery items calling this hook never re-filter the manifest each.
+  const contextPhotos = use(PhotosContext) as PhotoManifest[] | null
+  const fallbackPhotos = useFilteredPhotos(!contextPhotos)
+  const photos = (contextPhotos ?? fallbackPhotos)!
   const navigate = useNavigate()
   const location = useLocation()
   const { photoId: urlPhotoId } = useParams()

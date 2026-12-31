@@ -1,4 +1,5 @@
 import type { PhotoManifest } from '../../types/photo'
+import { getCaptureTime } from '../gallery/capture-time'
 
 export interface PhotoCaption {
   /** "date · place · camera", null when none of them is known */
@@ -12,11 +13,8 @@ const INTL_LOCALE_OVERRIDES: Record<string, string> = { jp: 'ja' }
 
 const toIntlLocale = (language: string) => INTL_LOCALE_OVERRIDES[language] ?? language
 
-// "2026-07-26T05:46:18+08:00": the wall-clock day the photo was taken, whatever the viewer's time zone.
-const LOCAL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]+(?:[+-]\d{2}:?\d{2})?)?$/
-
-const createDateFormatter = (locale: string, timeZone?: string) => {
-  const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric', timeZone }
+const createDateFormatter = (locale: string) => {
+  const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }
   try {
     return new Intl.DateTimeFormat(locale, options)
   }
@@ -25,21 +23,13 @@ const createDateFormatter = (locale: string, timeZone?: string) => {
   }
 }
 
+// The wall-clock day the photo was taken, whatever the viewer's time zone; no date without DateTimeOriginal.
 const formatCaptureDate = (photo: PhotoManifest, locale: string): string | null => {
-  const original = photo.exif?.DateTimeOriginal
-  const localMatch = original ? LOCAL_DATE_PATTERN.exec(original) : null
-  if (localMatch) {
-    const [, year, month, day] = localMatch
-    const utcDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
-    return createDateFormatter(locale, 'UTC').format(utcDay)
-  }
-
-  const fallback = original || photo.dateTaken
-  if (!fallback) {
+  const time = getCaptureTime(photo)
+  if (!time) {
     return null
   }
-  const date = new Date(fallback)
-  return Number.isNaN(date.getTime()) ? null : createDateFormatter(locale).format(date)
+  return createDateFormatter(locale).format(new Date(Date.UTC(time.year, time.month - 1, time.day)))
 }
 
 const trimDecimal = (value: number) => String(Math.round(value * 10) / 10)

@@ -1,6 +1,6 @@
 import type { PhotoManifest } from '~/types/photo'
 
-import { getPhotoDateMs } from '../dateRangeUtils'
+import { captureLocalMs, getCaptureTime } from '../capture-time'
 
 /** The photos the opening frame may show: the top-rated ones, landscape first on wide screens. */
 export const openingPool = (photos: readonly PhotoManifest[], preferLandscape: boolean) => {
@@ -27,12 +27,14 @@ export const pickOpeningPhoto = (
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]
 }
 
+/** Earliest and latest wall-clock capture times (as local ms, for formatting); undated photos are left out. */
 export const summarizeSpan = (photos: readonly PhotoManifest[]) => {
   let start = Infinity
   let end = -Infinity
   for (const photo of photos) {
-    const ms = getPhotoDateMs(photo)
-    if (ms !== null) {
+    const time = getCaptureTime(photo)
+    if (time) {
+      const ms = captureLocalMs(time)
       start = Math.min(start, ms)
       end = Math.max(end, ms)
     }

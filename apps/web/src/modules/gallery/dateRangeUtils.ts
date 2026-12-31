@@ -55,6 +55,11 @@ export const getRangeEndMs = (date: string): number => {
   return new Date(y, mo - 1, d, 23, 59, 59, 999).getTime()
 }
 
+/**
+ * The capture instant used by the date-range filter only. It falls back to dateTaken/lastModified and
+ * honours the EXIF offset, unlike the wall-clock capture time sections, captions and sort use
+ * (see ./capture-time).
+ */
 export const getPhotoDateMs = (photo: PhotoManifest): number | null => {
   const candidates = [
     photo.dateTaken,

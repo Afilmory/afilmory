@@ -6,8 +6,15 @@ import type { PhotoManifest } from '~/types/photo'
 
 import { countPlaces, openingPool, pickOpeningPhoto, summarizeSpan } from './pick-opening'
 
-const p = (id: string, rating?: number, aspectRatio = 1.5, dateTaken = '2026-01-01T10:00:00') =>
-  ({ id, aspectRatio, dateTaken, lastModified: '', exif: rating ? { Rating: rating } : {} }) as unknown as PhotoManifest
+const p = (id: string, rating?: number, aspectRatio = 1.5, original: string | null = '2026-01-01T10:00:00') =>
+  ({
+    id,
+    aspectRatio,
+    // The builder always writes a dateTaken (filename date or build time); it must not date a photo.
+    dateTaken: '2026-12-31T08:00:00.000Z',
+    lastModified: '2026-12-31T08:00:00.000Z',
+    exif: { ...(rating ? { Rating: rating } : {}), ...(original ? { DateTimeOriginal: original } : {}) },
+  }) as unknown as PhotoManifest
 
 describe('openingPool', () => {
   it('keeps only the top-rated photos', () => {
@@ -50,16 +57,25 @@ describe('pickOpeningPhoto', () => {
 })
 
 describe('summarizeSpan', () => {
-  it('finds the earliest and latest capture times', () => {
-    const span = summarizeSpan([p('a', 0, 1, '2026-07-26T05:00:00'), p('b', 0, 1, '2024-01-12T08:00:00')])
+  it('finds the earliest and latest wall-clock capture times', () => {
+    const span = summarizeSpan([p('a', 0, 1, '2026-07-26T05:00:00+08:00'), p('b', 0, 1, '2024:01:12 08:00:00')])
     assert.deepEqual(span, {
-      start: new Date('2024-01-12T08:00:00').getTime(),
-      end: new Date('2026-07-26T05:00:00').getTime(),
+      start: new Date(2024, 0, 12, 8, 0, 0).getTime(),
+      end: new Date(2026, 6, 26, 5, 0, 0).getTime(),
+    })
+  })
+
+  it('leaves out photos without DateTimeOriginal', () => {
+    const span = summarizeSpan([p('a', 0, 1, '2026-07-26T05:00:00'), p('b', 0, 1, null)])
+    assert.deepEqual(span, {
+      start: new Date(2026, 6, 26, 5, 0, 0).getTime(),
+      end: new Date(2026, 6, 26, 5, 0, 0).getTime(),
     })
   })
 
   it('is null without dates', () => {
     assert.equal(summarizeSpan([]), null)
+    assert.equal(summarizeSpan([p('a', 0, 1, null)]), null)
   })
 })
 
