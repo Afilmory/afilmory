@@ -52,7 +52,6 @@ it('canvas falls back to masonry on a small screen or without WebGL2', () => {
 })
 
 it('other view modes are never changed', () => {
-  assert.equal(resolveViewMode({ requested: 'list', supported: false, isLargeScreen: false }), 'list')
   assert.equal(resolveViewMode({ requested: 'masonry', supported: true, isLargeScreen: true }), 'masonry')
 })
 

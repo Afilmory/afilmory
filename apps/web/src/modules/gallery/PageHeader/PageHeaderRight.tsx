@@ -134,16 +134,6 @@ const MoreActionMenu = () => {
           </span>
           {viewMode === 'masonry' && <i className="i-mingcute-check-line text-base" />}
         </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => setSettings(prev => ({ ...prev, viewMode: 'list' }))}
-          className="justify-between"
-        >
-          <span className="flex items-center gap-2">
-            <i className="i-mingcute-list-ordered-line text-base" />
-            {t('gallery.view.list')}
-          </span>
-          {viewMode === 'list' && <i className="i-mingcute-check-line text-base" />}
-        </DropdownMenuItem>
 
         {(githubUrl || twitterUrl || hasRss) && <DropdownMenuSeparator />}
 

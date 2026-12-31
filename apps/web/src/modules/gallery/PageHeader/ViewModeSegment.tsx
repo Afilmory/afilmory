@@ -12,10 +12,9 @@ import { useEffectiveViewMode } from '../canvas/useEffectiveViewMode'
 const MODES: {
   mode: GalleryViewMode
   icon: string
-  label: 'gallery.view.masonry' | 'gallery.view.list' | 'gallery.view.canvas'
+  label: 'gallery.view.masonry' | 'gallery.view.canvas'
 }[] = [
   { mode: 'masonry', icon: 'i-mingcute-grid-line', label: 'gallery.view.masonry' },
-  { mode: 'list', icon: 'i-mingcute-list-ordered-line', label: 'gallery.view.list' },
   { mode: 'canvas', icon: 'i-mingcute-artboard-line', label: 'gallery.view.canvas' },
 ]
 
