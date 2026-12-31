@@ -70,14 +70,14 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     ctx.closePath()
   }
 
-  const marker = (x: number, lit: boolean, pointsRight: boolean) => {
-    ctx.beginPath()
-    ctx.moveTo(x, 2)
-    ctx.lineTo(x + (pointsRight ? 7 : -7), 2)
-    ctx.lineTo(x, 9)
-    ctx.closePath()
-    ctx.fillStyle = lit ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.12)'
-    ctx.fill()
+  // A clipped end glows along its edge; nothing is drawn when the end is clean.
+  const clipBand = (side: 'left' | 'right') => {
+    const x = side === 'left' ? 0 : width - 10
+    const gradient = ctx.createLinearGradient(side === 'left' ? 0 : width, 0, side === 'left' ? 10 : width - 10, 0)
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.45)')
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(x, 0, 10, height)
   }
 
   return ({ curves, clipped }: HistogramData) => {
@@ -111,8 +111,12 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
       ctx.globalCompositeOperation = 'source-over'
     }
 
-    marker(3, clipped.shadows, true)
-    marker(width - 3, clipped.highlights, false)
+    if (clipped.shadows) {
+      clipBand('left')
+    }
+    if (clipped.highlights) {
+      clipBand('right')
+    }
   }
 }
 
