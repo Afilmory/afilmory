@@ -1,6 +1,11 @@
-export function buildCheckoutSuccessUrl(tenantSlug: string | null): string {
-  const { origin, pathname, search, hash, protocol, hostname, port } = window.location
-  const defaultUrl = `${origin}${pathname}${search}${hash}`
+import type { CheckoutKind } from './checkout-return'
+import { buildCheckoutReturnUrl } from './checkout-return'
+
+/** Checkout returns to the plan page, marked with what was bought, so it can confirm the change. */
+export function buildCheckoutSuccessUrl(tenantSlug: string | null, kind: CheckoutKind): string {
+  const { origin, protocol, hostname, port } = window.location
+  const basename = (Reflect.get(window, '__AFILMORY_DASHBOARD_BASENAME__') as string | undefined) ?? ''
+  const defaultUrl = buildCheckoutReturnUrl({ origin, basename, kind })
   const isLocalSubdomain = hostname !== 'localhost' && hostname.endsWith('.localhost')
 
   if (!isLocalSubdomain) {

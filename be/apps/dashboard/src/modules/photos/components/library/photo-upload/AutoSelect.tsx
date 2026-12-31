@@ -2,6 +2,7 @@ import { Button, Input } from '@afilmory/ui'
 import { clsxm } from '@afilmory/utils'
 import type { KeyboardEvent } from 'react'
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 type AutoSelectOption = {
   label: string
@@ -17,15 +18,16 @@ type AutoSelectProps = {
 }
 
 export function AutoSelect({ options, value, onChange, placeholder, disabled }: AutoSelectProps) {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const normalizedValueSet = useMemo(() => new Set(value.map((item) => item.toLowerCase())), [value])
+  const normalizedValueSet = useMemo(() => new Set(value.map(item => item.toLowerCase())), [value])
   const normalizedQuery = query.trim().toLowerCase()
   const filteredOptions = useMemo(() => {
-    const available = options.filter((option) => !normalizedValueSet.has(option.value.toLowerCase()))
+    const available = options.filter(option => !normalizedValueSet.has(option.value.toLowerCase()))
     if (!normalizedQuery) {
       return available.slice(0, 8)
     }
-    return available.filter((option) => option.label.toLowerCase().includes(normalizedQuery)).slice(0, 8)
+    return available.filter(option => option.label.toLowerCase().includes(normalizedQuery)).slice(0, 8)
   }, [normalizedQuery, normalizedValueSet, options])
 
   const handleAddTag = (tag: string) => {
@@ -38,7 +40,7 @@ export function AutoSelect({ options, value, onChange, placeholder, disabled }: 
   }
 
   const handleRemove = (tag: string) => {
-    onChange(value.filter((item) => item !== tag))
+    onChange(value.filter(item => item !== tag))
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -67,7 +69,7 @@ export function AutoSelect({ options, value, onChange, placeholder, disabled }: 
         )}
       >
         <div className="flex flex-wrap gap-1.5">
-          {value.map((tag) => (
+          {value.map(tag => (
             <button
               key={tag}
               type="button"
@@ -81,7 +83,7 @@ export function AutoSelect({ options, value, onChange, placeholder, disabled }: 
           <div className="min-w-40 flex-1">
             <Input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={event => setQuery(event.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
               className="border-none px-1 h-full py-0 text-xs focus:ring-0"
@@ -93,9 +95,9 @@ export function AutoSelect({ options, value, onChange, placeholder, disabled }: 
 
       {(filteredOptions.length > 0 || showCreateOption) && !disabled ? (
         <div className="bg-background-tertiary/70 rounded px-3 py-2">
-          <p className="text-text-tertiary mb-1 text-[11px]">选择或创建标签</p>
+          <p className="text-text-tertiary mb-1 text-[11px]">{t('photos.upload.tags.suggestions')}</p>
           <div className="flex flex-wrap gap-1">
-            {filteredOptions.map((option) => (
+            {filteredOptions.map(option => (
               <Button
                 key={option.value}
                 type="button"
@@ -115,7 +117,7 @@ export function AutoSelect({ options, value, onChange, placeholder, disabled }: 
                 className="border-dashed border-border/50 text-accent rounded-full border px-2 py-0.5 text-[11px]"
                 onClick={() => handleAddTag(query)}
               >
-                创建“{query.trim()}”
+                {t('photos.upload.tags.create', { tag: query.trim() })}
               </Button>
             ) : null}
           </div>

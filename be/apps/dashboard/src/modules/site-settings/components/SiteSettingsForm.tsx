@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next'
 
 import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
 import { MainPageLayout, useMainPageLayout } from '~/components/layouts/MainPageLayout'
+import { Notice } from '~/components/ui-kit'
+import { useBlock } from '~/hooks/useBlock'
 
 import { SchemaFormRenderer } from '../../schema-form/SchemaFormRenderer'
 import type { SchemaFormValue, UiFieldNode } from '../../schema-form/types'
@@ -24,14 +26,11 @@ const siteSettingsKeys = {
   },
   banner: {
     fail: 'site.settings.banner.fail',
-    success: 'site.settings.banner.success',
-    dirty: 'site.settings.banner.dirty',
-    synced: 'site.settings.banner.synced',
   },
 } as const satisfies {
-  button: { saving: I18nKeys; save: I18nKeys }
-  errors: { unknown: I18nKeys; loadPrefix: I18nKeys }
-  banner: { fail: I18nKeys; success: I18nKeys; dirty: I18nKeys; synced: I18nKeys }
+  button: { saving: I18nKeys, save: I18nKeys }
+  errors: { unknown: I18nKeys, loadPrefix: I18nKeys }
+  banner: { fail: I18nKeys }
 }
 
 function coerceInitialValue(field: UiFieldNode<string>, rawValue: string | null): SchemaFormValue {
@@ -90,7 +89,7 @@ function serializeValue(field: UiFieldNode<string>, value: SchemaFormValue | und
 
 export function SiteSettingsForm() {
   const { t } = useTranslation()
-  const { data, isLoading, isError, error } = useSiteSettingUiSchemaQuery()
+  const { data, isLoading, isError, error, refetch, isFetching } = useSiteSettingUiSchemaQuery()
   const updateSettingsMutation = useUpdateSiteSettingsMutation()
   const { setHeaderActionState } = useMainPageLayout()
   const formId = useId()
@@ -103,7 +102,7 @@ export function SiteSettingsForm() {
     }
 
     const fields = collectFieldNodes(data.schema.sections)
-    return new Map(fields.map((field) => [field.key, field]))
+    return new Map(fields.map(field => [field.key, field]))
   }, [data])
 
   useEffect(() => {
@@ -126,7 +125,7 @@ export function SiteSettingsForm() {
     const entries: SiteSettingEntryInput[] = []
 
     for (const [key, value] of Object.entries(formState)) {
-      if (!Object.prototype.hasOwnProperty.call(initialState, key)) {
+      if (!Object.hasOwn(initialState, key)) {
         continue
       }
 
@@ -148,12 +147,15 @@ export function SiteSettingsForm() {
     return entries
   }, [fieldMap, formState, initialState])
 
+  // Leaving with unsaved edits asks first (in-app navigation and tab close).
+  useBlock({ when: changedEntries.length > 0 })
+
   const handleChange = useCallback(
     (key: string, value: SchemaFormValue) => {
       const field = fieldMap.get(key)
-      const normalizedValue: SchemaFormValue = value == null ? (field?.component.type === 'switch' ? false : '') : value
+      const normalizedValue: SchemaFormValue = (value ?? field?.component.type === 'switch') ? false : ''
 
-      setFormState((prev) => ({
+      setFormState(prev => ({
         ...prev,
         [key]: normalizedValue,
       }))
@@ -170,8 +172,8 @@ export function SiteSettingsForm() {
     updateSettingsMutation.mutate(changedEntries)
   }
 
-  const mutationErrorMessage =
-    updateSettingsMutation.isError && updateSettingsMutation.error
+  const mutationErrorMessage
+    = updateSettingsMutation.isError && updateSettingsMutation.error
       ? updateSettingsMutation.error instanceof Error
         ? updateSettingsMutation.error.message
         : t(siteSettingsKeys.errors.unknown)
@@ -215,7 +217,7 @@ export function SiteSettingsForm() {
           <div className="space-y-4">
             <div className="bg-fill/40 h-5 w-1/2 animate-pulse rounded-lg" />
             <div className="space-y-3">
-              {['skeleton-1', 'skeleton-2', 'skeleton-3', 'skeleton-4'].map((key) => (
+              {['skeleton-1', 'skeleton-2', 'skeleton-3', 'skeleton-4'].map(key => (
                 <div key={key} className="bg-fill/30 h-20 animate-pulse rounded-lg" />
               ))}
             </div>
@@ -229,15 +231,14 @@ export function SiteSettingsForm() {
     return (
       <>
         {headerActionPortal}
-        <LinearBorderPanel className="p-6">
-          <div className="text-red flex items-center gap-3 text-sm">
-            <i className="i-mingcute-close-circle-fill text-lg" />
-            <span>
-              {t(siteSettingsKeys.errors.loadPrefix)}{' '}
-              {error instanceof Error ? error.message : t(siteSettingsKeys.errors.unknown)}
-            </span>
-          </div>
-        </LinearBorderPanel>
+        <Notice
+          tone="bad"
+          title={t(siteSettingsKeys.errors.loadPrefix)}
+          onRetry={() => refetch()}
+          retrying={isFetching}
+        >
+          {error instanceof Error ? error.message : t(siteSettingsKeys.errors.unknown)}
+        </Notice>
       </>
     )
   }
@@ -257,21 +258,17 @@ export function SiteSettingsForm() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={Spring.presets.smooth}
-        className="space-y-6"
+        className="space-y-4"
       >
         <SchemaFormRenderer schema={schema} values={formState} onChange={handleChange} />
 
-        <div className="flex justify-end">
-          <div className="text-text-tertiary text-xs">
+        {mutationErrorMessage || changedEntries.length > 0 ? (
+          <p className={mutationErrorMessage ? 'text-red text-right text-xs' : 'text-text-tertiary text-right text-xs'}>
             {mutationErrorMessage
               ? `${t(siteSettingsKeys.banner.fail)} ${mutationErrorMessage}`
-              : updateSettingsMutation.isSuccess && changedEntries.length === 0
-                ? t(siteSettingsKeys.banner.success)
-                : changedEntries.length > 0
-                  ? t(siteSettingsKeys.banner.dirty, { count: changedEntries.length })
-                  : t(siteSettingsKeys.banner.synced)}
-          </div>
-        </div>
+              : t('appearance.unsaved', { count: changedEntries.length })}
+          </p>
+        ) : null}
       </m.form>
     </>
   )

@@ -35,7 +35,7 @@ export function useStorageCheckout() {
     try {
       const { data, error } = await authClient.creem.createCheckout({
         productId,
-        successUrl: buildCheckoutSuccessUrl(tenantSlug),
+        successUrl: buildCheckoutSuccessUrl(tenantSlug, plan.extraPhotos ? 'photo-pack' : 'storage'),
         metadata,
       })
       if (error) {

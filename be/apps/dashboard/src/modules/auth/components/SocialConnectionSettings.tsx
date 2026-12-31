@@ -1,10 +1,9 @@
 import { Button } from '@afilmory/ui'
-import { cx } from '@afilmory/utils'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
+import { Notice, Panel } from '~/components/ui-kit'
 import { getRequestErrorMessage } from '~/lib/errors'
 
 import type { SocialAccountRecord } from '../api/socialAccounts'
@@ -15,6 +14,7 @@ import {
 } from '../hooks/useSocialConnections'
 import { useSocialProviders } from '../hooks/useSocialProviders'
 
+/** Sign-in methods: one row per OAuth provider with when it was linked and Link / Disconnect. */
 export function SocialConnectionSettings() {
   const providersQuery = useSocialProviders()
   const accountsQuery = useSocialAccounts()
@@ -30,18 +30,7 @@ export function SocialConnectionSettings() {
     })
     return map
   }, [accountsQuery.data])
-
-  const isLoading = providersQuery.isLoading || accountsQuery.isLoading
-  const hasError = providersQuery.isError || accountsQuery.isError
-  const errorMessage = useMemo(() => {
-    if (providersQuery.isError && providersQuery.error) {
-      return getRequestErrorMessage(providersQuery.error, t('auth.social.error.providers'))
-    }
-    if (accountsQuery.isError && accountsQuery.error) {
-      return getRequestErrorMessage(accountsQuery.error, t('auth.social.error.accounts'))
-    }
-    return null
-  }, [accountsQuery.error, accountsQuery.isError, providersQuery.error, providersQuery.isError])
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }), [i18n.language])
 
   const linkingProvider = linkMutation.variables?.provider
   const unlinkingProvider = unlinkMutation.variables?.providerId
@@ -62,16 +51,18 @@ export function SocialConnectionSettings() {
 
         if (result.redirect) {
           window.location.assign(result.url)
-        } else {
+        }
+        else {
           window.open(result.url, '_blank', 'noopener,noreferrer')
         }
-      } catch (error) {
+      }
+      catch (error) {
         toast.error(t('auth.social.toast.connect-failure', { provider: providerName }), {
           description: getRequestErrorMessage(error, t('common.retry-later')),
         })
       }
     },
-    [linkMutation],
+    [linkMutation, t],
   )
 
   const handleDisconnect = useCallback(
@@ -79,154 +70,103 @@ export function SocialConnectionSettings() {
       try {
         await unlinkMutation.mutateAsync({ providerId, accountId })
         toast.success(t('auth.social.toast.disconnect-success', { provider: providerName }))
-      } catch (error) {
+      }
+      catch (error) {
         toast.error(t('auth.social.toast.disconnect-failure'), {
           description: getRequestErrorMessage(error, t('common.retry-later')),
         })
       }
     },
-    [unlinkMutation],
+    [unlinkMutation, t],
   )
 
-  if (isLoading) {
+  const title = t('auth.social.section.label')
+
+  if (providersQuery.isLoading || accountsQuery.isLoading) {
     return (
-      <LinearBorderPanel className="p-4 sm:p-6">
-        <div className="space-y-4 sm:space-y-6">
-          <SkeletonBlock className="h-4 sm:h-5 w-2/5" />
-          <div className="space-y-3 sm:space-y-4">
-            {[1, 2, 3].map((key) => (
-              <SkeletonBlock key={key} className="h-16 sm:h-20" />
-            ))}
-          </div>
+      <Panel title={title}>
+        <div className="space-y-2">
+          {['a', 'b'].map(key => (
+            <div key={key} className="bg-fill/30 h-8 animate-pulse rounded" />
+          ))}
         </div>
-      </LinearBorderPanel>
+      </Panel>
     )
   }
 
-  if (hasError && errorMessage) {
+  if (providersQuery.isError || accountsQuery.isError) {
+    const failed = providersQuery.isError ? providersQuery : accountsQuery
     return (
-      <LinearBorderPanel className="p-4 sm:p-6">
-        <div className="text-red flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
-          <i className="i-mingcute-close-circle-fill text-base sm:text-lg" />
-          <span>{errorMessage}</span>
-        </div>
-      </LinearBorderPanel>
+      <Notice
+        tone="bad"
+        title={getRequestErrorMessage(
+          failed.error,
+          t(providersQuery.isError ? 'auth.social.error.providers' : 'auth.social.error.accounts'),
+        )}
+        onRetry={() => failed.refetch()}
+        retrying={failed.isFetching}
+      />
     )
   }
 
   if (providers.length === 0) {
-    return (
-      <LinearBorderPanel className="p-4 sm:p-6">
-        <div className="flex flex-col gap-2 sm:gap-3">
-          <p className="text-sm sm:text-base font-semibold">{t('auth.social.empty.title')}</p>
-          <p className="text-text-tertiary text-xs sm:text-sm">{t('auth.social.empty.description')}</p>
-        </div>
-      </LinearBorderPanel>
-    )
+    return <Panel title={title} description={t('auth.social.empty.title')} />
   }
 
   return (
-    <LinearBorderPanel className="p-4 sm:p-6">
-      <div className="space-y-4 sm:space-y-6">
-        <div>
-          <p className="text-text-tertiary text-xs sm:text-sm font-semibold tracking-wide uppercase">
-            {t('auth.social.section.label')}
-          </p>
-          <h2 className="mt-1 text-xl sm:text-2xl font-semibold">{t('auth.social.section.title')}</h2>
-          <p className="text-text-tertiary mt-1.5 sm:mt-2 text-xs sm:text-sm">{t('auth.social.section.description')}</p>
-        </div>
+    <Panel title={title}>
+      <ul className="divide-separator flex flex-col divide-y">
+        {providers.map((provider) => {
+          const linkedAccount = accountsByProvider.get(provider.id)
+          const isLinking = linkMutation.isPending && linkingProvider === provider.id
+          const isUnlinking = unlinkMutation.isPending && unlinkingProvider === provider.id
+          const isLastLinkedProvider = Boolean(linkedAccount) && linkedAccountsCount <= 1
 
-        <div className="space-y-3 sm:space-y-4">
-          {providers.map((provider) => {
-            const linkedAccount = accountsByProvider.get(provider.id)
-            const isLinking = linkMutation.isPending && linkingProvider === provider.id
-            const isUnlinking = unlinkMutation.isPending && unlinkingProvider === provider.id
-            const isLastLinkedProvider = Boolean(linkedAccount) && linkedAccountsCount <= 1
-
-            return (
-              <div
-                key={provider.id}
-                className="flex bg-background-secondary rounded-md flex-col gap-3 sm:gap-4 p-3 sm:p-4 transition-colors md:flex-row md:items-center md:justify-between"
-              >
-                <div className="flex flex-1 items-center gap-3 sm:gap-4">
-                  <div className="bg-fill-secondary/60 text-text flex size-10 sm:size-12 items-center justify-center rounded-full shrink-0">
-                    <i className={cx('text-xl sm:text-2xl', provider.icon)} aria-hidden />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm sm:text-base leading-tight font-semibold">{provider.name}</p>
-                    {linkedAccount ? (
-                      <p className="text-text-tertiary mt-0.5 sm:mt-1 text-[11px] sm:text-xs">
-                        {t('auth.social.provider.connected', {
-                          time: formatTimestamp(linkedAccount.createdAt, i18n.language),
-                        })}
-                      </p>
-                    ) : (
-                      <p className="text-text-tertiary mt-0.5 sm:mt-1 text-[11px] sm:text-xs">
-                        {t('auth.social.provider.unconnected')}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex flex-col items-stretch sm:items-start gap-1.5 sm:gap-1 md:items-end w-full sm:w-auto">
-                  {linkedAccount ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={isUnlinking || isLastLinkedProvider}
-                        isLoading={isUnlinking}
-                        loadingText={t('auth.social.provider.disconnecting')}
-                        onClick={() => handleDisconnect(provider.id, provider.name, linkedAccount.accountId)}
-                        className="w-full sm:w-auto"
-                      >
-                        {t('auth.social.provider.disconnect')}
-                      </Button>
-                      {isLastLinkedProvider ? (
-                        <p className="text-text-tertiary text-[11px] sm:text-xs">
-                          {t('auth.social.provider.last-warning')}
-                        </p>
-                      ) : null}
-                    </>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      disabled={isLinking}
-                      isLoading={isLinking}
-                      loadingText={t('auth.social.provider.connecting')}
-                      onClick={() => handleConnect(provider.id, provider.name)}
-                      className="w-full sm:w-auto"
-                    >
-                      {t('auth.social.provider.connect', { provider: provider.name })}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </LinearBorderPanel>
+          return (
+            <li key={provider.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+              <span className="text-text w-20 shrink-0 text-sm">{provider.name}</span>
+              <span className="text-text-secondary min-w-0 flex-1 truncate text-xs">
+                {linkedAccount
+                  ? t('account.signin.linked', { date: formatDate(dateFormatter, linkedAccount.createdAt) })
+                  : isLastLinkedProvider
+                    ? null
+                    : t('account.signin.not-linked')}
+                {isLastLinkedProvider ? ` · ${t('auth.social.provider.last-warning')}` : null}
+              </span>
+              {linkedAccount ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isUnlinking || isLastLinkedProvider}
+                  isLoading={isUnlinking}
+                  loadingText={t('auth.social.provider.disconnecting')}
+                  onClick={() => handleDisconnect(provider.id, provider.name, linkedAccount.accountId)}
+                >
+                  {t('auth.social.provider.disconnect')}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isLinking}
+                  isLoading={isLinking}
+                  loadingText={t('auth.social.provider.connecting')}
+                  onClick={() => handleConnect(provider.id, provider.name)}
+                >
+                  {t('account.signin.link')}
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Panel>
   )
 }
 
-function formatTimestamp(value: string, locale: string | undefined): string {
+function formatDate(formatter: Intl.DateTimeFormat, value: string): string {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-
-  return new Intl.DateTimeFormat(locale ?? undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date)
-}
-
-function SkeletonBlock({ className }: { className?: string }) {
-  return <div className={cx('bg-fill/40 animate-pulse rounded-2xl', className)} />
+  return Number.isNaN(date.getTime()) ? value : formatter.format(date)
 }

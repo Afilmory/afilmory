@@ -1,4 +1,3 @@
-import { Modal } from '@afilmory/ui'
 import { Spring } from '@afilmory/utils'
 import { UploadCloud } from 'lucide-react'
 import { m } from 'motion/react'
@@ -6,20 +5,17 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useShallow } from 'zustand/shallow'
 
 import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
 
 import { usePhotoLibraryStore } from './photo-library'
 import { getActivePhotoUploadStore } from './photo-upload/active-store'
-import { PhotoUploadConfirmModal } from './PhotoUploadConfirmModal'
-import type { PhotoUploadRequestOptions } from './upload.types'
+import { presentPhotoUploadReview } from './photo-upload/present'
 
 const photoLibraryDndKeys = {
   title: 'photos.library.dnd.title',
   description: 'photos.library.dnd.description',
   unsupported: 'photos.library.dnd.unsupported',
-  disabled: 'photos.library.dnd.disabled',
   added: 'photos.library.dnd.added',
   allDuplicate: 'photos.library.dnd.allDuplicate',
 } as const satisfies Record<string, I18nKeys>
@@ -43,19 +39,7 @@ function tryRouteToActiveUpload(files: File[], t: Translate): boolean {
   if (!store) {
     return false
   }
-
-  const { phase, addFiles } = store.getState()
-
-  if (phase === 'uploading' || phase === 'processing') {
-    toast.error(t(photoLibraryDndKeys.disabled))
-    return true
-  }
-
-  if (phase !== 'review') {
-    return false
-  }
-
-  const { added, skipped } = addFiles(files)
+  const { added, skipped } = store.getState().addFiles(files)
   if (added > 0) {
     toast.success(t(photoLibraryDndKeys.added, { count: added }))
   }
@@ -71,10 +55,7 @@ export function PhotoLibraryDropUpload() {
   const [isOverlayMounted, setIsOverlayMounted] = useState(false)
   const [isOverlayVisible, setIsOverlayVisible] = useState(false)
   const isDraggingFilesRef = useRef(false)
-  const latestRef = useRef<{
-    availableTags: string[]
-    uploadAssets: (files: FileList, options?: PhotoUploadRequestOptions) => Promise<void>
-  } | null>(null)
+  const latestRef = useRef<{ availableTags: string[] } | null>(null)
   const overlayUnmountTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -111,19 +92,11 @@ export function PhotoLibraryDropUpload() {
     }
   }, [])
 
-  const { availableTags, uploadAssets } = usePhotoLibraryStore(
-    useShallow(state => ({
-      availableTags: state.availableTags,
-      uploadAssets: state.uploadAssets,
-    })),
-  )
+  const availableTags = usePhotoLibraryStore(state => state.availableTags)
 
   useEffect(() => {
-    latestRef.current = {
-      availableTags,
-      uploadAssets,
-    }
-  }, [availableTags, uploadAssets])
+    latestRef.current = { availableTags }
+  }, [availableTags])
 
   useEffect(() => {
     const hasFileDrag = (event: DragEvent) => {
@@ -200,17 +173,7 @@ export function PhotoLibraryDropUpload() {
         return
       }
 
-      Modal.present(
-        PhotoUploadConfirmModal,
-        {
-          files: selectedFiles,
-          availableTags: latest.availableTags,
-          onUpload: latest.uploadAssets,
-        },
-        {
-          dismissOnOutsideClick: false,
-        },
-      )
+      presentPhotoUploadReview(selectedFiles, latest.availableTags)
     }
 
     window.addEventListener('dragenter', handleDragEnter, true)

@@ -1,2 +1,2 @@
-export * from './components/DataManagementPanel'
+export * from './components/DeleteWorkspacePanel'
 export * from './hooks'

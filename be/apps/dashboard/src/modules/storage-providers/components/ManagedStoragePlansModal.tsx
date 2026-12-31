@@ -5,6 +5,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
+import { Notice } from '~/components/ui-kit'
 import { getI18n } from '~/i18n'
 import type { ManagedStoragePlanSummary } from '~/modules/storage-plans'
 import { PhotoPackCard, useManagedStoragePlansQuery, useStorageCheckout } from '~/modules/storage-plans'
@@ -59,6 +60,19 @@ export const ManagedStoragePlansModal: ModalComponent<ManagedStoragePlansModalPr
       </DialogHeader>
 
       <div className="mt-6 space-y-4">
+        {plansQuery.data?.managedStorageEnabled && !canBuyPacks ? (
+          <Notice
+            tone="info"
+            title={t('storage.managed.modal.requires-pro.title')}
+            actions={(
+              <Button type="button" size="sm" onClick={goToPlans}>
+                {t('plan.pack.upgrade')}
+              </Button>
+            )}
+          >
+            {t('storage.managed.modal.requires-pro.description')}
+          </Notice>
+        ) : null}
         {plansQuery.isLoading ? (
           <div className="grid gap-5 md:grid-cols-2">
             {Array.from({ length: 2 }, (_, index) => `skeleton-${index}`).map(key => (
@@ -66,9 +80,12 @@ export const ManagedStoragePlansModal: ModalComponent<ManagedStoragePlansModalPr
             ))}
           </div>
         ) : plansQuery.isError ? (
-          <div className="rounded-lg border border-red/30 bg-red/10 p-4 text-sm text-red">
-            {t(managedStorageI18nKeys.errorLoad)}
-          </div>
+          <Notice
+            tone="bad"
+            title={t(managedStorageI18nKeys.errorLoad)}
+            onRetry={() => plansQuery.refetch()}
+            retrying={plansQuery.isFetching}
+          />
         ) : !plansQuery.data?.managedStorageEnabled ? (
           <div className="rounded-lg border border-fill-tertiary bg-background-tertiary p-4 text-sm text-text-secondary">
             {t(managedStorageI18nKeys.unavailable)}
@@ -196,11 +213,15 @@ function PlanCard({
       {/* Features Section */}
       <div className="flex-1 p-5 space-y-4">
         <div>
-          <p className="text-text-secondary mb-1.5 text-xs font-medium uppercase tracking-wider">Capacity</p>
+          <p className="text-text-secondary mb-1.5 text-xs font-medium uppercase tracking-wider">
+            {t('plan.quotas.label.storage')}
+          </p>
           <p className="text-text text-base font-semibold">{capacityLabel}</p>
         </div>
         <div>
-          <p className="text-text-secondary mb-1.5 text-xs font-medium uppercase tracking-wider">Price</p>
+          <p className="text-text-secondary mb-1.5 text-xs font-medium uppercase tracking-wider">
+            {t('plan.pack.price')}
+          </p>
           <p className="text-text text-base font-semibold">{priceLabel}</p>
         </div>
       </div>

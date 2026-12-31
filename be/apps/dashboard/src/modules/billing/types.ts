@@ -43,7 +43,37 @@ export interface BillingOverview {
   storagePlan: { id: string, name: string, capacityBytes: number | null } | null
   managedStorageEnabled: boolean
   subscriptionProvider: string | null
+  /** The newest subscription row in any status; null when the workspace never subscribed. */
+  subscription: BillingSubscription | null
   dimensions: BillingQuotaDimension[]
+}
+
+export type BillingProvider = 'app_store' | 'creem'
+
+export type BillingSubscriptionStatus
+  = 'active' | 'billing_retry' | 'cancel_scheduled' | 'conflict' | 'expired' | 'grace_period' | 'pending' | 'revoked'
+
+export interface BillingSubscription {
+  provider: BillingProvider
+  status: BillingSubscriptionStatus
+  currentPeriodEnd: string | null
+  cancelAtPeriodEnd: boolean
+}
+
+export type BillingUsageEventType = 'photo.asset.created' | 'photo.asset.deleted' | 'data.sync.completed'
+
+/** One row of GET /billing/usage, newest first. */
+export interface BillingUsageEvent {
+  id: string
+  eventType: BillingUsageEventType
+  quantity: number
+  unit: 'count' | 'byte'
+  metadata: Record<string, unknown> | null
+  occurredAt: string
+}
+
+export interface BillingUsageResponse {
+  events: BillingUsageEvent[]
 }
 
 export interface BillingPlanResponse {

@@ -1,8 +1,6 @@
 import { getStorageNS } from '~/lib/ns'
 
-import type { PhotoSyncProgressStage, PhotoSyncStageTotals } from '../../../types'
-import { STAGE_ORDER } from './constants'
-import type { FileProgressEntry, PreviewCache, ProcessingStageState } from './types'
+import type { FileEntry, PreviewCache } from './types'
 
 const RECENT_TAGS_STORAGE_KEY = getStorageNS('photo-upload-recent-tags')
 const RECENT_TAGS_LIMIT = 8
@@ -40,7 +38,7 @@ const getBaseName = (name: string) => {
 
 export function formatBytes(bytes: number) {
   if (!Number.isFinite(bytes) || bytes <= 0) {
-    return '未知大小'
+    return '—'
   }
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
   const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
@@ -107,76 +105,11 @@ export function primePreviewCache(files: File[], cache: PreviewCache): void {
   }
 }
 
-export function createFileEntries(files: File[], cache: PreviewCache): FileProgressEntry[] {
+export function createFileEntries(files: File[], cache: PreviewCache): FileEntry[] {
   return files.map((file, index) => {
     const id = entryFingerprint(file)
-    return {
-      index,
-      id,
-      name: file.name,
-      size: file.size,
-      status: 'pending',
-      uploadedBytes: 0,
-      progress: 0,
-      previewUrl: cache.get(id) ?? null,
-    }
+    return { index, id, name: file.name, size: file.size, previewUrl: cache.get(id) ?? null }
   })
-}
-
-export function normalizeStageCount(value: number | null | undefined, fallback = 0): number {
-  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
-    return value
-  }
-  return fallback
-}
-
-export function createStageStateFromTotals(
-  totals: PhotoSyncStageTotals,
-): Record<PhotoSyncProgressStage, ProcessingStageState> {
-  return STAGE_ORDER.reduce<Record<PhotoSyncProgressStage, ProcessingStageState>>(
-    (acc, stage) => {
-      const total = normalizeStageCount(totals?.[stage], 0)
-      acc[stage] = {
-        status: total === 0 ? 'completed' : 'pending',
-        processed: 0,
-        total,
-      }
-      return acc
-    },
-    {} as Record<PhotoSyncProgressStage, ProcessingStageState>,
-  )
-}
-
-export function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
-  if (typeof error === 'object' && error && 'message' in error) {
-    const candidate = (error as { message?: unknown }).message
-    if (typeof candidate === 'string' && candidate.trim()) {
-      return candidate
-    }
-  }
-  return fallback
-}
-
-export function createFileList(fileArray: File[]): FileList {
-  if (typeof DataTransfer !== 'undefined') {
-    const transfer = new DataTransfer()
-    fileArray.forEach(file => transfer.items.add(file))
-    return transfer.files
-  }
-
-  const fallback: Record<number, File> & { length: number, item: (index: number) => File | null } = {
-    length: fileArray.length,
-    item: (index: number) => fileArray[index] ?? null,
-  }
-
-  fileArray.forEach((file, index) => {
-    fallback[index] = file
-  })
-
-  return fallback as unknown as FileList
 }
 
 export function sanitizeTagSegment(tag: string): string {
@@ -222,10 +155,6 @@ export function collectUnmatchedMovFiles(files: File[]) {
 
 export function calculateTotalSize(files: File[]): number {
   return files.reduce((sum, file) => sum + file.size, 0)
-}
-
-export function calculateUploadedBytes(entries: FileProgressEntry[]): number {
-  return entries.reduce((sum, entry) => sum + Math.min(entry.uploadedBytes, entry.size), 0)
 }
 
 export function readRecentTags(): string[] {

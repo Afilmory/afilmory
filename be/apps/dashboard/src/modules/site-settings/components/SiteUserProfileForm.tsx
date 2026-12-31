@@ -1,12 +1,10 @@
 import { Button, FormHelperText, Input, Label } from '@afilmory/ui'
-import { Spring } from '@afilmory/utils'
-import { m } from 'motion/react'
-import { startTransition, useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { startTransition, useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
 import { MainPageLayout, useMainPageLayout } from '~/components/layouts/MainPageLayout'
+import { Notice, Panel } from '~/components/ui-kit'
 import { useBlock } from '~/hooks/useBlock'
 import { getRequestErrorMessage } from '~/lib/errors'
 
@@ -28,27 +26,22 @@ const siteUserKeys = {
     saving: 'site.user.button.saving',
     save: 'site.user.button.save',
   },
-  header: {
-    badge: 'site.user.header.badge',
-    title: 'site.user.header.title',
-    description: 'site.user.header.description',
+  panel: {
+    title: 'account.author.title',
+    description: 'account.author.description',
   },
-  preview: {
-    fallbackName: 'site.user.preview.fallback',
-    avatarAlt: 'site.user.preview.avatar-alt',
-    lastUpdated: 'site.user.preview.last-updated',
-    neverUpdated: 'site.user.preview.never-updated',
+  email: {
+    label: 'account.author.email.label',
+    helper: 'account.author.email.helper',
   },
   form: {
     name: {
-      label: 'site.user.form.name.label',
+      label: 'account.author.name.label',
       placeholder: 'site.user.form.name.placeholder',
-      helper: 'site.user.form.name.helper',
     },
     display: {
       label: 'site.user.form.display.label',
       placeholder: 'site.user.form.display.placeholder',
-      helper: 'site.user.form.display.helper',
     },
     username: {
       label: 'site.user.form.username.label',
@@ -58,7 +51,6 @@ const siteUserKeys = {
     avatar: {
       label: 'site.user.form.avatar.label',
       placeholder: 'site.user.form.avatar.placeholder',
-      helper: 'site.user.form.avatar.helper',
     },
   },
 } as const
@@ -101,9 +93,8 @@ function buildPayload(state: UserFormState): UpdateSiteAuthorPayload {
 }
 
 export function SiteUserProfileForm() {
-  const { t, i18n } = useTranslation()
-  const locale = i18n.language ?? i18n.resolvedLanguage ?? 'en'
-  const { data, isLoading, isError, error } = useSiteAuthorProfileQuery()
+  const { t } = useTranslation()
+  const { data, isLoading, isError, error, refetch, isFetching } = useSiteAuthorProfileQuery()
   const updateMutation = useUpdateSiteAuthorProfileMutation()
   const { setHeaderActionState } = useMainPageLayout()
   const formId = useId()
@@ -123,28 +114,14 @@ export function SiteUserProfileForm() {
 
   const isDirty = useMemo(() => {
     return (
-      formState.name !== initialState.name ||
-      formState.displayUsername !== initialState.displayUsername ||
-      formState.username !== initialState.username ||
-      formState.avatar !== initialState.avatar
+      formState.name !== initialState.name
+      || formState.displayUsername !== initialState.displayUsername
+      || formState.username !== initialState.username
+      || formState.avatar !== initialState.avatar
     )
   }, [formState, initialState])
 
   const canSubmit = Boolean(data) && !isLoading && isDirty
-
-  const formatTimestamp = useCallback(
-    (iso: string | undefined | null) => {
-      if (!iso) return ''
-      const date = new Date(iso)
-      if (Number.isNaN(date.getTime())) return ''
-      try {
-        return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-      } catch {
-        return date.toLocaleString()
-      }
-    },
-    [locale],
-  )
 
   useEffect(() => {
     setHeaderActionState({
@@ -158,7 +135,7 @@ export function SiteUserProfileForm() {
   }, [canSubmit, setHeaderActionState, updateMutation.isPending])
 
   const handleChange = (field: keyof UserFormState) => (value: string) => {
-    setFormState((prev) => ({
+    setFormState(prev => ({
       ...prev,
       [field]: value,
     }))
@@ -176,7 +153,8 @@ export function SiteUserProfileForm() {
       await updateMutation.mutateAsync(payload)
       setInitialState(formState)
       toast.success(t(siteUserKeys.toastSuccess))
-    } catch (mutationError) {
+    }
+    catch (mutationError) {
       toast.error(t(siteUserKeys.toastError), {
         description: getRequestErrorMessage(mutationError, t(siteUserKeys.toastErrorDescription)),
       })
@@ -210,19 +188,14 @@ export function SiteUserProfileForm() {
     return (
       <>
         {headerActionPortal}
-        <LinearBorderPanel className="p-6">
-          <div className="space-y-4">
-            <div className="bg-fill/40 h-6 w-2/5 animate-pulse rounded-lg" />
-            <div className="grid gap-4 md:grid-cols-2">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <div key={`skeleton-field-${index}`} className="space-y-3">
-                  <div className="bg-fill/30 h-4 w-1/3 animate-pulse rounded" />
-                  <div className="bg-fill/20 h-10 animate-pulse rounded-md" />
-                </div>
-              ))}
-            </div>
+        <Panel>
+          <div className="bg-fill/40 h-5 w-1/4 animate-pulse rounded" />
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {['a', 'b', 'c', 'd'].map(key => (
+              <div key={key} className="bg-fill/20 h-[62px] animate-pulse rounded-lg" />
+            ))}
           </div>
-        </LinearBorderPanel>
+        </Panel>
       </>
     )
   }
@@ -231,119 +204,84 @@ export function SiteUserProfileForm() {
     return (
       <>
         {headerActionPortal}
-        <LinearBorderPanel className="p-6">
-          <div className="text-red flex items-center gap-3 text-sm">
-            <i className="i-mingcute-close-circle-fill text-lg" />
-            <span>{getRequestErrorMessage(error, t(siteUserKeys.loadingError))}</span>
-          </div>
-        </LinearBorderPanel>
+        <Notice
+          tone="bad"
+          title={getRequestErrorMessage(error, t(siteUserKeys.loadingError))}
+          onRetry={() => refetch()}
+          retrying={isFetching}
+        />
       </>
     )
   }
 
-  const profile = data
-  const avatarPreview = formState.avatar?.trim() ? formState.avatar.trim() : null
-  const previewInitial =
-    (formState.displayUsername || formState.name || profile?.email || 'A').charAt(0)?.toUpperCase() ?? 'A'
-
   return (
     <>
       {headerActionPortal}
-      <LinearBorderPanel className="bg-background-secondary">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-6">
-          <div>
-            <p className="text-text-tertiary text-xs font-semibold uppercase tracking-wider">
-              {t(siteUserKeys.header.badge)}
-            </p>
-            <h2 className="text-text mt-1 text-xl font-semibold">{t(siteUserKeys.header.title)}</h2>
-            <p className="text-text-tertiary mt-1 text-sm">{t(siteUserKeys.header.description)}</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="relative size-16 sm:size-20 overflow-hidden rounded-full border border-white/5 shadow-inner">
-              {avatarPreview ? (
-                <img
-                  src={avatarPreview}
-                  alt={t(siteUserKeys.preview.avatarAlt)}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="bg-accent/15 text-accent flex h-full w-full items-center justify-center text-2xl font-semibold">
-                  {previewInitial}
-                </div>
-              )}
-            </div>
-            <div className="space-y-1 text-sm">
-              <p className="text-text font-semibold">
-                {formState.displayUsername || formState.name || t(siteUserKeys.preview.fallbackName)}
-              </p>
-              <p className="text-text-tertiary text-xs">{profile?.email}</p>
-              <p className="text-text-tertiary text-xs">
-                {t(siteUserKeys.preview.lastUpdated, {
-                  time: formatTimestamp(profile?.updatedAt) || t(siteUserKeys.preview.neverUpdated),
-                })}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <m.form
-          id={formId}
-          onSubmit={handleSubmit}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={Spring.presets.smooth}
-          className="space-y-6 p-6"
-        >
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="user-name">{t(siteUserKeys.form.name.label)}</Label>
-              <Input
-                id="user-name"
-                value={formState.name}
-                onInput={(event) => handleChange('name')(event.currentTarget.value)}
-                placeholder={t(siteUserKeys.form.name.placeholder)}
-                required
-              />
-              <FormHelperText>{t(siteUserKeys.form.name.helper)}</FormHelperText>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="user-display">{t(siteUserKeys.form.display.label)}</Label>
-              <Input
-                id="user-display"
-                value={formState.displayUsername}
-                onInput={(event) => handleChange('displayUsername')(event.currentTarget.value)}
-                placeholder={t(siteUserKeys.form.display.placeholder)}
-              />
-              <FormHelperText>{t(siteUserKeys.form.display.helper)}</FormHelperText>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="user-username">{t(siteUserKeys.form.username.label)}</Label>
-              <Input
-                id="user-username"
-                value={formState.username}
-                onInput={(event) => handleChange('username')(event.currentTarget.value)}
-                placeholder={t(siteUserKeys.form.username.placeholder)}
-              />
-              <FormHelperText>{t(siteUserKeys.form.username.helper)}</FormHelperText>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="user-avatar">{t(siteUserKeys.form.avatar.label)}</Label>
-              <Input
-                id="user-avatar"
-                type="url"
-                value={formState.avatar}
-                onInput={(event) => handleChange('avatar')(event.currentTarget.value)}
-                placeholder={t(siteUserKeys.form.avatar.placeholder)}
-              />
-              <FormHelperText>{t(siteUserKeys.form.avatar.helper)}</FormHelperText>
-            </div>
-          </div>
-        </m.form>
-      </LinearBorderPanel>
+      <Panel title={t(siteUserKeys.panel.title)} description={t(siteUserKeys.panel.description)}>
+        <form id={formId} onSubmit={handleSubmit} className="mt-1 grid gap-4 md:grid-cols-2">
+          <Field id="user-name" label={t(siteUserKeys.form.name.label)}>
+            <Input
+              id="user-name"
+              value={formState.name}
+              onInput={event => handleChange('name')(event.currentTarget.value)}
+              placeholder={t(siteUserKeys.form.name.placeholder)}
+              required
+            />
+          </Field>
+          <Field id="user-display" label={t(siteUserKeys.form.display.label)}>
+            <Input
+              id="user-display"
+              value={formState.displayUsername}
+              onInput={event => handleChange('displayUsername')(event.currentTarget.value)}
+              placeholder={t(siteUserKeys.form.display.placeholder)}
+            />
+          </Field>
+          <Field id="user-avatar" label={t(siteUserKeys.form.avatar.label)}>
+            <Input
+              id="user-avatar"
+              type="url"
+              value={formState.avatar}
+              onInput={event => handleChange('avatar')(event.currentTarget.value)}
+              placeholder={t(siteUserKeys.form.avatar.placeholder)}
+            />
+          </Field>
+          <Field id="user-email" label={t(siteUserKeys.email.label)} helper={t(siteUserKeys.email.helper)}>
+            <Input id="user-email" type="email" value={data?.email ?? ''} readOnly disabled />
+          </Field>
+          <Field
+            id="user-username"
+            label={t(siteUserKeys.form.username.label)}
+            helper={t(siteUserKeys.form.username.helper)}
+          >
+            <Input
+              id="user-username"
+              value={formState.username}
+              onInput={event => handleChange('username')(event.currentTarget.value)}
+              placeholder={t(siteUserKeys.form.username.placeholder)}
+            />
+          </Field>
+        </form>
+      </Panel>
     </>
+  )
+}
+
+function Field({
+  id,
+  label,
+  helper,
+  children,
+}: {
+  id: string
+  label: string
+  helper?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {helper ? <FormHelperText>{helper}</FormHelperText> : null}
+    </div>
   )
 }
