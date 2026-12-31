@@ -4,49 +4,35 @@ import type { FC } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-const BIN_COUNT = 128
+import { clippedShare, computeBins, peakOf, smoothBins } from './histogram-math'
 
-const CHANNELS = ['red', 'green', 'blue', 'luminance'] as const
+type Curves = Record<'red' | 'green' | 'blue' | 'luminance', number[]>
 
-type Channel = (typeof CHANNELS)[number]
-
-type HistogramBins = Record<Channel, number[]>
-
-const CHANNEL_RGB: Record<Channel, string> = {
-  red: '255, 105, 97',
-  green: '52, 199, 89',
-  blue: '64, 156, 255',
-  luminance: '255, 255, 255',
+interface HistogramData {
+  curves: Curves
+  clipped: { shadows: boolean, highlights: boolean }
 }
 
-const CHANNEL_ALPHA: Record<Channel, number> = {
-  red: 0.7,
-  green: 0.7,
-  blue: 0.7,
-  luminance: 0.3,
-}
+// A clipped end only lights its marker when at least this share of pixels sits there.
+const CLIP_THRESHOLD = 0.005
 
-const calculateHistogram = (imageData: ImageData): HistogramBins => {
-  const bins: HistogramBins = {
-    red: Array.from({ length: BIN_COUNT }).fill(0) as number[],
-    green: Array.from({ length: BIN_COUNT }).fill(0) as number[],
-    blue: Array.from({ length: BIN_COUNT }).fill(0) as number[],
-    luminance: Array.from({ length: BIN_COUNT }).fill(0) as number[],
+// Apple's dark-mode system red, green and blue: the channels are semantic, not chrome.
+const CHANNEL_RGB = { red: '255, 69, 58', green: '48, 209, 88', blue: '10, 132, 255' } as const
+
+const toHistogramData = (data: Uint8ClampedArray): HistogramData => {
+  const bins = computeBins(data)
+  return {
+    curves: {
+      red: smoothBins(bins.red),
+      green: smoothBins(bins.green),
+      blue: smoothBins(bins.blue),
+      luminance: smoothBins(bins.luminance),
+    },
+    clipped: {
+      shadows: clippedShare(bins, 'shadows') >= CLIP_THRESHOLD,
+      highlights: clippedShare(bins, 'highlights') >= CLIP_THRESHOLD,
+    },
   }
-
-  const { data } = imageData
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i]
-    const g = data[i + 1]
-    const b = data[i + 2]
-    bins.red[r >> 1]++
-    bins.green[g >> 1]++
-    bins.blue[b >> 1]++
-    const luminance = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b)
-    bins.luminance[luminance >> 1]++
-  }
-
-  return bins
 }
 
 const createRenderer = (canvas: HTMLCanvasElement) => {
@@ -55,85 +41,78 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     return null
   }
 
-  const rect = canvas.getBoundingClientRect()
-  const { width, height } = rect
+  const { width, height } = canvas.getBoundingClientRect()
   const dpr = window.devicePixelRatio || 1
-
-  canvas.width = width * dpr
-  canvas.height = height * dpr
+  canvas.width = Math.round(width * dpr)
+  canvas.height = Math.round(height * dpr)
   ctx.scale(dpr, dpr)
-  canvas.style.width = `${width}px`
-  canvas.style.height = `${height}px`
 
-  // 1px-wide gradient strips, stretched per bar via drawImage — avoids
-  // creating a gradient per bar per animation frame
-  const strips = {} as Record<Channel, HTMLCanvasElement>
-  for (const channel of CHANNELS) {
-    const strip = document.createElement('canvas')
-    strip.width = 1
-    strip.height = Math.max(1, Math.round(height * dpr))
-    const stripCtx = strip.getContext('2d')
-    if (!stripCtx) {
-      return null
+  const top = 6
+  const plot = height - top
+
+  const fills = Object.fromEntries(
+    (Object.keys(CHANNEL_RGB) as (keyof typeof CHANNEL_RGB)[]).map((channel) => {
+      const gradient = ctx.createLinearGradient(0, top, 0, height)
+      gradient.addColorStop(0, `rgba(${CHANNEL_RGB[channel]}, 0.55)`)
+      gradient.addColorStop(1, `rgba(${CHANNEL_RGB[channel]}, 0.08)`)
+      return [channel, gradient]
+    }),
+  ) as Record<keyof typeof CHANNEL_RGB, CanvasGradient>
+
+  const trace = (values: number[], peak: number) => {
+    const last = values.length - 1
+    ctx.beginPath()
+    ctx.moveTo(0, height)
+    for (const [i, value] of values.entries()) {
+      ctx.lineTo((i / last) * width, height - Math.min(1, value / peak) * plot)
     }
-    const alpha = CHANNEL_ALPHA[channel]
-    const gradient = stripCtx.createLinearGradient(0, 0, 0, strip.height)
-    gradient.addColorStop(0, `rgba(${CHANNEL_RGB[channel]}, ${alpha})`)
-    gradient.addColorStop(1, `rgba(${CHANNEL_RGB[channel]}, ${alpha * 0.1})`)
-    stripCtx.fillStyle = gradient
-    stripCtx.fillRect(0, 0, 1, strip.height)
-    strips[channel] = strip
+    ctx.lineTo(width, height)
+    ctx.closePath()
   }
 
-  const highlightGradient = ctx.createLinearGradient(0, 0, 0, height * 0.2)
-  highlightGradient.addColorStop(0, 'rgba(255, 255, 255, 0.03)')
-  highlightGradient.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  const marker = (x: number, lit: boolean, pointsRight: boolean) => {
+    ctx.beginPath()
+    ctx.moveTo(x, 2)
+    ctx.lineTo(x + (pointsRight ? 7 : -7), 2)
+    ctx.lineTo(x, 9)
+    ctx.closePath()
+    ctx.fillStyle = lit ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.12)'
+    ctx.fill()
+  }
 
-  return (histogram: HistogramBins) => {
+  return ({ curves, clipped }: HistogramData) => {
     ctx.clearRect(0, 0, width, height)
 
-    ctx.fillStyle = 'rgba(28, 28, 30, 0.95)'
-    ctx.fillRect(0, 0, width, height)
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)'
-    ctx.lineWidth = 0.5
-    for (let i = 1; i <= 3; i++) {
-      const y = (height / 4) * i
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)'
+    ctx.lineWidth = 1
+    for (const fraction of [0.25, 0.5, 0.75]) {
+      const x = Math.round(width * fraction) + 0.5
       ctx.beginPath()
-      ctx.moveTo(0, y)
-      ctx.lineTo(width, y)
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, height)
       ctx.stroke()
     }
 
-    const maxVal = Math.max(...histogram.luminance, ...histogram.red, ...histogram.green, ...histogram.blue)
+    const peak = peakOf([curves.red, curves.green, curves.blue, curves.luminance])
+    if (peak > 0) {
+      trace(curves.luminance, peak)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
+      ctx.fill()
 
-    if (maxVal > 0) {
-      const barWidth = width / BIN_COUNT
-      const drawBars = (data: number[], strip: HTMLCanvasElement) => {
-        for (const [i, datum] of data.entries()) {
-          const barHeight = (datum / maxVal) * height
-          if (barHeight <= 0) {
-            continue
-          }
-          ctx.drawImage(strip, i * barWidth, height - barHeight, barWidth * 0.8, barHeight)
-        }
+      ctx.globalCompositeOperation = 'lighter'
+      for (const channel of ['red', 'green', 'blue'] as const) {
+        trace(curves[channel], peak)
+        ctx.fillStyle = fills[channel]
+        ctx.fill()
+        ctx.strokeStyle = `rgba(${CHANNEL_RGB[channel]}, 0.85)`
+        ctx.lineWidth = 1
+        ctx.stroke()
       }
-
-      drawBars(histogram.luminance, strips.luminance)
-
-      ctx.globalCompositeOperation = 'screen'
-      drawBars(histogram.red, strips.red)
-      drawBars(histogram.green, strips.green)
-      drawBars(histogram.blue, strips.blue)
       ctx.globalCompositeOperation = 'source-over'
     }
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)'
-    ctx.lineWidth = 1
-    ctx.strokeRect(-0.5, -0.5, width + 1, height + 1)
-
-    ctx.fillStyle = highlightGradient
-    ctx.fillRect(0, 0, width, height * 0.2)
+    marker(3, clipped.shadows, true)
+    marker(width - 3, clipped.highlights, false)
   }
 }
 
@@ -142,9 +121,9 @@ export const HistogramChart: FC<{
   className?: string
 }> = ({ thumbnailUrl, className = '' }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const previousHistogramRef = useRef<HistogramBins | null>(null)
+  const previousHistogramRef = useRef<HistogramData | null>(null)
   const animationRef = useRef<number | null>(null)
-  const [histogram, setHistogram] = useState<HistogramBins | null>(null)
+  const [histogram, setHistogram] = useState<HistogramData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const { t } = useTranslation()
@@ -182,7 +161,7 @@ export const HistogramChart: FC<{
 
       try {
         const imageData = ctx.getImageData(0, 0, scaledWidth, scaledHeight)
-        setHistogram(calculateHistogram(imageData))
+        setHistogram(toHistogramData(imageData.data))
       }
       catch (e) {
         console.error('Error calculating histogram:', e)
@@ -251,10 +230,13 @@ export const HistogramChart: FC<{
       const eased = springProgress(elapsedMs / 1000)
 
       draw({
-        red: lerpArray(prev.red, histogram.red, eased),
-        green: lerpArray(prev.green, histogram.green, eased),
-        blue: lerpArray(prev.blue, histogram.blue, eased),
-        luminance: lerpArray(prev.luminance, histogram.luminance, eased),
+        curves: {
+          red: lerpArray(prev.curves.red, histogram.curves.red, eased),
+          green: lerpArray(prev.curves.green, histogram.curves.green, eased),
+          blue: lerpArray(prev.curves.blue, histogram.curves.blue, eased),
+          luminance: lerpArray(prev.curves.luminance, histogram.curves.luminance, eased),
+        },
+        clipped: histogram.clipped,
       })
 
       const done = Math.abs(1 - eased) < restDelta || elapsedMs >= maxMs
@@ -278,14 +260,14 @@ export const HistogramChart: FC<{
   }, [histogram])
 
   return (
-    <div className={cx('relative grow w-full h-32 group', className)}>
+    <div className={cx('relative h-24 w-full overflow-hidden rounded-lg bg-black/25', className)}>
       {loading && (
-        <div className="bg-material-ultra-thin absolute inset-0 z-10 flex items-center justify-center rounded-sm backdrop-blur-xl">
+        <div className="absolute inset-0 z-10 flex items-center justify-center">
           <div className="i-mingcute-loading-3-line animate-spin text-xl" />
         </div>
       )}
       {error && (
-        <div className="bg-material-ultra-thin absolute inset-0 flex items-center justify-center rounded-sm backdrop-blur-xl">
+        <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
             <div className="text-text-secondary text-xs">{t('photo.error.loading')}</div>
           </div>
@@ -294,10 +276,7 @@ export const HistogramChart: FC<{
       {histogram && (
         <canvas
           ref={canvasRef}
-          className={clsx(
-            'bg-material-ultra-thin ring-fill-tertiary/20 group-hover:ring-fill-tertiary/40 h-full w-full rounded-sm ring-1 backdrop-blur-xl transition-all duration-200',
-            loading && 'opacity-30',
-          )}
+          className={clsx('block h-full w-full transition-opacity duration-200', loading && 'opacity-30')}
         />
       )}
     </div>
