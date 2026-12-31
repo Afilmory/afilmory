@@ -173,27 +173,6 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
   return (
     <ScrollArea mask rootClassName={rootClassName} viewportClassName={viewportClassName}>
       <div className={clsxm('flex flex-col', isMobile ? 'gap-3' : 'gap-4')}>
-        <ExifSection title={t('exif.basic.info')}>
-          <ExifRowGroup>
-            {showPhotoFileNames && <Row label={t('exif.filename')} value={currentPhoto.title} ellipsis={true} />}
-            <Row label={t('exif.format')} value={currentPhoto.format} />
-            <Row label={t('exif.dimensions')} value={`${currentPhoto.width} × ${currentPhoto.height}`} />
-            <Row label={t('exif.file.size')} value={`${(currentPhoto.size / 1024 / 1024).toFixed(1)}MB`} />
-            {megaPixels && <Row label={t('exif.pixels')} value={`${megaPixels} MP`} />}
-            {formattedExifData?.colorSpace && (
-              <Row label={t('exif.color.space')} value={formattedExifData.colorSpace} />
-            )}
-            {formattedExifData?.rating && formattedExifData.rating > 0 ? (
-              <Row label={t('exif.rating')} value={'★'.repeat(formattedExifData.rating)} />
-            ) : null}
-            {formattedExifData?.dateTime && <Row label={t('exif.capture.time')} value={formattedExifData.dateTime} />}
-            {formattedExifData?.zone && <Row label={t('exif.time.zone')} value={formattedExifData.zone} />}
-            {formattedExifData?.artist && <Row label={t('exif.artist')} value={formattedExifData.artist} />}
-            {formattedExifData?.copyright && <Row label={t('exif.copyright')} value={formattedExifData.copyright} />}
-            {formattedExifData?.software && <Row label={t('exif.software')} value={formattedExifData.software} />}
-          </ExifRowGroup>
-        </ExifSection>
-
         {formattedExifData
           && (formattedExifData.shutterSpeed
             || formattedExifData.iso
@@ -269,45 +248,38 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
           </ExifSection>
         )}
 
-        {currentPhoto.toneAnalysis && (
-          <ExifSection title={t('exif.tone.analysis.title')}>
-            <ExifRowGroup>
-              <Row
-                label={t('exif.tone.type')}
-                value={(() => {
-                  const toneTypeMap = {
-                    'low-key': t('exif.tone.low-key'),
-                    'high-key': t('exif.tone.high-key'),
-                    'normal': t('exif.tone.normal'),
-                    'high-contrast': t('exif.tone.high-contrast'),
-                  }
-                  return toneTypeMap[currentPhoto.toneAnalysis!.toneType] || currentPhoto.toneAnalysis!.toneType
-                })()}
-              />
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                <Row label={t('exif.brightness.title')} value={`${currentPhoto.toneAnalysis.brightness}%`} />
-                <Row label={t('exif.contrast.title')} value={`${currentPhoto.toneAnalysis.contrast}%`} />
-                <Row
-                  label={t('exif.shadow.ratio')}
-                  value={`${Math.round(currentPhoto.toneAnalysis.shadowRatio * 100)}%`}
-                />
-                <Row
-                  label={t('exif.highlight.ratio')}
-                  value={`${Math.round(currentPhoto.toneAnalysis.highlightRatio * 100)}%`}
-                />
-              </div>
-            </ExifRowGroup>
-          </ExifSection>
-        )}
-
-        {currentPhoto.toneAnalysis && (
-          <ExifSection title={t('exif.histogram')}>
-            <HistogramChart thumbnailUrl={currentPhoto.thumbnailUrl} />
-          </ExifSection>
-        )}
-
         {formattedExifData && (
           <Fragment>
+            {formattedExifData.gps && (
+              <ExifSection title={t('exif.gps.location.info')} className="gap-3">
+                <ExifRowGroup>
+                  <Row label={t('exif.gps.latitude')} value={formattedExifData.gps.latitude} />
+                  <Row label={t('exif.gps.longitude')} value={formattedExifData.gps.longitude} />
+                  {formattedExifData.gps.altitude && (
+                    <Row label={t('exif.gps.altitude')} value={`${formattedExifData.gps.altitude}m`} />
+                  )}
+                </ExifRowGroup>
+
+                {currentPhoto.location && (
+                  <ExifRowGroup>
+                    {(currentPhoto.location.city || currentPhoto.location.country) && (
+                      <Row
+                        label={t('exif.gps.city')}
+                        value={[currentPhoto.location.city, currentPhoto.location.country].filter(Boolean).join(', ')}
+                      />
+                    )}
+                    {currentPhoto.location.locationName && (
+                      <Row label={t('exif.gps.address')} value={currentPhoto.location.locationName} ellipsis={true} />
+                    )}
+                  </ExifRowGroup>
+                )}
+
+                {decimalLatitude !== null && decimalLongitude !== null && (
+                  <MiniMap latitude={decimalLatitude} longitude={decimalLongitude} photoId={currentPhoto.id} />
+                )}
+              </ExifSection>
+            )}
+
             {(formattedExifData.camera || formattedExifData.lens) && (
               <ExifSection title={t('exif.device.info')}>
                 <ExifRowGroup>
@@ -428,37 +400,69 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
                 </ExifRowGroup>
               </ExifSection>
             )}
+          </Fragment>
+        )}
 
-            {formattedExifData.gps && (
-              <ExifSection title={t('exif.gps.location.info')} className="gap-3">
-                <ExifRowGroup>
-                  <Row label={t('exif.gps.latitude')} value={formattedExifData.gps.latitude} />
-                  <Row label={t('exif.gps.longitude')} value={formattedExifData.gps.longitude} />
-                  {formattedExifData.gps.altitude && (
-                    <Row label={t('exif.gps.altitude')} value={`${formattedExifData.gps.altitude}m`} />
-                  )}
-                </ExifRowGroup>
+        {currentPhoto.toneAnalysis && (
+          <ExifSection title={t('exif.tone.analysis.title')}>
+            <ExifRowGroup>
+              <Row
+                label={t('exif.tone.type')}
+                value={(() => {
+                  const toneTypeMap = {
+                    'low-key': t('exif.tone.low-key'),
+                    'high-key': t('exif.tone.high-key'),
+                    'normal': t('exif.tone.normal'),
+                    'high-contrast': t('exif.tone.high-contrast'),
+                  }
+                  return toneTypeMap[currentPhoto.toneAnalysis!.toneType] || currentPhoto.toneAnalysis!.toneType
+                })()}
+              />
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                <Row label={t('exif.brightness.title')} value={`${currentPhoto.toneAnalysis.brightness}%`} />
+                <Row label={t('exif.contrast.title')} value={`${currentPhoto.toneAnalysis.contrast}%`} />
+                <Row
+                  label={t('exif.shadow.ratio')}
+                  value={`${Math.round(currentPhoto.toneAnalysis.shadowRatio * 100)}%`}
+                />
+                <Row
+                  label={t('exif.highlight.ratio')}
+                  value={`${Math.round(currentPhoto.toneAnalysis.highlightRatio * 100)}%`}
+                />
+              </div>
+            </ExifRowGroup>
+          </ExifSection>
+        )}
 
-                {currentPhoto.location && (
-                  <ExifRowGroup>
-                    {(currentPhoto.location.city || currentPhoto.location.country) && (
-                      <Row
-                        label={t('exif.gps.city')}
-                        value={[currentPhoto.location.city, currentPhoto.location.country].filter(Boolean).join(', ')}
-                      />
-                    )}
-                    {currentPhoto.location.locationName && (
-                      <Row label={t('exif.gps.address')} value={currentPhoto.location.locationName} ellipsis={true} />
-                    )}
-                  </ExifRowGroup>
-                )}
+        {currentPhoto.toneAnalysis && (
+          <ExifSection title={t('exif.histogram')}>
+            <HistogramChart thumbnailUrl={currentPhoto.thumbnailUrl} />
+          </ExifSection>
+        )}
 
-                {decimalLatitude !== null && decimalLongitude !== null && (
-                  <MiniMap latitude={decimalLatitude} longitude={decimalLongitude} photoId={currentPhoto.id} />
-                )}
-              </ExifSection>
+        <ExifSection title={t('exif.basic.info')}>
+          <ExifRowGroup>
+            {showPhotoFileNames && <Row label={t('exif.filename')} value={currentPhoto.title} ellipsis={true} />}
+            <Row label={t('exif.format')} value={currentPhoto.format} />
+            <Row label={t('exif.dimensions')} value={`${currentPhoto.width} × ${currentPhoto.height}`} />
+            <Row label={t('exif.file.size')} value={`${(currentPhoto.size / 1024 / 1024).toFixed(1)}MB`} />
+            {megaPixels && <Row label={t('exif.pixels')} value={`${megaPixels} MP`} />}
+            {formattedExifData?.colorSpace && (
+              <Row label={t('exif.color.space')} value={formattedExifData.colorSpace} />
             )}
+            {formattedExifData?.rating && formattedExifData.rating > 0 ? (
+              <Row label={t('exif.rating')} value={'★'.repeat(formattedExifData.rating)} />
+            ) : null}
+            {formattedExifData?.dateTime && <Row label={t('exif.capture.time')} value={formattedExifData.dateTime} />}
+            {formattedExifData?.zone && <Row label={t('exif.time.zone')} value={formattedExifData.zone} />}
+            {formattedExifData?.artist && <Row label={t('exif.artist')} value={formattedExifData.artist} />}
+            {formattedExifData?.copyright && <Row label={t('exif.copyright')} value={formattedExifData.copyright} />}
+            {formattedExifData?.software && <Row label={t('exif.software')} value={formattedExifData.software} />}
+          </ExifRowGroup>
+        </ExifSection>
 
+        {formattedExifData && (
+          <Fragment>
             {(formattedExifData.brightnessValue
               || formattedExifData.shutterSpeedValue
               || formattedExifData.apertureValue

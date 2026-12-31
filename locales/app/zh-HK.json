@@ -482,5 +482,6 @@
   "video.conversion.webcodecs.not.supported": "此瀏覽器不支援 WebCodecs",
   "video.format.mov.not.supported": "瀏覽器不支援 MOV 格式，需要轉換",
   "video.format.mov.supported": "瀏覽器原生支援 MOV 格式，跳過轉換",
-  "video.motion-photo.extracting": "正在提取嵌入的影片..."
+  "video.motion-photo.extracting": "正在提取嵌入的影片...",
+  "viewer.info.toggle": "資訊"
 }

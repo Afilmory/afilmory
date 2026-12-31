@@ -482,5 +482,6 @@
   "video.conversion.webcodecs.not.supported": "このブラウザは WebCodecs をサポートしていません",
   "video.format.mov.not.supported": "ブラウザが MOV 形式をサポートしていないため、変換が必要です",
   "video.format.mov.supported": "ブラウザが MOV 形式をネイティブでサポートしているため、変換をスキップします",
-  "video.motion-photo.extracting": "埋め込み動画を抽出しています..."
+  "video.motion-photo.extracting": "埋め込み動画を抽出しています...",
+  "viewer.info.toggle": "情報"
 }

@@ -15,7 +15,6 @@ import {
   useViewerMobileInteractions,
   useViewerTransitions,
 } from '@afilmory/viewer-motion'
-import { PanelRightOpen } from 'lucide-react'
 import { AnimatePresence, m } from 'motion/react'
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -39,7 +38,9 @@ import { resolvePhotoViewerEntryState, shouldHideCurrentViewerImage } from './en
 import { GalleryThumbnail } from './GalleryThumbnail'
 import { MobilePhotoInspectorSheet } from './MobilePhotoInspectorSheet'
 import { getRenderablePhotoRegions } from './photo-region-bounds'
+import { PhotoCaption } from './PhotoCaption'
 import { ProgressiveImage } from './ProgressiveImage'
+import { useDesktopInfoPanel } from './useDesktopInfoPanel'
 import { usePhotoPrefetch } from './usePhotoPrefetch'
 
 interface PhotoViewerProps {
@@ -78,7 +79,11 @@ export const PhotoViewer = ({
   const swiperRef = useRef<SwiperType | null>(null)
   const [isImageZoomed, setIsImageZoomed] = useState(false)
   const [isCurrentImageVisualReady, setIsCurrentImageVisualReady] = useState(false)
-  const [isDesktopInspectorVisible, setIsDesktopInspectorVisible] = useState(!isMobile)
+  const {
+    isOpen: isDesktopInspectorVisible,
+    close: closeDesktopInspector,
+    toggle: toggleDesktopInspector,
+  } = useDesktopInfoPanel()
   const [currentBlobSrc, setCurrentBlobSrc] = useState<string | null>(null)
   const [dragDismissExitFrame, setDragDismissExitFrame] = useState<AnimationFrameRect | null>(null)
   const [entrySuppressedPhotoId] = useState(() => (disableEntryTransition ? (photos[currentIndex]?.id ?? null) : null))
@@ -270,7 +275,6 @@ export const PhotoViewer = ({
   useEffect(() => {
     if (!isOpen) {
       setIsImageZoomed(false)
-      setIsDesktopInspectorVisible(!isMobile)
       setCurrentBlobSrc(null)
       setHighResReadyPhotoId(null)
       if (!dragDismissExitFrame) {
@@ -485,6 +489,8 @@ export const PhotoViewer = ({
                             className={mobileChromeButtonClassName}
                             active={isInspectorVisible}
                             onClick={toggleInspector}
+                            aria-label={t('viewer.info.toggle')}
+                            aria-pressed={isInspectorVisible}
                           >
                             <i className="i-mingcute-information-line" />
                           </ActionButton>
@@ -493,6 +499,20 @@ export const PhotoViewer = ({
 
                       {/* 右侧按钮组 */}
                       <div className="flex items-center gap-2">
+                        {/* 信息面板开关（桌面端，状态记在本机） */}
+                        {!isMobile && (
+                          <ActionButton
+                            pill
+                            active={isInspectorVisible}
+                            onClick={toggleDesktopInspector}
+                            title={t('viewer.info.toggle')}
+                            aria-pressed={isInspectorVisible}
+                          >
+                            <i className="i-mingcute-information-line text-base" aria-hidden="true" />
+                            <span className="text-xs font-medium">{t('viewer.info.toggle')}</span>
+                          </ActionButton>
+                        )}
+
                         {hasRegions && (
                           <ActionButton
                             disabled={!isMobileChromeInteractive}
@@ -529,18 +549,6 @@ export const PhotoViewer = ({
                           )}
                         />
 
-                        {/* 展开信息面板（桌面端在折叠时显示） */}
-                        {!isMobile && !isInspectorVisible && (
-                          <ActionButton
-                            disabled={!isMobileChromeInteractive}
-                            className={mobileChromeButtonClassName}
-                            onClick={() => setIsDesktopInspectorVisible(true)}
-                            title={t('inspector.tab.info')}
-                          >
-                            <PanelRightOpen className="size-4" />
-                          </ActionButton>
-                        )}
-
                         {/* 关闭按钮 */}
                         <ActionButton
                           disabled={!isMobileChromeInteractive}
@@ -554,6 +562,12 @@ export const PhotoViewer = ({
 
                     {/* 加载指示器 */}
                     <LoadingIndicator ref={loadingIndicatorRef} />
+                    <PhotoCaption
+                      photo={currentPhoto}
+                      isMobile={isMobile}
+                      chromeOpacity={isMobile ? chromeOpacity : undefined}
+                      hidden={isImageZoomed || !isViewerContentVisible || (isMobile && isInspectorVisible)}
+                    />
                     <div
                       className="relative flex h-full w-full items-center justify-center"
                       data-photo-viewer-stage="true"
@@ -762,7 +776,7 @@ export const PhotoViewer = ({
                       exifData={currentPhoto.exif}
                       activeRegionId={activeRegionId}
                       visible={isInspectorVisible && isViewerContentVisible}
-                      onClose={() => setIsDesktopInspectorVisible(false)}
+                      onClose={closeDesktopInspector}
                       onActiveRegionChange={setActiveRegionId}
                     />
                   )

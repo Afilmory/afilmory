@@ -1,0 +1,99 @@
+import type { PhotoManifest } from '../../types/photo'
+
+export interface PhotoCaption {
+  /** "date · place · camera", null when none of them is known */
+  primary: string | null
+  /** "600mm  f/6.3  1/250s  ISO 1400", null when no parameter is known */
+  params: string | null
+}
+
+// i18n codes that are not valid BCP 47 tags for Intl.
+const INTL_LOCALE_OVERRIDES: Record<string, string> = { jp: 'ja' }
+
+const toIntlLocale = (language: string) => INTL_LOCALE_OVERRIDES[language] ?? language
+
+// "2026-07-26T05:46:18+08:00": the wall-clock day the photo was taken, whatever the viewer's time zone.
+const LOCAL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T[\d:.]+(?:[+-]\d{2}:?\d{2})?)?$/
+
+const createDateFormatter = (locale: string, timeZone?: string) => {
+  const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric', timeZone }
+  try {
+    return new Intl.DateTimeFormat(locale, options)
+  }
+  catch {
+    return new Intl.DateTimeFormat('en', options)
+  }
+}
+
+const formatCaptureDate = (photo: PhotoManifest, locale: string): string | null => {
+  const original = photo.exif?.DateTimeOriginal
+  const localMatch = original ? LOCAL_DATE_PATTERN.exec(original) : null
+  if (localMatch) {
+    const [, year, month, day] = localMatch
+    const utcDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+    return createDateFormatter(locale, 'UTC').format(utcDay)
+  }
+
+  const fallback = original || photo.dateTaken
+  if (!fallback) {
+    return null
+  }
+  const date = new Date(fallback)
+  return Number.isNaN(date.getTime()) ? null : createDateFormatter(locale).format(date)
+}
+
+const trimDecimal = (value: number) => String(Math.round(value * 10) / 10)
+
+const parseNumber = (value: string | number | undefined | null): number | null => {
+  if (value === undefined || value === null || value === '') {
+    return null
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : null
+  }
+  const fraction = /^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/.exec(value)
+  if (fraction) {
+    const denominator = Number(fraction[2])
+    return denominator > 0 ? Number(fraction[1]) / denominator : null
+  }
+  const parsed = Number.parseFloat(value)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+const formatFocalLength = (photo: PhotoManifest) => {
+  const focal = parseNumber(photo.exif?.FocalLength) ?? parseNumber(photo.exif?.FocalLengthIn35mmFormat)
+  return focal === null ? null : `${trimDecimal(focal)}mm`
+}
+
+const formatAperture = (photo: PhotoManifest) => {
+  const aperture = parseNumber(photo.exif?.FNumber)
+  return aperture === null ? null : `f/${trimDecimal(aperture)}`
+}
+
+const formatShutter = (photo: PhotoManifest) => {
+  const seconds = parseNumber(photo.exif?.ExposureTime)
+  if (seconds === null) {
+    return null
+  }
+  return seconds < 1 ? `1/${Math.round(1 / seconds)}s` : `${trimDecimal(seconds)}s`
+}
+
+const formatIso = (photo: PhotoManifest) => {
+  const iso = parseNumber(photo.exif?.ISO)
+  return iso === null ? null : `ISO ${Math.round(iso)}`
+}
+
+const joinParts = (parts: (string | null | undefined)[], separator: string) => {
+  const present = parts.map(part => part?.trim()).filter(Boolean)
+  return present.length > 0 ? present.join(separator) : null
+}
+
+export const formatPhotoCaption = (photo: PhotoManifest, language: string): PhotoCaption => {
+  const locale = toIntlLocale(language)
+  const place = photo.location?.city || photo.location?.locationName
+
+  return {
+    primary: joinParts([formatCaptureDate(photo, locale), place, photo.exif?.Model], ' · '),
+    params: joinParts([formatFocalLength(photo), formatAperture(photo), formatShutter(photo), formatIso(photo)], '  '),
+  }
+}
