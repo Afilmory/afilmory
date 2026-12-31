@@ -77,7 +77,7 @@ function ReportRow({ report }: { report: ContentReportItem }) {
             {t('comments.reports.meta', { date: formatShortDate(report.createdAt, i18n.language), reason })}
           </span>
         </div>
-        <div className="border-fill-tertiary bg-background text-text mt-2 rounded-lg border px-4 py-3 text-sm break-words">
+        <div className="border-fill-tertiary bg-background text-text mt-2 border px-4 py-3 text-sm break-words">
           {`“${report.contentSnapshot}”`}
           {author ? <span className="text-text-secondary">{` — ${author}`}</span> : null}
         </div>

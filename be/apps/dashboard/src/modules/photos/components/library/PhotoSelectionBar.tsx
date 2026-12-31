@@ -37,7 +37,7 @@ export function PhotoSelectionBar({ visibleAssets, conflictTypes }: PhotoSelecti
   const canSelectAll = visibleAssets.some(asset => !selected.has(asset.id))
 
   return (
-    <div className="bg-background-secondary border-fill-tertiary sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2">
+    <div className="bg-background-secondary border-fill-tertiary sticky top-0 z-10 flex flex-wrap items-center gap-2 border px-3 py-2">
       <span className="text-text text-sm font-medium">
         {t('photos.library.actions.selected-count', { count: selectedIds.length })}
       </span>

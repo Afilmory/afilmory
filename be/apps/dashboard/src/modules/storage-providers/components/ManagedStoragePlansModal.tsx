@@ -87,11 +87,11 @@ export const ManagedStoragePlansModal: ModalComponent<ManagedStoragePlansModalPr
             retrying={plansQuery.isFetching}
           />
         ) : !plansQuery.data?.managedStorageEnabled ? (
-          <div className="rounded-lg border border-fill-tertiary bg-background-tertiary p-4 text-sm text-text-secondary">
+          <div className="border border-fill-tertiary bg-background-tertiary p-4 text-sm text-text-secondary">
             {t(managedStorageI18nKeys.unavailable)}
           </div>
         ) : plansQuery.data.availablePlans.length === 0 ? (
-          <div className="rounded-lg border border-fill-tertiary bg-background-tertiary p-4 text-sm text-text-secondary">
+          <div className="border border-fill-tertiary bg-background-tertiary p-4 text-sm text-text-secondary">
             {t(managedStorageI18nKeys.empty)}
           </div>
         ) : (

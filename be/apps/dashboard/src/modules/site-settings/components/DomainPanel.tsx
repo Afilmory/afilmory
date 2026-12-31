@@ -54,7 +54,7 @@ export function DomainPanel({ domain, cnameTarget, isChecking, isRemoving, onChe
         </Notice>
       ) : null}
       {stage === 'active' ? null : (
-        <div className="border-fill-tertiary bg-background rounded-lg border px-4 py-3.5">
+        <div className="border-fill-tertiary bg-background border px-4 py-3.5">
           <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
             <dt className="text-text-tertiary">{t('settings.domain.dns.type')}</dt>
             <dd className="text-text">CNAME</dd>

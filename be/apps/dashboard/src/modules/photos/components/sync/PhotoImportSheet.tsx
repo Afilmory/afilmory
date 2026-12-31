@@ -105,7 +105,7 @@ export function PhotoImportSheet() {
     <>
       <p className="text-text-secondary text-xs">{t('photos.import.caption', { storage: storageName })}</p>
 
-      <div className="border-fill-tertiary bg-background rounded-lg border px-4 py-3.5">
+      <div className="border-fill-tertiary bg-background border px-4 py-3.5">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-text text-sm font-semibold">{t('photos.import.preview.title')}</span>
           {preview.status === 'ready' ? (

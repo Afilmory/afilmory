@@ -30,7 +30,7 @@ export function Notice({ tone = 'warn', title, actions, onRetry, retrying, class
   return (
     <div
       role={tone === 'bad' ? 'alert' : 'status'}
-      className={clsxm('rounded-lg border px-3.5 py-3', NOTICE_TONE_CLASS[tone], className)}
+      className={clsxm('border px-3.5 py-3', NOTICE_TONE_CLASS[tone], className)}
     >
       {title ? <div className="text-text text-sm font-medium">{title}</div> : null}
       {children ? <div className={clsxm('text-text-secondary text-xs', title ? 'mt-1' : null)}>{children}</div> : null}

@@ -39,7 +39,7 @@ export function Meter({
 }: MeterProps) {
   const percent = Math.round(Math.min(Math.max(Number.isFinite(ratio) ? ratio : 0, 0), 1) * 100)
   return (
-    <div className={clsxm(!bare && 'border-fill-tertiary bg-background rounded-lg border px-4 py-3.5', className)}>
+    <div className={clsxm(!bare && 'border-fill-tertiary bg-background border px-4 py-3.5', className)}>
       {/* The label keeps its full text; a badge that does not fit beside it wraps below. */}
       <div className="text-text-secondary flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
         <span className="min-w-0 break-words">{label}</span>
