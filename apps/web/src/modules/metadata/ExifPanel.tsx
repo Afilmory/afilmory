@@ -9,6 +9,7 @@ import { m } from 'motion/react'
 import type { FC } from 'react'
 import { Fragment, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 
 import { isExiftoolLoadedAtom } from '~/atoms/app'
 import { showPhotoFileNames } from '~/config'
@@ -156,15 +157,17 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
     return (((currentPhoto.height * currentPhoto.width) / 1_000_000) | 0).toString()
   }, [currentPhoto.height, currentPhoto.width])
 
+  const navigate = useNavigate()
   const handleTagClick = useCallback(
     (tag: string) => {
       if (onTagClick) {
         onTagClick(tag)
         return
       }
-      window.open(`/?tags=${tag}`, '_blank', 'noopener,noreferrer')
+      // Stay in this gallery: closing the viewer and filtering by the tag happen in one navigation.
+      navigate(`/?tags=${encodeURIComponent(tag)}`)
     },
-    [onTagClick],
+    [onTagClick, navigate],
   )
 
   return (

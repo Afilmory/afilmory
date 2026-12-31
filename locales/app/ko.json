@@ -354,6 +354,8 @@
   "gallery.canvas.zoom.in": "확대",
   "gallery.canvas.zoom.out": "축소",
   "gallery.canvas.zoom.reset": "보기 재설정",
+  "gallery.empty.description": "사진을 추가하면 여기에 표시됩니다. 셀프 호스팅이라면 build:manifest를 실행하거나 대시보드에서 업로드하세요.",
+  "gallery.empty.title": "아직 사진이 없습니다",
   "gallery.filter.active": "활성 필터",
   "gallery.filter.clearAll": "모두 지우기",
   "gallery.filter.edit": "필터 편집",

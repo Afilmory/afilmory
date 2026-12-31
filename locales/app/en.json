@@ -385,6 +385,8 @@
   "gallery.canvas.zoom.in": "Zoom in",
   "gallery.canvas.zoom.out": "Zoom out",
   "gallery.canvas.zoom.reset": "Reset view",
+  "gallery.empty.description": "Photos appear here once they are added. Self-hosting? Run build:manifest, or upload from the dashboard.",
+  "gallery.empty.title": "No photos yet",
   "gallery.filter.active": "Active Filters",
   "gallery.filter.clearAll": "Clear All",
   "gallery.filter.edit": "Edit Filters",

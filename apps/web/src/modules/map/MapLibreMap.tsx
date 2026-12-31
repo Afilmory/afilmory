@@ -49,6 +49,15 @@ export const MapLibreMapComponent: React.FC<BaseMapProps> = ({
     })
   }, [])
 
+  // Clicking a cluster zooms in until it splits apart.
+  const handleClusterClick = React.useCallback(
+    (longitude: number, latitude: number) => {
+      const currentZoom = mapRef.current?.getZoom() ?? DEFAULT_ZOOM
+      flyToLocation(longitude, latitude, Math.min(currentZoom + 3, 18))
+    },
+    [flyToLocation],
+  )
+
   const handleMarkerClick = React.useCallback(
     (marker: PhotoMarker) => {
       handlers?.onMarkerClick?.(marker)
@@ -72,6 +81,7 @@ export const MapLibreMapComponent: React.FC<BaseMapProps> = ({
       selectedMarkerId={selectedMarkerId}
       geoJsonData={geoJsonData}
       onMarkerClick={handleMarkerClick}
+      onClusterClick={handleClusterClick}
       onGeoJsonClick={handleGeoJsonClick}
       onGeolocate={handleGeolocate}
       className={className}

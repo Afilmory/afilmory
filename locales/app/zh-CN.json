@@ -385,6 +385,8 @@
   "gallery.canvas.zoom.in": "放大",
   "gallery.canvas.zoom.out": "缩小",
   "gallery.canvas.zoom.reset": "重置视图",
+  "gallery.empty.description": "添加照片后会出现在这里。自部署：运行 build:manifest，或在后台上传。",
+  "gallery.empty.title": "还没有照片",
   "gallery.filter.active": "活跃筛选",
   "gallery.filter.clearAll": "清除全部",
   "gallery.filter.edit": "编辑筛选",

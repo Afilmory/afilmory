@@ -1,3 +1,4 @@
+import { photoLoader } from '@afilmory/data'
 import { useScrollViewElement } from '@afilmory/ui'
 import clsx from 'clsx'
 import { lazy, Suspense, useEffect, useState } from 'react'
@@ -6,12 +7,11 @@ import { useHasActiveFilters } from '~/hooks/useHasActiveFilters'
 import { useContextPhotos } from '~/hooks/usePhotoViewer'
 import { useVisiblePhotosDateRange } from '~/hooks/useVisiblePhotosDateRange'
 
-import type { PanelType } from './ActionPanel'
-import { ActionPanel } from './ActionPanel'
 import { ActiveFiltersHero } from './ActiveFiltersHero'
 import { AfilmoryBadge } from './AfilmoryBadge'
 import { useCanvasUrlSync } from './canvas/useCanvasUrlSync'
 import { useEffectiveViewMode } from './canvas/useEffectiveViewMode'
+import { EmptyGallery } from './EmptyGallery'
 import { ListView } from './ListView'
 import { MasonryView } from './MasonryView'
 import { PageFooter } from './PageFooter'
@@ -27,8 +27,6 @@ export const PhotosRoot = () => {
   const photos = useContextPhotos()
   const { dateRange, handleRender } = useVisiblePhotosDateRange(photos)
   const scrollElement = useScrollViewElement()
-
-  const [activePanel, setActivePanel] = useState<PanelType | null>(null)
 
   // 监听滚动，控制浮动组件的显示
   useEffect(() => {
@@ -48,6 +46,10 @@ export const PhotosRoot = () => {
   }, [scrollElement])
 
   const hasActiveFilters = useHasActiveFilters()
+
+  if (photoLoader.getPhotos().length === 0) {
+    return <EmptyGallery />
+  }
 
   if (viewMode === 'canvas') {
     return (
@@ -81,16 +83,6 @@ export const PhotosRoot = () => {
 
       <PageFooter />
       <AfilmoryBadge />
-
-      <ActionPanel
-        open={!!activePanel}
-        onOpenChange={(open) => {
-          if (!open) {
-            setActivePanel(null)
-          }
-        }}
-        type={activePanel}
-      />
     </>
   )
 }

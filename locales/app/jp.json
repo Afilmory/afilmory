@@ -354,6 +354,8 @@
   "gallery.canvas.zoom.in": "拡大",
   "gallery.canvas.zoom.out": "縮小",
   "gallery.canvas.zoom.reset": "表示をリセット",
+  "gallery.empty.description": "写真を追加するとここに表示されます。セルフホストの場合は build:manifest を実行するか、ダッシュボードからアップロードしてください。",
+  "gallery.empty.title": "まだ写真がありません",
   "gallery.filter.active": "アクティブなフィルター",
   "gallery.filter.clearAll": "すべてクリア",
   "gallery.filter.edit": "フィルターを編集",

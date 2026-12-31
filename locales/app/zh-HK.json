@@ -354,6 +354,8 @@
   "gallery.canvas.zoom.in": "放大",
   "gallery.canvas.zoom.out": "縮小",
   "gallery.canvas.zoom.reset": "重設檢視",
+  "gallery.empty.description": "加入相片後會出現在這裡。自行部署：執行 build:manifest，或在後台上傳。",
+  "gallery.empty.title": "還沒有相片",
   "gallery.filter.active": "活躍篩選",
   "gallery.filter.clearAll": "清除全部",
   "gallery.filter.edit": "編輯篩選",
