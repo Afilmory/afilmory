@@ -28,7 +28,7 @@ export class BillingOverviewService {
       this.systemSettings.getManagedStorageProviderKey(),
       this.photoStorage.isManagedStorageActiveForTenant(tenantId),
     ])
-    const [plan, quota, storagePlan, storageQuota, monthlyUsed, libraryItems, customDomains, provider]
+    const [plan, quota, storagePlan, storageQuota, monthlyUsed, libraryItems, customDomains, provider, subscription]
       = await Promise.all([
         this.plans.getCurrentPlanSummary(),
         this.plans.getQuotaForTenant(tenantId),
@@ -38,6 +38,7 @@ export class BillingOverviewService {
         this.repository.countLibraryItems(tenantId),
         this.repository.countCustomDomains(tenantId),
         this.repository.getActiveProvider(tenantId),
+        this.repository.getLatestSubscription(tenantId),
       ])
 
     // Storage and photo count limits only bind photos Afilmory hosts, not a workspace's own bucket.
@@ -59,6 +60,14 @@ export class BillingOverviewService {
       storagePlan: managedStorageEnabled ? storagePlan : null,
       managedStorageEnabled,
       subscriptionProvider: provider,
+      subscription: subscription
+        ? {
+            provider: subscription.provider,
+            status: subscription.status,
+            currentPeriodEnd: subscription.periodEnd,
+            cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+          }
+        : null,
       dimensions,
     }
   }

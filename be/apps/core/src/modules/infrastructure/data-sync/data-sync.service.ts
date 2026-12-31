@@ -49,6 +49,7 @@ import { SyncMissingResolver } from './sync-missing-resolver'
 const UNIQUE_VIOLATION_CODE = '23505'
 const UNIQUE_CONSTRAINT_PHOTO_ID = 'uq_photo_asset_tenant_photo_id'
 const UNIQUE_CONSTRAINT_STORAGE_KEY = 'uq_photo_asset_tenant_storage_key'
+const SYNC_RUN_HISTORY_LIMIT = 20
 
 type PhotoAssetRecord = typeof photoAssets.$inferSelect
 type PhotoAssetInsert = typeof photoAssets.$inferInsert
@@ -285,6 +286,20 @@ export class DataSyncService {
     return {
       lastRun: record ? this.mapSyncRunRecord(record) : null,
     }
+  }
+
+  /** The workspace's latest import runs (dry and live), newest first. */
+  async listRuns(): Promise<DataSyncRunRecord[]> {
+    const tenant = requireTenantContext()
+    const records = await this.dbAccessor
+      .get()
+      .select()
+      .from(photoSyncRuns)
+      .where(eq(photoSyncRuns.tenantId, tenant.tenant.id))
+      .orderBy(desc(photoSyncRuns.completedAt), desc(photoSyncRuns.id))
+      .limit(SYNC_RUN_HISTORY_LIMIT)
+
+    return records.map(record => this.mapSyncRunRecord(record))
   }
 
   async listConflicts(): Promise<DataSyncConflict[]> {

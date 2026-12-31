@@ -22,6 +22,7 @@ export const ListAllCommentsQuerySchema = z.object({
   cursor: z.string().trim().min(1).optional(),
   photoId: z.string().trim().min(1).optional(),
   status: z.enum(['approved', 'pending', 'hidden', 'rejected']).optional(),
+  since: z.string().trim().datetime({ offset: true }).optional(),
 })
 
 export class ListAllCommentsQueryDto extends createZodSchemaDto(ListAllCommentsQuerySchema) {}

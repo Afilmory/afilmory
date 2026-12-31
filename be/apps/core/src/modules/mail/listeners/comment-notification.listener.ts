@@ -1,4 +1,4 @@
-import { authUsers, comments, tenantMemberships } from '@afilmory/db'
+import { authUsers, comments, tenantMemberships, tenants } from '@afilmory/db'
 import { DbAccessor } from '@core/database/database.provider'
 import { SystemSettingService } from '@core/modules/configuration/system-setting/system-setting.service'
 import { CommentCreatedEvent } from '@core/modules/content/comment/events/comment-created.event'
@@ -8,6 +8,7 @@ import { and, eq, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 import { MailService, TEMPLATES } from '../mail.service'
+import { buildTenantPhotoUrl } from '../tenant-photo-url'
 
 @injectable()
 export class CommentNotificationListener {
@@ -25,18 +26,23 @@ export class CommentNotificationListener {
     try {
       this.logger.verbose('Sending notifications for comment.created event', event)
       await this.sendNotifications(event)
-    } catch (error) {
+    }
+    catch (error) {
       this.logger.error('Failed to handle comment.created event', error)
     }
   }
 
   private async sendNotifications(event: CommentCreatedEvent) {
     const db = this.dbAccessor.get()
-    const settings = await this.systemSettingService.getSettings()
-    const { baseDomain } = settings
-    // Assume https for now, or we could make protocol configurable if needed.
-    // But typically production runs on https.
-    const photoUrl = `https://${baseDomain}/photos/${event.photoId}`
+    const [settings, [tenant]] = await Promise.all([
+      this.systemSettingService.getSettings(),
+      db.select({ slug: tenants.slug }).from(tenants).where(eq(tenants.id, event.tenantId)).limit(1),
+    ])
+    const photoUrl = buildTenantPhotoUrl({
+      slug: tenant?.slug,
+      baseDomain: settings.baseDomain,
+      photoId: event.photoId,
+    })
 
     const sentEmails = new Set<string>()
 
@@ -113,8 +119,10 @@ export class CommentNotificationListener {
       )
 
     for (const admin of admins) {
-      if (admin.id === event.userId) continue
-      if (sentEmails.has(admin.email)) continue
+      if (admin.id === event.userId)
+        continue
+      if (sentEmails.has(admin.email))
+        continue
 
       await this.mailService.sendTemplate(admin.email, 'New comment on your photo', TEMPLATES.commentNotification, {
         userName: commenter.name,

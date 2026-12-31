@@ -3,7 +3,7 @@ import { DbAccessor } from '@core/database/database.provider'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
-import type { BillingProvider } from '../billing-domain.types'
+import type { BillingProvider, BillingSubscriptionStatus } from '../billing-domain.types'
 
 const ENTITLING_STATUSES = ['active', 'cancel_scheduled', 'grace_period', 'conflict'] as const
 
@@ -40,5 +40,27 @@ export class BillingOverviewRepository {
       .orderBy(desc(billingSubscriptions.providerUpdatedAt))
       .limit(1)
     return row?.provider ?? null
+  }
+
+  /** The workspace's newest subscription in any status, so an ended or retrying one still shows. */
+  async getLatestSubscription(tenantId: string): Promise<{
+    provider: BillingProvider
+    status: BillingSubscriptionStatus
+    periodEnd: string | null
+    cancelAtPeriodEnd: boolean
+  } | null> {
+    const [row] = await this.dbAccessor
+      .get()
+      .select({
+        provider: billingSubscriptions.provider,
+        status: billingSubscriptions.status,
+        periodEnd: billingSubscriptions.periodEnd,
+        cancelAtPeriodEnd: billingSubscriptions.cancelAtPeriodEnd,
+      })
+      .from(billingSubscriptions)
+      .where(eq(billingSubscriptions.tenantId, tenantId))
+      .orderBy(desc(billingSubscriptions.createdAt), desc(billingSubscriptions.id))
+      .limit(1)
+    return row ?? null
   }
 }

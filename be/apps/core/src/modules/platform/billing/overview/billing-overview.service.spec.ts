@@ -8,6 +8,12 @@ function createService(overrides: {
   storageUsage?: { fileCount: number, totalBytes: number }
   storagePlan?: { id: string, name: string, capacityBytes: number | null } | null
   provider?: 'app_store' | 'creem' | null
+  latestSubscription?: {
+    provider: 'app_store' | 'creem'
+    status: string
+    periodEnd: string | null
+    cancelAtPeriodEnd: boolean
+  } | null
 }) {
   const plans = {
     getCurrentPlanSummary: vi.fn().mockResolvedValue({ planId: 'free', name: 'Free' }),
@@ -34,6 +40,7 @@ function createService(overrides: {
     countCustomDomains: vi.fn().mockResolvedValue(0),
     countLibraryItems: vi.fn().mockResolvedValue(4200),
     getActiveProvider: vi.fn().mockResolvedValue(overrides.provider ?? null),
+    getLatestSubscription: vi.fn().mockResolvedValue(overrides.latestSubscription ?? null),
   }
 
   const photoStorage = {
@@ -107,5 +114,31 @@ describe('billingOverviewService', () => {
     expect(overview.subscriptionProvider).toBe('creem')
     expect(overview.dimensions.find(d => d.reason === 'storage')?.used).toBe(4_100_000_000)
     expect(overview.dimensions.find(d => d.reason === 'library_items')?.used).toBe(4200)
+  })
+
+  it('reports the newest subscription so the client can show its status line', async () => {
+    const { service } = createService({
+      latestSubscription: {
+        provider: 'app_store',
+        status: 'cancel_scheduled',
+        periodEnd: '2027-01-31T00:00:00.000Z',
+        cancelAtPeriodEnd: true,
+      },
+    })
+    const overview = await service.getOverview('tenant-1')
+
+    expect(overview.subscription).toEqual({
+      provider: 'app_store',
+      status: 'cancel_scheduled',
+      currentPeriodEnd: '2027-01-31T00:00:00.000Z',
+      cancelAtPeriodEnd: true,
+    })
+  })
+
+  it('reports no subscription for a workspace that never subscribed', async () => {
+    const { service } = createService({})
+    const overview = await service.getOverview('tenant-1')
+
+    expect(overview.subscription).toBeNull()
   })
 })

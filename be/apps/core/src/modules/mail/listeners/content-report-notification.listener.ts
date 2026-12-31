@@ -8,6 +8,7 @@ import { and, eq, or } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 import { MailService, TEMPLATES } from '../mail.service'
+import { buildTenantPhotoUrl } from '../tenant-photo-url'
 
 @injectable()
 export class ContentReportNotificationListener {
@@ -57,8 +58,11 @@ export class ContentReportNotificationListener {
       }
     }
 
-    const host = tenant?.slug ? `${tenant.slug}.${settings.baseDomain}` : settings.baseDomain
-    const photoUrl = `https://${host}/photos/${event.photoId}`
+    const photoUrl = buildTenantPhotoUrl({
+      slug: tenant?.slug,
+      baseDomain: settings.baseDomain,
+      photoId: event.photoId,
+    })
     for (const email of recipients.keys()) {
       await this.mailService.sendTemplate(
         email,

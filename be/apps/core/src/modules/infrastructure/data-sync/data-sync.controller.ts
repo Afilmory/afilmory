@@ -13,6 +13,7 @@ import type {
   DataSyncConflict,
   DataSyncProgressEmitter,
   DataSyncProgressEvent,
+  DataSyncRunRecord,
   DataSyncStatus,
 } from './data-sync.types'
 
@@ -47,6 +48,11 @@ export class DataSyncController {
   @Get('status')
   async status(): Promise<DataSyncStatus> {
     return await this.dataSyncService.getStatus()
+  }
+
+  @Get('runs')
+  async listRuns(): Promise<DataSyncRunRecord[]> {
+    return await this.dataSyncService.listRuns()
   }
 
   @Get('conflicts')

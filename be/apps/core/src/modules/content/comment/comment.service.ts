@@ -26,6 +26,13 @@ import { inject, injectable } from 'tsyringe'
 import type { CommentReactionDto, CreateCommentDto, ListAllCommentsQueryDto, ListCommentsQueryDto } from './comment.dto'
 import type { CommentModerationHook, CommentModerationHookInput } from './comment.moderation'
 import { COMMENT_MODERATION_HOOK } from './comment.moderation'
+import type { CommentPhotoPreview } from './comment-admin-list'
+import {
+  adminCommentListOrder,
+  adminCommentListWhere,
+  loadCommentPhotoPreviews,
+  toCommentPhotoPreview,
+} from './comment-admin-list'
 
 export interface CommentViewModel {
   id: string
@@ -52,6 +59,10 @@ interface AuthUser {
 interface CommentResponseItem extends CommentViewModel {
   reactionCounts: Record<string, number>
   viewerReactions: string[]
+}
+
+interface AdminCommentResponseItem extends CommentResponseItem {
+  photo: CommentPhotoPreview
 }
 
 type AuthContextValue
@@ -319,7 +330,7 @@ export class CommentService {
   }
 
   async listAllComments(query: ListAllCommentsQueryDto): Promise<{
-    comments: CommentResponseItem[]
+    comments: AdminCommentResponseItem[]
     relations: Record<string, CommentResponseItem>
     users: Record<string, UserViewModel>
     nextCursor: string | null
@@ -329,28 +340,14 @@ export class CommentService {
     const viewerUserId = authUser?.id ?? null
     const db = this.dbAccessor.get()
 
-    const filters = [eq(comments.tenantId, tenant.tenant.id), isNull(comments.deletedAt)]
-
-    // Filter by photoId if provided
-    if (query.photoId) {
-      filters.push(eq(comments.photoId, query.photoId))
-    }
-
-    // Filter by status if provided
-    if (query.status) {
-      filters.push(eq(comments.status, query.status))
-    }
-
-    let cursorCondition
-    if (query.cursor) {
-      const anchor = await this.findCommentForCursorAll(query.cursor, tenant.tenant.id)
-      cursorCondition = or(
-        gt(comments.createdAt, anchor.createdAt),
-        and(eq(comments.createdAt, anchor.createdAt), gt(comments.id, anchor.id)),
-      )
-    }
-
-    const baseWhere = cursorCondition ? and(...filters, cursorCondition) : and(...filters)
+    const anchor = query.cursor ? await this.findCommentForCursorAll(query.cursor, tenant.tenant.id) : undefined
+    const baseWhere = adminCommentListWhere({
+      tenantId: tenant.tenant.id,
+      photoId: query.photoId,
+      status: query.status,
+      since: query.since,
+      anchor,
+    })
 
     const rows = await db
       .select({
@@ -365,23 +362,32 @@ export class CommentService {
       })
       .from(comments)
       .where(baseWhere)
-      .orderBy(comments.createdAt, comments.id)
+      .orderBy(...adminCommentListOrder())
       .limit(query.limit + 1)
 
     const hasMore = rows.length > query.limit
     const items = rows.slice(0, query.limit)
     const commentIds = items.map(item => item.id)
 
-    const reactions = await this.fetchReactionAggregations(tenant.tenant.id, commentIds, viewerUserId)
+    const [reactions, photos] = await Promise.all([
+      this.fetchReactionAggregations(tenant.tenant.id, commentIds, viewerUserId),
+      loadCommentPhotoPreviews(
+        db,
+        tenant.tenant.id,
+        items.map(item => item.photoId),
+      ),
+    ])
 
     const nextCursor = hasMore && items.length > 0 ? items.at(-1)!.id : null
 
-    const commentItems = items.map(item =>
-      this.toResponse({
+    const commentItems = items.map(item => ({
+      ...this.toResponse({
         ...item,
         reactionCounts: reactions.counts.get(item.id) ?? {},
         viewerReactions: reactions.viewer.get(item.id) ?? [],
-      }))
+      }),
+      photo: photos.get(item.photoId) ?? toCommentPhotoPreview(item.photoId, null),
+    }))
 
     // Build relations map (parentId -> parent comment)
     const relations: Record<string, CommentResponseItem> = {}
