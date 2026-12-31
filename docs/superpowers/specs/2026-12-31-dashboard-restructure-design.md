@@ -66,3 +66,26 @@ D1 workspace switch / login / root hop land on `/platform/` of the target · D2 
 ## Verify
 
 `pnpm --filter @afilmory/dashboard build` (type-checks via vite-plugin-checker), `pnpm lint` on touched paths, `pnpm --filter core exec vitest run` for backend changes with new tests, and a run of the dashboard against local core compared with the page boards above.
+
+## Implementation notes
+
+Verify page: Artideck `artboard/dashboard-design-system`, page "Verify" (groups `v-home` … `v-narrow`).
+
+Differences from this spec:
+- Appearance keeps the shared `SchemaFormRenderer` panels (shared with welcome, builder, superadmin) instead of ui-kit `Panel`; wrong if Appearance must match the board's flat panels.
+- Storage shows Test connection (new `POST /storage/settings/test`) but no per-provider photo count: no field holds it.
+- Bulk conflict resolution runs one request per selected photo (no batch endpoint); slow for hundreds of photos.
+- Checkout always returns to `/plan?checkout=…`, so a Photo Pack bought from Storage confirms on Plan.
+- Home's Library panel shows "Storage used" instead of a comment total: no endpoint returns one.
+
+Settled where the spec was silent:
+- "New since last visit" is a per user + workspace timestamp in localStorage; the count reads one page of 50 ("50+").
+- Non-owner admins get no billing sources (billing endpoints are owner-only).
+- Naive server timestamps are read as UTC in the dashboard (`lib/server-date.ts`); the new admin comment/report endpoints return ISO with `Z`.
+- Narrow top bar shows the page title and icon-only actions.
+
+Pitfalls:
+- A lint autofix rewrote `value == null ? (switch ? false : '') : value` into an expression that never returns `value`; caught in review, now a tested pure function.
+- `timestamp without time zone` columns serialize without an offset; browsers read them as local time (8 h off in UTC+8). Other public endpoints still do this.
+- Parallel agents plus lint-staged: one commit picked up another agent's concurrent file changes.
+- Fresh databases cannot run `db:migrate` in one go (0013 adds an enum value that 0016 uses in the same transaction) — pre-existing, not fixed here.
