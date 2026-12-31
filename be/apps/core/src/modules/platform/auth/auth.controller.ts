@@ -17,6 +17,7 @@ import type { Context } from 'hono'
 
 import { getTenantContext, isPlaceholderTenantContext } from '../tenant/tenant.context'
 import type { TenantRecord } from '../tenant/tenant.types'
+import { TenantContextResolver } from '../tenant/tenant-context-resolver.service'
 import { AuthProvider, MOBILE_AUTH_BROKER_SLUG } from './auth.provider'
 import { AuthRegistrationService } from './auth-registration.service'
 import {
@@ -24,6 +25,7 @@ import {
   parseNativeOAuthCallbackTarget,
   readNativeOAuthError,
 } from './native-oauth.callback'
+import { serializeRequestedWorkspace } from './session-workspace'
 import { WorkspaceMembershipService } from './workspace-membership.service'
 
 const logger = createLogger('AuthController')
@@ -126,6 +128,7 @@ export class AuthController {
     private readonly systemSettings: SystemSettingService,
     private readonly registration: AuthRegistrationService,
     private readonly memberships: WorkspaceMembershipService,
+    private readonly tenantContextResolver: TenantContextResolver,
   ) {}
 
   private readonly gatewayStateSecret = env.AUTH_GATEWAY_STATE_SECRET ?? env.CONFIG_ENCRYPTION_KEY
@@ -133,13 +136,16 @@ export class AuthController {
   @AllowPlaceholderTenant()
   @Get('/session')
   @SkipTenantGuard()
-  async getSession(@ContextParam() _context: Context) {
-    const tenantContext = getTenantContext()
+  async getSession(@ContextParam() context: Context) {
     const authContext = HttpContext.getValue('auth')
 
     if (!authContext?.user || !authContext.session) {
       return null
     }
+
+    // A suspended or inactive workspace never enters the tenant context; report it anyway so the
+    // dashboard can explain the host instead of offering registration.
+    const tenantContext = getTenantContext() ?? (await this.tenantContextResolver.resolveUnavailableTenant(context))
 
     const membershipRecords = await this.memberships.listForUser(authContext.user.id)
     const activeTenantId = (authContext.session as { activeTenantId?: string | null }).activeTenantId ?? null
@@ -154,13 +160,7 @@ export class AuthController {
       user: authContext.user,
       session: authContext.session,
       activeWorkspace: activeMembership?.workspace ?? null,
-      requestedWorkspace: tenantContext
-        ? {
-            isPlaceholder: tenantContext.isPlaceholder,
-            requestedSlug: tenantContext.requestedSlug,
-            ...tenantContext.tenant,
-          }
-        : null,
+      requestedWorkspace: serializeRequestedWorkspace(tenantContext),
       requestedMembership: requestedMembership
         ? {
             id: requestedMembership.id,

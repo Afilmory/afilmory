@@ -49,7 +49,7 @@ function useAccessDeniedRedirect() {
   const location = useLocation()
 
   useEffect(() => {
-    if (!accessDenied?.active) {
+    if (!accessDenied?.active || accessDenied.source !== 'route') {
       return
     }
     if (location.pathname === ROUTE_PATHS.NO_ACCESS) {

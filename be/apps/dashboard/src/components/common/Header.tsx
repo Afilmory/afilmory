@@ -1,6 +1,6 @@
 import { clsxm } from '@afilmory/utils'
 import { useTranslation } from 'react-i18next'
-import { NavLink, useNavigate } from 'react-router'
+import { Link, NavLink, useNavigate } from 'react-router'
 
 import { useAuthUserValue } from '~/atoms/auth'
 import { useTenantPlanQuery } from '~/modules/billing'
@@ -28,9 +28,9 @@ export function Header() {
     <header className="bg-background relative shrink-0 border-b border-fill-tertiary/50">
       <div className="flex h-14 items-center px-3 sm:px-6">
         {/* Logo/Brand */}
-        <a href="/" className="text-text mr-2 sm:mr-8 text-sm sm:text-base font-semibold tracking-tight">
+        <Link to="/" className="text-text mr-2 sm:mr-8 text-sm sm:text-base font-semibold tracking-tight">
           Afilmory
-        </a>
+        </Link>
 
         {/* Navigation Tabs */}
         <nav className="flex flex-1 items-center gap-0.5 sm:gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">

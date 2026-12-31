@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FetchError } from 'ofetch'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { useSetAuthUser } from '~/atoms/auth'
 import { ROUTE_PATHS } from '~/constants/routes'
+import { decidePageRedirect } from '~/hooks/page-redirect-decision'
 import { AUTH_SESSION_QUERY_KEY, fetchSession } from '~/modules/auth/api/session'
-import { buildRootTenantUrl, buildTenantUrl, getTenantSlugFromHost } from '~/modules/auth/utils/domain'
+import { buildRootTenantUrl, buildTenantDashboardUrl, getTenantSlugFromHost } from '~/modules/auth/utils/domain'
 
 import { signInAuth } from '../auth-client'
 
@@ -19,6 +20,7 @@ export interface LoginRequest {
 
 export function useLogin() {
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const setAuthUser = useSetAuthUser()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -57,43 +59,25 @@ export function useLogin() {
       setAuthUser(session.user)
       setErrorMessage(null)
 
-      const isSuperAdmin = session.user.role === 'superadmin'
+      const decision = decidePageRedirect({
+        session,
+        pathname: location.pathname,
+        currentSlug: getTenantSlugFromHost(window.location.hostname),
+      })
 
-      if (isSuperAdmin) {
-        navigate('/superadmin/settings', { replace: true })
-        return
-      }
-
-      const { activeWorkspace, requestedMembership, requestedWorkspace } = session
-      if (requestedWorkspace?.isPlaceholder) {
-        navigate(ROUTE_PATHS.WELCOME, { replace: true })
-        return
-      }
-
-      const canManageRequestedWorkspace
-        = requestedMembership?.status === 'active'
-          && (requestedMembership.role === 'admin' || requestedMembership.role === 'owner')
-      if (requestedWorkspace && !canManageRequestedWorkspace) {
-        navigate(ROUTE_PATHS.NO_ACCESS, { replace: true })
-        return
-      }
-
-      if (requestedWorkspace) {
-        navigate('/', { replace: true })
-        return
-      }
-
-      if (activeWorkspace?.slug) {
+      if (decision.type === 'hop') {
         try {
-          window.location.replace(buildTenantUrl(activeWorkspace.slug, '/'))
+          window.location.replace(buildTenantDashboardUrl(decision.slug, '/'))
           return
         }
         catch (redirectError) {
           console.error('Failed to redirect to the active workspace after login:', redirectError)
+          navigate(ROUTE_PATHS.WELCOME, { replace: true })
+          return
         }
       }
 
-      navigate(ROUTE_PATHS.WELCOME, { replace: true })
+      navigate(decision.type === 'navigate' ? decision.to : ROUTE_PATHS.DEFAULT_AUTHENTICATED, { replace: true })
     },
     onError: (error: Error) => {
       if (error instanceof FetchError) {

@@ -1,18 +1,28 @@
 import { useLoaderData } from 'react-router'
 
+import { workspaceAvailability } from '~/hooks/page-redirect-decision'
 import { fetchSession } from '~/modules/auth/api/session'
 import { RegistrationWizard } from '~/modules/auth/components/RegistrationWizard'
 import { RegistrationBlockedNotice } from '~/modules/welcome/components/RegistrationBlockedNotice'
+import { TenantInactiveNotice } from '~/modules/welcome/components/TenantInactiveNotice'
+import { TenantSuspendedStandalone } from '~/modules/welcome/components/TenantSuspendedStandalone'
 
 type WelcomeLoaderData = {
-  isTenantRegistered: boolean
+  workspace: 'registered' | 'suspended' | 'inactive' | null
   tenantSlug: string | null
 }
 
 export function Component() {
-  const { isTenantRegistered, tenantSlug } = useLoaderData<WelcomeLoaderData>()
+  const { workspace, tenantSlug } = useLoaderData<WelcomeLoaderData>()
 
-  if (isTenantRegistered) {
+  // A workspace that exists but cannot be used is explained, never offered to register again.
+  if (workspace === 'suspended') {
+    return <TenantSuspendedStandalone />
+  }
+  if (workspace === 'inactive') {
+    return <TenantInactiveNotice />
+  }
+  if (workspace === 'registered') {
     return <RegistrationBlockedNotice tenantSlug={tenantSlug} />
   }
 
@@ -21,13 +31,15 @@ export function Component() {
 
 // React Router requires route loaders to be exported from the route module.
 // eslint-disable-next-line react-refresh/only-export-components
-export async function loader() {
+export async function loader(): Promise<WelcomeLoaderData> {
   try {
     const session = await fetchSession()
-    if (session?.requestedWorkspace && !session.requestedWorkspace.isPlaceholder) {
+    const requested = session?.requestedWorkspace ?? null
+    const availability = workspaceAvailability(requested)
+    if (requested && availability !== 'pending') {
       return {
-        isTenantRegistered: true,
-        tenantSlug: session.requestedWorkspace.slug ?? null,
+        workspace: availability === 'suspended' || availability === 'inactive' ? availability : 'registered',
+        tenantSlug: requested.slug ?? null,
       }
     }
   }
@@ -36,7 +48,7 @@ export async function loader() {
   }
 
   return {
-    isTenantRegistered: false,
+    workspace: null,
     tenantSlug: null,
   }
 }

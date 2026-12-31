@@ -4,26 +4,19 @@ import { useCallback, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { useSetAuthUser } from '~/atoms/auth'
-import { PUBLIC_ROUTES, ROUTE_PATHS } from '~/constants/routes'
+import { ROUTE_PATHS } from '~/constants/routes'
 import type { SessionResponse } from '~/modules/auth/api/session'
 import { AUTH_SESSION_QUERY_KEY, fetchSession } from '~/modules/auth/api/session'
 import { signOutBySource } from '~/modules/auth/auth-client'
-import { buildTenantUrl, getTenantSlugFromHost } from '~/modules/auth/utils/domain'
+import { buildTenantDashboardUrl, getTenantSlugFromHost } from '~/modules/auth/utils/domain'
+
+import { decidePageRedirect } from './page-redirect-decision'
 
 const AUTH_FAILURE_STATUSES = new Set([401, 403, 419])
 const AUTH_TENANT_NOT_FOUND_ERROR_CODE = 12
 const TENANT_NOT_FOUND_ERROR_CODE = 20
 const TENANT_MISSING_ERROR_CODES = new Set([AUTH_TENANT_NOT_FOUND_ERROR_CODE, TENANT_NOT_FOUND_ERROR_CODE])
-const {
-  LOGIN: DEFAULT_LOGIN_PATH,
-  ROOT_LOGIN: ROOT_LOGIN_PATH,
-  WELCOME: WELCOME_PATH,
-  TENANT_MISSING: TENANT_MISSING_PATH,
-  NO_ACCESS: NO_ACCESS_PATH,
-  DEFAULT_AUTHENTICATED: DEFAULT_AUTHENTICATED_PATH,
-  SUPERADMIN_ROOT: SUPERADMIN_ROOT_PATH,
-  SUPERADMIN_DEFAULT: SUPERADMIN_DEFAULT_PATH,
-} = ROUTE_PATHS
+const { LOGIN: DEFAULT_LOGIN_PATH, TENANT_MISSING: TENANT_MISSING_PATH } = ROUTE_PATHS
 
 type BizErrorPayload = { code?: number | string }
 type FetchErrorWithPayload = FetchError<BizErrorPayload> & {
@@ -118,109 +111,30 @@ export function usePageRedirect() {
   }, [location.pathname, navigate, queryClient, sessionQuery.error, setAuthUser])
 
   useEffect(() => {
-    if (sessionQuery.isPending) {
+    if (sessionQuery.isPending || sessionQuery.isError) {
       return
     }
 
-    if (sessionQuery.isError) {
+    const decision = decidePageRedirect({
+      session: sessionQuery.data ?? null,
+      pathname: location.pathname,
+      currentSlug: getTenantSlugFromHost(window.location.hostname),
+    })
+
+    if (decision.type === 'navigate') {
+      navigate(decision.to, { replace: true })
       return
     }
 
-    const { pathname } = location
-    const session = sessionQuery.data
-    const isSuperAdmin = session?.user.role === 'superadmin'
-    const isOnSuperAdminPage = pathname.startsWith(SUPERADMIN_ROOT_PATH)
-    const isOnRootLoginPage = pathname === ROOT_LOGIN_PATH
-    const requestedWorkspace = session?.requestedWorkspace ?? null
-    const requestedMembership = session?.requestedMembership ?? null
-    const isTenantPending = Boolean(session && requestedWorkspace?.isPlaceholder)
-    const canManageRequestedWorkspace
-      = requestedMembership?.status === 'active'
-        && (requestedMembership.role === 'admin' || requestedMembership.role === 'owner')
-    const isOnWelcomePage = pathname === WELCOME_PATH
-
-    if (session && isSuperAdmin) {
-      if (!isOnSuperAdminPage || pathname === DEFAULT_LOGIN_PATH || isOnRootLoginPage) {
-        navigate(SUPERADMIN_DEFAULT_PATH, { replace: true })
+    if (decision.type === 'hop') {
+      try {
+        window.location.replace(buildTenantDashboardUrl(decision.slug, '/'))
       }
-      return
-    }
-
-    if (session && isTenantPending) {
-      if (!isOnWelcomePage) {
-        navigate(WELCOME_PATH, { replace: true })
+      catch (error) {
+        console.error('Failed to redirect to tenant workspace', error)
       }
-      return
     }
-
-    if (
-      session
-      && requestedWorkspace
-      && !requestedWorkspace.isPlaceholder
-      && !canManageRequestedWorkspace
-      && !PUBLIC_ROUTES.has(pathname)
-    ) {
-      navigate(NO_ACCESS_PATH, { replace: true })
-      return
-    }
-
-    if (session && !isTenantPending && isOnWelcomePage) {
-      navigate(DEFAULT_AUTHENTICATED_PATH, { replace: true })
-      return
-    }
-
-    if (session && !isSuperAdmin && isOnSuperAdminPage) {
-      navigate(DEFAULT_AUTHENTICATED_PATH, { replace: true })
-      return
-    }
-
-    if (!session && !PUBLIC_ROUTES.has(pathname)) {
-      navigate(DEFAULT_LOGIN_PATH, { replace: true })
-      return
-    }
-
-    if (session && (pathname === DEFAULT_LOGIN_PATH || pathname === ROOT_LOGIN_PATH)) {
-      const destination
-        = isTenantPending || (!requestedWorkspace && !session.activeWorkspace)
-          ? WELCOME_PATH
-          : requestedWorkspace && !canManageRequestedWorkspace
-            ? NO_ACCESS_PATH
-            : DEFAULT_AUTHENTICATED_PATH
-      navigate(destination, { replace: true })
-    }
-  }, [location, location.pathname, navigate, sessionQuery.data, sessionQuery.isError, sessionQuery.isPending])
-
-  useEffect(() => {
-    if (sessionQuery.isPending) {
-      return
-    }
-
-    const session = sessionQuery.data
-    if (!session || session.user.role === 'superadmin') {
-      return
-    }
-
-    if (session.requestedWorkspace) {
-      return
-    }
-
-    const activeWorkspace = session.activeWorkspace
-    if (!activeWorkspace?.slug) {
-      return
-    }
-
-    const currentSlug = getTenantSlugFromHost(window.location.hostname)
-    if (currentSlug === activeWorkspace.slug) {
-      return
-    }
-
-    try {
-      window.location.replace(buildTenantUrl(activeWorkspace.slug, '/'))
-    }
-    catch (error) {
-      console.error('Failed to redirect to tenant workspace', error)
-    }
-  }, [sessionQuery.data, sessionQuery.isPending])
+  }, [location.pathname, navigate, sessionQuery.data, sessionQuery.isError, sessionQuery.isPending])
 
   return {
     sessionQuery,

@@ -1,3 +1,5 @@
+import process from 'node:process'
+
 import { decodeGatewayState } from '@afilmory/be-utils'
 import { env } from '@afilmory/env'
 import { DEFAULT_BASE_DOMAIN, isTenantSlugReserved } from '@afilmory/utils'
@@ -10,8 +12,10 @@ import type { Context } from 'hono'
 import { injectable } from 'tsyringe'
 
 import { ROOT_TENANT_SLUG } from './tenant.constants'
+import { TenantRepository } from './tenant.repository'
 import { TenantService } from './tenant.service'
 import type { TenantAggregate, TenantContext } from './tenant.types'
+import { isUnavailableTenant } from './tenant-availability'
 import { TenantDomainService } from './tenant-domain.service'
 import { extractTenantSlugFromHost } from './tenant-host.utils'
 
@@ -27,6 +31,8 @@ export interface TenantResolutionOptions {
   skipInitializationCheck?: boolean
 }
 
+const PROTOCOL_PREFIX = /^https?:\/\//
+
 @injectable()
 export class TenantContextResolver {
   private readonly log = logger.extend('TenantResolver')
@@ -37,6 +43,7 @@ export class TenantContextResolver {
     private readonly tenantDomainService: TenantDomainService,
     private readonly appState: AppStateService,
     private readonly systemSettingService: SystemSettingService,
+    private readonly tenantRepository: TenantRepository,
   ) {}
 
   async resolve(context: Context, options: TenantResolutionOptions = {}): Promise<TenantContext | null> {
@@ -53,13 +60,7 @@ export class TenantContextResolver {
       }
     }
 
-    const forwardedHost = context.req.header('x-forwarded-host')
-    const origin = context.req.header('origin')
-    const hostHeader = context.req.header('host')
-    const host = this.normalizeHost(forwardedHost ?? hostHeader ?? null, origin)
-
-    this.log.debug(`Forwarded host: ${forwardedHost}, Host header: ${hostHeader}, Origin: ${origin}, Host: ${host}`)
-
+    const host = this.requestHost(context)
     const baseDomain = await this.getBaseDomain()
     let derivedSlug: string | undefined
     let tenantContext: TenantContext | null = null
@@ -79,16 +80,16 @@ export class TenantContextResolver {
       derivedSlug = host ? (extractTenantSlugFromHost(host, baseDomain) ?? undefined) : undefined
     }
     if (
-      !derivedSlug &&
-      this.gatewayStateSecret &&
-      context.req.path.startsWith('/api/auth/callback/') &&
-      context.req.query
+      !derivedSlug
+      && this.gatewayStateSecret
+      && context.req.path.startsWith('/api/auth/callback/')
+      && context.req.query
     ) {
       const gatewayState = context.req.query('gatewayState')
       const state = context.req.query('state')
-      const decoded =
-        decodeGatewayState(gatewayState, { secret: this.gatewayStateSecret }) ||
-        decodeGatewayState(state, { secret: this.gatewayStateSecret })
+      const decoded
+        = decodeGatewayState(gatewayState, { secret: this.gatewayStateSecret })
+          || decodeGatewayState(state, { secret: this.gatewayStateSecret })
 
       if (decoded?.tenantSlug) {
         derivedSlug = decoded.tenantSlug
@@ -120,7 +121,8 @@ export class TenantContextResolver {
       this.log.verbose(
         `Provisioned pending tenant context for ${context.req.method} ${context.req.path} (host=${host ?? 'n/a'})`,
       )
-    } else if (tenantContext) {
+    }
+    else if (tenantContext) {
       tenantContext = {
         tenant: tenantContext.tenant,
         isPlaceholder: tenantContext.tenant.status !== 'active',
@@ -138,20 +140,54 @@ export class TenantContextResolver {
     return tenantContext
   }
 
+  /**
+   * The suspended, banned or inactive workspace the request's subdomain names. resolve() leaves these out of the
+   * tenant context (TenantService refuses them), so this lets the session tell the dashboard why the host is unusable.
+   */
+  async resolveUnavailableTenant(context: Context): Promise<TenantContext | null> {
+    const host = this.requestHost(context)
+    if (!host) {
+      return null
+    }
+
+    const slug = extractTenantSlugFromHost(host, await this.getBaseDomain())
+    if (!slug) {
+      return null
+    }
+
+    const aggregate = await this.tenantRepository.findBySlug(slug)
+    if (!aggregate || !isUnavailableTenant(aggregate.tenant)) {
+      return null
+    }
+
+    return this.asTenantContext(aggregate, slug)
+  }
+
+  private requestHost(context: Context): string | null {
+    const forwardedHost = context.req.header('x-forwarded-host')
+    const origin = context.req.header('origin')
+    const hostHeader = context.req.header('host')
+    const host = this.normalizeHost(forwardedHost ?? hostHeader ?? null, origin)
+
+    this.log.debug(`Forwarded host: ${forwardedHost}, Host header: ${hostHeader}, Origin: ${origin}, Host: ${host}`)
+    return host
+  }
+
   private isRootTenantPath(path: string | undefined): boolean {
     if (!path) {
       return false
     }
     const normalizedPath = path.toLowerCase()
     return ROOT_TENANT_PATH_PREFIXES.some(
-      (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix.toLowerCase()}/`),
+      prefix => normalizedPath === prefix || normalizedPath.startsWith(`${prefix.toLowerCase()}/`),
     )
   }
 
   private getExistingContext(): TenantContext | null {
     try {
       return (HttpContext.getValue('tenant') as TenantContext | undefined) ?? null
-    } catch {
+    }
+    catch {
       return null
     }
   }
@@ -175,7 +211,7 @@ export class TenantContextResolver {
       return null
     }
 
-    const withoutProtocol = value.replace(/^https?:\/\//, '')
+    const withoutProtocol = value.replace(PROTOCOL_PREFIX, '')
     const [hostname] = withoutProtocol.split('/', 1)
     const [hostWithoutPort] = hostname.split(':', 1)
 
@@ -191,7 +227,8 @@ export class TenantContextResolver {
     try {
       const url = new URL(origin)
       return url.host
-    } catch {
+    }
+    catch {
       return null
     }
   }

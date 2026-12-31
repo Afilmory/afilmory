@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { isRouteErrorResponse, useRouteError } from 'react-router'
 
 import { attachOpenInEditor } from '~/lib/dev'
+import { buildDashboardPath } from '~/modules/auth/utils/domain'
 
 export function ErrorElement() {
   const error = useRouteError()
@@ -21,8 +22,8 @@ export function ErrorElement() {
   }, [error])
 
   const reloadTriggeredRef = useRef(false)
-  const shouldAttemptReload =
-    message.startsWith('Failed to fetch dynamically imported module') && window.sessionStorage.getItem('reload') !== '1'
+  const shouldAttemptReload
+    = message.startsWith('Failed to fetch dynamically imported module') && window.sessionStorage.getItem('reload') !== '1'
 
   useEffect(() => {
     if (!shouldAttemptReload || reloadTriggeredRef.current) {
@@ -45,13 +46,13 @@ export function ErrorElement() {
           <div className="relative w-full max-w-[640px] overflow-hidden border border-white/5">
             {/* Glassmorphic background effects */}
             <div className="pointer-events-none absolute inset-0 opacity-60">
-              <div className="absolute -inset-32 bg-linear-to-br from-red-500/20 via-transparent to-transparent blur-3xl" />
+              <div className="absolute -inset-32 bg-linear-to-br from-red/20 via-transparent to-transparent blur-3xl" />
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_55%)]" />
             </div>
 
             <div className="relative p-10 sm:p-12">
               <div>
-                <p className="mb-3 text-xs font-semibold tracking-[0.55em] text-red-400 uppercase">Error</p>
+                <p className="mb-3 text-xs font-semibold tracking-[0.55em] text-red uppercase">Error</p>
                 <h1 className="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">{t('error.boundary.title')}</h1>
                 <p className="text-text-secondary mb-6 text-base leading-relaxed">{t('error.boundary.description')}</p>
 
@@ -59,7 +60,7 @@ export function ErrorElement() {
                   <p className="text-text-secondary font-mono break-words">{message}</p>
                   {import.meta.env.DEV && stack && (
                     <div className="mt-4 overflow-auto">
-                      <pre className="font-mono text-xs break-words whitespace-pre-wrap text-red-400">
+                      <pre className="font-mono text-xs break-words whitespace-pre-wrap text-red">
                         {attachOpenInEditor(stack)}
                       </pre>
                     </div>
@@ -70,7 +71,7 @@ export function ErrorElement() {
                   <Button
                     variant="primary"
                     className="glassmorphic-btn flex-1"
-                    onClick={() => (window.location.href = '/')}
+                    onClick={() => window.location.assign(buildDashboardPath('/'))}
                   >
                     {t('error.boundary.reload')}
                   </Button>

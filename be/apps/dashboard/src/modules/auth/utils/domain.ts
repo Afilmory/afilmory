@@ -1,5 +1,16 @@
 const SECOND_LEVEL_PUBLIC_SUFFIXES = new Set(['ac', 'co', 'com', 'edu', 'gov', 'net', 'org'])
 
+/** Where core serves the dashboard on every workspace host (core's STATIC_DASHBOARD_BASENAME). */
+export const DASHBOARD_BASENAME = '/platform'
+
+type HostLocation = Pick<Location, 'protocol' | 'hostname' | 'port'>
+
+/** A dashboard route as a path on the current host, for full-page loads that must stay in the dashboard. */
+export function buildDashboardPath(path = '/'): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return `${DASHBOARD_BASENAME}${normalizedPath}`
+}
+
 export function resolveBaseDomain(hostname: string): string {
   const envValue = (import.meta.env as Record<string, unknown> | undefined)?.VITE_APP_TENANT_BASE_DOMAIN
   if (typeof envValue === 'string' && envValue.trim().length > 0) {
@@ -59,13 +70,13 @@ export function getTenantSlugFromHost(hostname: string): string | null {
   return null
 }
 
-export function buildTenantUrl(slug: string, path = '/'): string {
+export function buildTenantUrl(slug: string, path = '/', location: HostLocation = window.location): string {
   const normalizedSlug = slug?.trim().toLowerCase() ?? ''
   if (!normalizedSlug) {
     throw new Error('Workspace slug is required to build tenant URL.')
   }
 
-  const { protocol, hostname, port } = window.location
+  const { protocol, hostname, port } = location
   const baseDomain = resolveBaseDomain(hostname)
 
   if (!baseDomain) {
@@ -83,10 +94,16 @@ export function buildTenantUrl(slug: string, path = '/'): string {
   return `${scheme}//${normalizedSlug}.${baseDomain}${portSegment}${normalizedPath}`
 }
 
-export function buildRootTenantUrl(path = '/root-login'): string {
+/** A dashboard route on another workspace's host; buildTenantUrl alone lands on that workspace's gallery. */
+export function buildTenantDashboardUrl(slug: string, path = '/', location: HostLocation = window.location): string {
+  return buildTenantUrl(slug, buildDashboardPath(path), location)
+}
+
+export function buildRootTenantUrl(path = '/root-login', location: HostLocation = window.location): string {
   try {
-    return buildTenantUrl('root', path)
-  } catch {
-    return path
+    return buildTenantDashboardUrl('root', path, location)
+  }
+  catch {
+    return buildDashboardPath(path)
   }
 }

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { AUTH_SESSION_QUERY_KEY, fetchSession, switchWorkspace } from '~/modules/auth/api/session'
-import { buildTenantUrl } from '~/modules/auth/utils/domain'
+import { buildTenantDashboardUrl } from '~/modules/auth/utils/domain'
 
 export function WorkspaceSwitcher() {
   const queryClient = useQueryClient()
@@ -37,7 +37,7 @@ export function WorkspaceSwitcher() {
     try {
       await switchWorkspace(tenantId)
       await queryClient.invalidateQueries({ queryKey: AUTH_SESSION_QUERY_KEY })
-      window.location.assign(buildTenantUrl(target.workspace.slug, '/'))
+      window.location.assign(buildTenantDashboardUrl(target.workspace.slug, '/'))
     }
     catch (error) {
       toast.error('Unable to switch workspace', {
