@@ -58,7 +58,7 @@ export function PhotoCard({ asset, badge, isSelected, isOpen, selectionMode, onO
 
       {badge ? (
         <span className="pointer-events-none absolute top-2 left-2">
-          <PhotoBadge kind={badge} />
+          <PhotoBadge kind={badge} overImage />
         </span>
       ) : null}
 

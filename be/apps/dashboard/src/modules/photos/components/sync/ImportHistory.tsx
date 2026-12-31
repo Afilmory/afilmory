@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Notice } from '~/components/ui-kit/Notice'
 import { StatusBadge } from '~/components/ui-kit/StatusBadge'
 import { getRequestErrorMessage } from '~/lib/errors'
+import { parseServerDate } from '~/lib/server-date'
 
 import { usePhotoSyncRunsQuery } from '../../hooks'
 import { summarizeImportRun } from './import-preview'
@@ -47,7 +48,10 @@ export function ImportHistory() {
             return (
               <li key={run.id} className="flex items-center gap-3 py-2.5">
                 <span className="text-text-tertiary w-14 shrink-0 text-xs">
-                  {new Date(run.completedAt).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' })}
+                  {parseServerDate(run.completedAt).toLocaleDateString(i18n.language, {
+                    month: 'short',
+                    day: 'numeric',
+                  })}
                 </span>
                 <span className="text-text min-w-0 flex-1 text-xs">{lineOf(run.summary)}</span>
                 <StatusBadge tone={tone}>{t(STATUS_KEYS[status])}</StatusBadge>

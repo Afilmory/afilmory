@@ -1,6 +1,9 @@
+// Relative, not `~/`: this file runs under `tsx --test`, which does not resolve the alias.
+import { parseServerDate } from '../../lib/server-date'
+
 /** "2 hours ago" inside a day, else "Dec 29" ("Dec 29, 2025" in another year), in the UI language. */
 export function formatCommentTime(iso: string, locale: string, now: Date = new Date()): string {
-  const date = new Date(iso)
+  const date = parseServerDate(iso)
   if (Number.isNaN(date.getTime())) {
     return iso
   }
@@ -20,7 +23,7 @@ export function formatCommentTime(iso: string, locale: string, now: Date = new D
 
 /** "Dec 29" for a date this year, "Dec 29, 2025" otherwise. */
 export function formatShortDate(value: Date | string, locale: string, now: Date = new Date()): string {
-  const date = typeof value === 'string' ? new Date(value) : value
+  const date = typeof value === 'string' ? parseServerDate(value) : value
   if (Number.isNaN(date.getTime())) {
     return String(value)
   }

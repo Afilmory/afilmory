@@ -3,7 +3,7 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 
 import { ListAllCommentsQuerySchema } from './comment.dto'
-import { adminCommentListOrder, adminCommentListWhere, toCommentPhotoPreview } from './comment-admin-list'
+import { adminCommentListOrder, adminCommentListWhere, toCommentPhotoPreview, toUtcIso } from './comment-admin-list'
 
 const dialect = new PgDialect()
 
@@ -25,6 +25,11 @@ describe('admin comment list query', () => {
     expect(query.sql).toContain('"comment"."deleted_at" is null')
   })
 
+  it('compares since in UTC, because created_at has no zone and Postgres drops an offset', () => {
+    const query = render({ tenantId: 't1', since: '2026-12-01T08:00:00+08:00' })
+    expect(query.params).toContain('2026-12-01T00:00:00.000Z')
+  })
+
   it('pages towards older comments from the cursor anchor', () => {
     const query = render({ tenantId: 't1', anchor: { id: 'c9', createdAt: '2026-12-02T00:00:00.000Z' } })
     expect(query.sql).toContain('"comment"."created_at" < $')
@@ -37,6 +42,20 @@ describe('admin comment list query', () => {
       '2026-12-01T08:00:00+08:00',
     )
     expect(ListAllCommentsQuerySchema.safeParse({ since: 'yesterday' }).success).toBe(false)
+  })
+})
+
+describe('toUtcIso', () => {
+  it('reads a naive timestamp column value as UTC and returns ISO with Z', () => {
+    expect(toUtcIso('2026-12-31 09:58:19.935')).toBe('2026-12-31T09:58:19.935Z')
+    expect(toUtcIso('2026-12-31 09:58:19.935123')).toBe('2026-12-31T09:58:19.935Z')
+    expect(toUtcIso('2026-12-31 09:58:19')).toBe('2026-12-31T09:58:19.000Z')
+  })
+
+  it('keeps a time that already has a zone and leaves junk as it is', () => {
+    expect(toUtcIso('2026-12-31T17:58:19+08:00')).toBe('2026-12-31T09:58:19.000Z')
+    expect(toUtcIso('2026-12-31T09:58:19.935Z')).toBe('2026-12-31T09:58:19.935Z')
+    expect(toUtcIso('not a time')).toBe('not a time')
   })
 })
 

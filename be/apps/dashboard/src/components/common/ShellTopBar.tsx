@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useSetShellTopBarSlots } from './shell-slots'
 
-/** 52px bar shown under 768px: menu button, then the page title and actions that PageHeader portals in. */
+/** 52px bar shown under 768px: menu button, then the page title and the icon-only actions that PageHeader portals in. */
 export function ShellTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { t } = useTranslation()
   const setSlots = useSetShellTopBarSlots()
@@ -28,7 +28,7 @@ export function ShellTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <Menu className="size-[18px]" />
       </button>
       <div ref={assignTitle} className="text-text flex min-w-0 flex-1 text-sm font-semibold" />
-      <div ref={assignActions} className="flex min-w-0 shrink items-center gap-2 overflow-x-auto" />
+      <div ref={assignActions} className="flex shrink-0 items-center empty:hidden" />
     </div>
   )
 }

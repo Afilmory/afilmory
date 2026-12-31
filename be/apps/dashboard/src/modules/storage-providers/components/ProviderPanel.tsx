@@ -53,10 +53,10 @@ export function ProviderPanel({
       actions={isActive ? <StatusBadge tone="ok">{t('storage.panel.in-use')}</StatusBadge> : null}
     >
       {facts.length > 0 ? (
-        <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
           {facts.map(field => (
             <div key={field.key} className="contents">
-              <dt className="text-text-tertiary truncate">{field.label}</dt>
+              <dt className="text-text-tertiary max-w-44 break-words">{field.label}</dt>
               <dd className="text-text truncate">{provider.config[field.key]}</dd>
             </div>
           ))}

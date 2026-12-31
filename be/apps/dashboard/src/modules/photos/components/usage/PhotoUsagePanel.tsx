@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { LinearBorderPanel } from '~/components/common/LinearBorderPanel'
+import { parseServerDate } from '~/lib/server-date'
 
 import { BILLING_USAGE_EVENT_CONFIG, getUsageEventDescription, getUsageEventLabel } from '../../constants'
 import type { BillingUsageEvent, BillingUsageOverview } from '../../types'
@@ -316,7 +317,7 @@ function formatMetadataValue(value: unknown, fallback: string): string {
 }
 
 function formatDateLabel(value: string, formatter: Intl.DateTimeFormat): string {
-  const date = new Date(value)
+  const date = parseServerDate(value)
   if (Number.isNaN(date.getTime())) {
     return value
   }
@@ -324,7 +325,7 @@ function formatDateLabel(value: string, formatter: Intl.DateTimeFormat): string 
 }
 
 function formatRelativeLabel(value: string, formatter: Intl.RelativeTimeFormat): string | null {
-  const date = new Date(value)
+  const date = parseServerDate(value)
   if (Number.isNaN(date.getTime())) {
     return null
   }

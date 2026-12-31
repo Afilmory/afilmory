@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import type { StatusTone } from '~/components/ui-kit'
 import { Notice, Panel, StatusBadge } from '~/components/ui-kit'
+import { parseServerDate } from '~/lib/server-date'
 
 import type { DomainStage } from '../domain-stage'
 import { canCheckDomain, resolveDomainStage } from '../domain-stage'
@@ -37,7 +38,9 @@ export function DomainPanel({ domain, cnameTarget, isChecking, isRemoving, onChe
   const { t, i18n } = useTranslation()
   const stage = resolveDomainStage(domain)
   const notice = NOTICES[stage]
-  const added = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(domain.createdAt))
+  const added = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
+    parseServerDate(domain.createdAt),
+  )
 
   return (
     <Panel

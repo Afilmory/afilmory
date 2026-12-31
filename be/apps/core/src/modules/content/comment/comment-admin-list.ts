@@ -34,7 +34,7 @@ export function adminCommentListWhere(input: AdminCommentListInput): SQL {
     filters.push(eq(comments.status, input.status))
   }
   if (input.since) {
-    filters.push(gt(comments.createdAt, input.since))
+    filters.push(gt(comments.createdAt, sinceAsUtc(input.since)))
   }
   if (input.anchor) {
     filters.push(
@@ -46,6 +46,32 @@ export function adminCommentListWhere(input: AdminCommentListInput): SQL {
   }
 
   return and(...filters)!
+}
+
+const NAIVE_TIMESTAMP = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?$/
+
+/**
+ * Columns are `timestamp` without a zone holding UTC, and the driver hands them back as "2026-12-31 09:58:19.935",
+ * which a browser reads as local time. The dashboard endpoints return ISO with Z instead; anything that is not a time
+ * is returned as it is.
+ */
+export function toUtcIso(value: string): string {
+  const naive = NAIVE_TIMESTAMP.exec(value.trim())
+  const date = naive
+    ? new Date(`${naive[1]}T${naive[2]}${naive[3] ? `.${naive[3].slice(0, 3).padEnd(3, '0')}` : ''}Z`)
+    : new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toISOString()
+}
+
+/** createdAt / updatedAt of a comment row as ISO with Z (see toUtcIso). */
+export function withUtcTimes<T extends { createdAt: string, updatedAt: string }>(item: T): T {
+  return { ...item, createdAt: toUtcIso(item.createdAt), updatedAt: toUtcIso(item.updatedAt) }
+}
+
+/** Postgres drops the offset when it compares an ISO string with a zone-less column, so compare in UTC. */
+function sinceAsUtc(since: string): string {
+  const date = new Date(since)
+  return Number.isNaN(date.getTime()) ? since : date.toISOString()
 }
 
 export function toCommentPhotoPreview(

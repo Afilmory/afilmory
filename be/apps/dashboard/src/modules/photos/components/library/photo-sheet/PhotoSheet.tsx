@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { useShallow } from 'zustand/shallow'
 
 import { SideSheet } from '~/components/ui-kit/SideSheet'
+import { parseServerDate } from '~/lib/server-date'
 
 import { usePhotoSyncConflictsQuery } from '../../../hooks'
 import { useNewPhotoIds } from '../../../new-photos'
@@ -71,7 +72,7 @@ export function PhotoSheet() {
       })
     : null
   const formatDate = (value: number | string) =>
-    new Date(value).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' })
+    parseServerDate(value).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' })
   const takenAt = asset ? getTakenAt(asset) : 0
   const tags = asset ? getPhotoTags(asset) : []
   const camera = formatCamera(manifest)

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { Notice, Panel } from '~/components/ui-kit'
 import { getRequestErrorMessage } from '~/lib/errors'
+import { parseServerDate } from '~/lib/server-date'
 
 import type { SocialAccountRecord } from '../api/socialAccounts'
 import {
@@ -167,6 +168,6 @@ export function SocialConnectionSettings() {
 }
 
 function formatDate(formatter: Intl.DateTimeFormat, value: string): string {
-  const date = new Date(value)
+  const date = parseServerDate(value)
   return Number.isNaN(date.getTime()) ? value : formatter.format(date)
 }

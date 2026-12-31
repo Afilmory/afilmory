@@ -32,6 +32,7 @@ import {
   adminCommentListWhere,
   loadCommentPhotoPreviews,
   toCommentPhotoPreview,
+  withUtcTimes,
 } from './comment-admin-list'
 
 export interface CommentViewModel {
@@ -381,11 +382,13 @@ export class CommentService {
     const nextCursor = hasMore && items.length > 0 ? items.at(-1)!.id : null
 
     const commentItems = items.map(item => ({
-      ...this.toResponse({
-        ...item,
-        reactionCounts: reactions.counts.get(item.id) ?? {},
-        viewerReactions: reactions.viewer.get(item.id) ?? [],
-      }),
+      ...withUtcTimes(
+        this.toResponse({
+          ...item,
+          reactionCounts: reactions.counts.get(item.id) ?? {},
+          viewerReactions: reactions.viewer.get(item.id) ?? [],
+        }),
+      ),
       photo: photos.get(item.photoId) ?? toCommentPhotoPreview(item.photoId, null),
     }))
 
@@ -417,11 +420,13 @@ export class CommentService {
       )
 
       for (const parent of parentRows) {
-        relations[parent.id] = this.toResponse({
-          ...parent,
-          reactionCounts: parentReactions.counts.get(parent.id) ?? {},
-          viewerReactions: parentReactions.viewer.get(parent.id) ?? [],
-        })
+        relations[parent.id] = withUtcTimes(
+          this.toResponse({
+            ...parent,
+            reactionCounts: parentReactions.counts.get(parent.id) ?? {},
+            viewerReactions: parentReactions.viewer.get(parent.id) ?? [],
+          }),
+        )
       }
     }
 

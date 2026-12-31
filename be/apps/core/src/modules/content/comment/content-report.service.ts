@@ -5,7 +5,7 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 
 import type { CommentPhotoPreview } from './comment-admin-list'
-import { loadCommentPhotoPreviews } from './comment-admin-list'
+import { loadCommentPhotoPreviews, toUtcIso } from './comment-admin-list'
 import type { CONTENT_REPORT_STATUSES, ContentReportAction } from './content-report.dto'
 
 type ContentReportStatus = (typeof CONTENT_REPORT_STATUSES)[number]
@@ -79,7 +79,7 @@ export class ContentReportService {
       reason: row.reason,
       details: row.details,
       contentSnapshot: row.contentSnapshot,
-      createdAt: row.createdAt,
+      createdAt: toUtcIso(row.createdAt),
       commentId: row.commentId,
       commentDeleted: !row.photoId || row.commentDeletedAt !== null,
       photoId: row.photoId,

@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Notice, Panel } from '~/components/ui-kit'
+import { parseServerDate } from '~/lib/server-date'
 import { formatBytes } from '~/modules/photos/components/library/photo-upload/utils'
 
 import type { SubscriptionLine } from '../../subscription-status'
@@ -122,7 +123,7 @@ function useDateFormatter() {
   return useMemo(() => {
     const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
     return (iso: string) => {
-      const date = new Date(iso)
+      const date = parseServerDate(iso)
       return Number.isNaN(date.getTime()) ? iso : formatter.format(date)
     }
   }, [locale])

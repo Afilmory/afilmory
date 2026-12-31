@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Notice, Panel } from '~/components/ui-kit'
+import { parseServerDate } from '~/lib/server-date'
 
 import { useBillingUsageQuery } from '../../hooks'
 import { describeUsageEvent } from '../../usage-history'
@@ -41,7 +42,7 @@ export function BillingHistoryPanel() {
           {rows.map(({ event, described }) => (
             <li key={event.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
               <span className="text-text-tertiary w-[52px] shrink-0 text-xs">
-                {dateFormatter.format(new Date(event.occurredAt))}
+                {dateFormatter.format(parseServerDate(event.occurredAt))}
               </span>
               <span className="text-text min-w-0 text-xs">
                 {[

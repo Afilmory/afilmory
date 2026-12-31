@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { parseServerDate } from '~/lib/server-date'
 import { useWorkspaceRole } from '~/modules/auth/hooks/useWorkspaceRole'
 import { createUsageValueFormatter } from '~/modules/billing/components/usage/usage-model'
 import { useBillingOverviewQuery } from '~/modules/billing/hooks'
@@ -25,7 +26,7 @@ export function useHomeFormatters(): NeedsYouFormatters {
     const usage = createUsageValueFormatter(numberFormat)
     const thisYear = new Date().getFullYear()
     const date = (iso: string) => {
-      const value = new Date(iso)
+      const value = parseServerDate(iso)
       if (Number.isNaN(value.getTime())) {
         return iso
       }
