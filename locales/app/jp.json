@@ -388,6 +388,7 @@
   "photo.copying": "画像をコピーしています...",
   "photo.download": "画像をダウンロード",
   "photo.error.loading": "画像の読み込みに失敗しました",
+  "photo.error.retry": "再試行",
   "photo.gone.action": "すべての写真を見る",
   "photo.gone.description": "削除されたか、リンクが不完全な可能性があります。",
   "photo.gone.title": "この写真は見つかりません",

@@ -134,6 +134,8 @@ export const useImageLoader = (
           isVisible: true,
           isError: true,
           errorMessage: t('photo.error.loading'),
+          // Clearing the error re-runs this effect and loads the original again.
+          onRetry: setError ? () => setError(false) : undefined,
         })
       }
     }

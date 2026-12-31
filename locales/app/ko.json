@@ -388,6 +388,7 @@
   "photo.copying": "이미지 복사 중...",
   "photo.download": "이미지 다운로드",
   "photo.error.loading": "이미지를 불러오지 못했습니다",
+  "photo.error.retry": "다시 시도",
   "photo.gone.action": "모든 사진 보기",
   "photo.gone.description": "삭제되었거나 링크가 불완전할 수 있습니다.",
   "photo.gone.title": "이 사진을 찾을 수 없습니다",

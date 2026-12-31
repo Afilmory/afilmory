@@ -421,6 +421,7 @@
   "photo.copying": "Copying image...",
   "photo.download": "Download Image",
   "photo.error.loading": "Failed to load image",
+  "photo.error.retry": "Retry",
   "photo.gone.action": "See all photos",
   "photo.gone.description": "It may have been deleted, or the link is incomplete.",
   "photo.gone.title": "This photo is gone",

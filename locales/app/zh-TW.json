@@ -387,6 +387,7 @@
   "photo.copying": "正在複製圖像...",
   "photo.download": "下載圖像",
   "photo.error.loading": "圖片載入失敗",
+  "photo.error.retry": "重試",
   "photo.gone.action": "看全部照片",
   "photo.gone.description": "可能已被刪除，或連結不完整。",
   "photo.gone.title": "這張照片不在了",

@@ -421,6 +421,7 @@
   "photo.copying": "正在复制图像...",
   "photo.download": "下载图像",
   "photo.error.loading": "图片加载失败",
+  "photo.error.retry": "重试",
   "photo.gone.action": "看全部照片",
   "photo.gone.description": "可能已被删除，或链接不完整。",
   "photo.gone.title": "这张照片不在了",
