@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { MasonryView } from '../MasonryView'
 import { ContactSheetSection, SECTION_GAP } from './ContactSheetSection'
 import type { GalleryScale, PhotoSection } from './group-photos'
 import { estimateMasonryHeight, justifyRows, rowsHeight } from './justify-rows'
+import { formatSectionDate } from './section-title'
 import { SECTION_HEADER_HEIGHT, SectionHeader } from './SectionHeader'
 import { useNearViewport } from './useNearViewport'
 import type { HomeLayout } from './view-state'
@@ -26,6 +28,8 @@ export const GallerySection = ({ section, layout, width, isMobile }: GallerySect
   const [element, setElement] = useState<HTMLElement | null>(null)
   const near = useNearViewport(element)
   const device = isMobile ? 'mobile' : 'desktop'
+  const { t, i18n } = useTranslation()
+  const title = formatSectionDate(section, i18n.language) ?? t('gallery.section.undated')
 
   const rows = useMemo(
     () =>
@@ -55,7 +59,12 @@ export const GallerySection = ({ section, layout, width, isMobile }: GallerySect
   )
 
   return (
-    <section ref={setElement} data-section={section.key} style={{ minHeight: SECTION_HEADER_HEIGHT + bodyHeight }}>
+    <section
+      ref={setElement}
+      data-section={section.key}
+      data-section-title={title}
+      style={{ minHeight: SECTION_HEADER_HEIGHT + bodyHeight }}
+    >
       <SectionHeader section={section} />
       {near
         && (layout === 'sheet' ? (

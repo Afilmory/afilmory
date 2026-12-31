@@ -3,15 +3,9 @@ import { LinearBlur } from '@afilmory/ui'
 import { PageHeaderCenter } from './PageHeaderCenter'
 import { PageHeaderLeft } from './PageHeaderLeft'
 import { PageHeaderRight } from './PageHeaderRight'
-import { ViewModeSegment } from './ViewModeSegment'
+import { WanderToggle } from './WanderToggle'
 
-interface PageHeaderProps {
-  dateRange?: string
-  location?: string
-  showDateRange?: boolean
-}
-
-export const PageHeader = ({ dateRange, location, showDateRange }: PageHeaderProps) => {
+export const PageHeader = () => {
   return (
     <header className="fixed top-0 right-0 left-0 z-100">
       <LinearBlur
@@ -22,9 +16,9 @@ export const PageHeader = ({ dateRange, location, showDateRange }: PageHeaderPro
       />
       <div className="flex h-12 items-center justify-between gap-2 px-3 lg:h-12 lg:gap-3 lg:px-4">
         <PageHeaderLeft />
-        <PageHeaderCenter dateRange={dateRange} location={location} showDateRange={showDateRange} />
+        <PageHeaderCenter />
         <div className="flex items-center gap-1.5 lg:gap-2">
-          <ViewModeSegment />
+          <WanderToggle />
           <PageHeaderRight />
         </div>
       </div>

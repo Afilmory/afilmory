@@ -13,6 +13,7 @@ import { useEffectiveViewMode } from './canvas/useEffectiveViewMode'
 import { EmptyGallery } from './EmptyGallery'
 import { PageFooter } from './PageFooter'
 import { PageHeader } from './PageHeader'
+import { ScaleCapsule } from './ScaleCapsule'
 import { homeViewAtom } from './sections/atoms'
 import { SectionedGallery } from './sections/SectionedGallery'
 import { useHomeViewUrlSync } from './sections/useHomeViewUrlSync'
@@ -57,6 +58,7 @@ export const PhotosRoot = () => {
         <SectionedGallery photos={photos} scale={scale === 'map' ? 'day' : scale} layout={layout} />
       </div>
 
+      <ScaleCapsule />
       <PageFooter />
       <AfilmoryBadge />
     </>
