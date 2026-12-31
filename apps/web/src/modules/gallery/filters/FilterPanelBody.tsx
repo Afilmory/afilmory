@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { useContextPhotos } from '~/hooks/usePhotoViewer'
 
 import { normalizeDateRange } from '../dateRangeUtils'
-import { cameraName, facetCounts } from './facets'
+import { cameraLabel, cameraModelLabels } from './camera-labels'
+import { facetCounts } from './facets'
 import { useGalleryFilters } from './useGalleryFilters'
 
 const Chip = ({
@@ -64,16 +65,7 @@ export const FilterPanelBody = () => {
   } = useGalleryFilters()
 
   const counts = useMemo(() => facetCounts(photoLoader.getPhotos(), filters), [filters])
-  const cameraLabels = useMemo(() => {
-    const labels = new Map<string, string>()
-    for (const photo of photoLoader.getPhotos()) {
-      const name = cameraName(photo)
-      if (name && photo.exif?.Model) {
-        labels.set(name, photo.exif.Model.trim())
-      }
-    }
-    return labels
-  }, [])
+  const cameraLabels = useMemo(() => cameraModelLabels(photoLoader.getPhotos()), [])
 
   const updateDate = (key: 'from' | 'to', value: string) => {
     const next = { from: filters.dateRange?.from ?? null, to: filters.dateRange?.to ?? null, [key]: value || null }
@@ -122,7 +114,7 @@ export const FilterPanelBody = () => {
           {counts.cameras.map(([camera, count]) => (
             <Chip
               key={camera}
-              label={cameraLabels.get(camera) ?? camera}
+              label={cameraLabel(cameraLabels, camera)}
               count={count}
               active={filters.cameras.includes(camera)}
               onClick={() => toggleCamera(camera)}

@@ -1,3 +1,4 @@
+import { photoLoader } from '@afilmory/data'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -5,6 +6,7 @@ import { useContextPhotos } from '~/hooks/usePhotoViewer'
 
 import { summarizeSpan } from '../opening/pick-opening'
 import { toIntlLocale } from '../sections/section-title'
+import { cameraLabel, cameraModelLabels } from './camera-labels'
 import { useGalleryFilters } from './useGalleryFilters'
 
 /** In place of the opening frame while filters are on: what this set is, how big, and how to undo it. */
@@ -13,13 +15,15 @@ export const FilterTitle = () => {
   const photos = useContextPhotos()
   const { filters, toggleTag, toggleCamera, toggleLens, setMinRating, setDateRange, clearAll } = useGalleryFilters()
 
+  const cameraLabels = useMemo(() => cameraModelLabels(photoLoader.getPhotos()), [])
+
   const parts = useMemo(() => {
     const items: { key: string, label: string, remove: () => void }[] = []
     for (const tag of filters.tags) {
       items.push({ key: `t:${tag}`, label: tag, remove: () => toggleTag(tag) })
     }
     for (const camera of filters.cameras) {
-      items.push({ key: `c:${camera}`, label: camera, remove: () => toggleCamera(camera) })
+      items.push({ key: `c:${camera}`, label: cameraLabel(cameraLabels, camera), remove: () => toggleCamera(camera) })
     }
     for (const lens of filters.lenses) {
       items.push({ key: `l:${lens}`, label: lens, remove: () => toggleLens(lens) })
@@ -36,7 +40,7 @@ export const FilterTitle = () => {
       items.push({ key: 'd', label, remove: () => setDateRange(null) })
     }
     return items
-  }, [filters, t, toggleTag, toggleCamera, toggleLens, setMinRating, setDateRange])
+  }, [filters, t, cameraLabels, toggleTag, toggleCamera, toggleLens, setMinRating, setDateRange])
 
   const span = useMemo(() => summarizeSpan(photos), [photos])
   const spanText = span

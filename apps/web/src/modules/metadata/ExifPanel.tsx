@@ -231,6 +231,36 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
           onActiveRegionChange={onActiveRegionChange}
         />
 
+        {formattedExifData?.gps && (
+          <ExifSection title={t('exif.gps.location.info')} className="gap-3">
+            <ExifRowGroup>
+              <Row label={t('exif.gps.latitude')} value={formattedExifData.gps.latitude} />
+              <Row label={t('exif.gps.longitude')} value={formattedExifData.gps.longitude} />
+              {formattedExifData.gps.altitude && (
+                <Row label={t('exif.gps.altitude')} value={`${formattedExifData.gps.altitude}m`} />
+              )}
+            </ExifRowGroup>
+
+            {currentPhoto.location && (
+              <ExifRowGroup>
+                {(currentPhoto.location.city || currentPhoto.location.country) && (
+                  <Row
+                    label={t('exif.gps.city')}
+                    value={[currentPhoto.location.city, currentPhoto.location.country].filter(Boolean).join(', ')}
+                  />
+                )}
+                {currentPhoto.location.locationName && (
+                  <Row label={t('exif.gps.address')} value={currentPhoto.location.locationName} ellipsis={true} />
+                )}
+              </ExifRowGroup>
+            )}
+
+            {decimalLatitude !== null && decimalLongitude !== null && (
+              <MiniMap latitude={decimalLatitude} longitude={decimalLongitude} photoId={currentPhoto.id} />
+            )}
+          </ExifSection>
+        )}
+
         {currentPhoto.tags && currentPhoto.tags.length > 0 && (
           <ExifSection title={t('exif.tags')}>
             <div className="flex flex-wrap gap-1.5">
@@ -250,36 +280,6 @@ export const ExifPanelContent: FC<ExifPanelContentProps> = ({
 
         {formattedExifData && (
           <Fragment>
-            {formattedExifData.gps && (
-              <ExifSection title={t('exif.gps.location.info')} className="gap-3">
-                <ExifRowGroup>
-                  <Row label={t('exif.gps.latitude')} value={formattedExifData.gps.latitude} />
-                  <Row label={t('exif.gps.longitude')} value={formattedExifData.gps.longitude} />
-                  {formattedExifData.gps.altitude && (
-                    <Row label={t('exif.gps.altitude')} value={`${formattedExifData.gps.altitude}m`} />
-                  )}
-                </ExifRowGroup>
-
-                {currentPhoto.location && (
-                  <ExifRowGroup>
-                    {(currentPhoto.location.city || currentPhoto.location.country) && (
-                      <Row
-                        label={t('exif.gps.city')}
-                        value={[currentPhoto.location.city, currentPhoto.location.country].filter(Boolean).join(', ')}
-                      />
-                    )}
-                    {currentPhoto.location.locationName && (
-                      <Row label={t('exif.gps.address')} value={currentPhoto.location.locationName} ellipsis={true} />
-                    )}
-                  </ExifRowGroup>
-                )}
-
-                {decimalLatitude !== null && decimalLongitude !== null && (
-                  <MiniMap latitude={decimalLatitude} longitude={decimalLongitude} photoId={currentPhoto.id} />
-                )}
-              </ExifSection>
-            )}
-
             {(formattedExifData.camera || formattedExifData.lens) && (
               <ExifSection title={t('exif.device.info')}>
                 <ExifRowGroup>
