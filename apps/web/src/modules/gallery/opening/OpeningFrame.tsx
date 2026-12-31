@@ -1,0 +1,119 @@
+import { photoLoader } from '@afilmory/data'
+import { Thumbhash } from '@afilmory/ui'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { siteConfig } from '~/config'
+import { useMobile } from '~/hooks/useMobile'
+import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
+import { convertPhotosToMarkersFromEXIF } from '~/lib/map-utils'
+import type { PhotoManifest } from '~/types/photo'
+
+import { toIntlLocale } from '../sections/section-title'
+import { countPlaces, pickOpeningPhoto, summarizeSpan } from './pick-opening'
+
+const WEB_FORMATS = /^(?:jpe?g|png|webp|avif)$/i
+
+// One pick per page load: going to a photo and back must not change the opening.
+let openingPick: PhotoManifest | null | undefined
+
+const useOpeningPhoto = (preferLandscape: boolean) => {
+  const [photo] = useState(() => {
+    if (openingPick === undefined) {
+      openingPick = pickOpeningPhoto(photoLoader.getPhotos(), preferLandscape)
+    }
+    return openingPick
+  })
+  return photo
+}
+
+const useGallerySummary = () => {
+  const [summary] = useState(() => {
+    const photos = photoLoader.getPhotos()
+    const markers = convertPhotosToMarkersFromEXIF(photos)
+    return {
+      count: photos.length,
+      span: summarizeSpan(photos),
+      places: countPlaces(
+        markers.map(marker => ({
+          latitude: marker.latitude,
+          longitude: marker.longitude,
+          city: marker.photo.location?.city,
+        })),
+      ),
+    }
+  })
+  return summary
+}
+
+/** The first screen of the gallery: one photo, full bleed, with what this gallery holds. */
+export const OpeningFrame = () => {
+  const { t, i18n } = useTranslation()
+  const isMobile = useMobile()
+  const photo = useOpeningPhoto(!isMobile)
+  const summary = useGallerySummary()
+  const photos = useContextPhotos()
+  const viewer = usePhotoViewer()
+  const [loaded, setLoaded] = useState(false)
+  const [element, setElement] = useState<HTMLElement | null>(null)
+
+  if (!photo) {
+    return null
+  }
+
+  const src = WEB_FORMATS.test(photo.format) ? photo.originalUrl : photo.thumbnailUrl
+  const span = summary.span
+    ? new Intl.DateTimeFormat(toIntlLocale(i18n.language), { year: 'numeric', month: 'short' }).formatRange(
+        summary.span.start,
+        summary.span.end,
+      )
+    : null
+  const facts = [
+    t('gallery.section.count', { count: summary.count }),
+    span,
+    summary.places > 0 ? t('gallery.opening.places', { count: summary.places }) : null,
+  ].filter(Boolean)
+
+  const openPhoto = (event: React.MouseEvent<HTMLElement>) => {
+    const index = photos.findIndex(item => item.id === photo.id)
+    if (index !== -1) {
+      viewer.openViewer(index, event.currentTarget)
+    }
+  }
+
+  return (
+    <section ref={setElement} className="relative h-svh w-full overflow-hidden" aria-label={siteConfig.name}>
+      <button
+        type="button"
+        className="absolute inset-0 block size-full cursor-zoom-in"
+        onClick={openPhoto}
+        aria-label={photo.title || photo.id}
+      >
+        {photo.thumbHash && (
+          <Thumbhash thumbHash={photo.thumbHash} className="absolute inset-0 size-full scale-105 blur-sm" />
+        )}
+        <img
+          src={src}
+          alt=""
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          className="absolute inset-0 size-full object-cover transition-[opacity,filter] duration-700 ease-[cubic-bezier(.22,1,.36,1)]"
+          style={{ opacity: loaded ? 1 : 0, filter: loaded ? 'blur(0px)' : 'blur(14px)' }}
+        />
+      </button>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/70 via-black/25 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 px-5 pb-24 lg:px-10 lg:pb-16">
+        <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-5xl">{siteConfig.name}</h1>
+        <p className="text-sm text-white/75 lg:text-base">{facts.join(' · ')}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => element?.nextElementSibling?.scrollIntoView({ behavior: 'smooth' })}
+        className="absolute right-10 bottom-16 hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-white/80 transition-colors hover:text-white lg:flex"
+      >
+        <i className="i-mingcute-arrow-down-line" aria-hidden="true" />
+        {t('gallery.opening.scroll')}
+      </button>
+    </section>
+  )
+}

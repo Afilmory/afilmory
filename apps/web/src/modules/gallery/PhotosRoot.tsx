@@ -11,6 +11,7 @@ import { AfilmoryBadge } from './AfilmoryBadge'
 import { useCanvasUrlSync } from './canvas/useCanvasUrlSync'
 import { useEffectiveViewMode } from './canvas/useEffectiveViewMode'
 import { EmptyGallery } from './EmptyGallery'
+import { OpeningFrame } from './opening/OpeningFrame'
 import { PageFooter } from './PageFooter'
 import { PageHeader } from './PageHeader'
 import { ScaleCapsule } from './ScaleCapsule'
@@ -52,9 +53,9 @@ export const PhotosRoot = () => {
     <>
       <PageHeader />
 
-      {hasActiveFilters && <ActiveFiltersHero />}
+      {hasActiveFilters ? <ActiveFiltersHero /> : <OpeningFrame />}
 
-      <div className={clsx('**:select-none!', 'pb-20 lg:pb-24', !hasActiveFilters && 'mt-12')}>
+      <div className={clsx('**:select-none!', 'pb-20 lg:pb-24', !hasActiveFilters && 'pt-4')}>
         <SectionedGallery photos={photos} scale={scale === 'map' ? 'day' : scale} layout={layout} />
       </div>
 
