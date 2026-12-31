@@ -10,10 +10,14 @@ import { useMobile } from '~/hooks/useMobile'
 import { nextFrame } from '~/lib/dom'
 import type { PhotoManifest } from '~/types/photo'
 
-const thumbnailSize = {
-  mobile: 48,
-  desktop: 48,
+import { FILM_STRIP } from './film-strip'
+
+const sprockets = {
+  backgroundImage:
+    'repeating-linear-gradient(90deg, transparent 0 6px, color-mix(in srgb, white 14%, transparent) 6px 12px)',
 }
+
+const frameNumber = (index: number, total: number) => String(index + 1).padStart(Math.max(2, String(total).length), '0')
 
 export const GalleryThumbnail: FC<{
   currentIndex: number
@@ -28,7 +32,8 @@ export const GalleryThumbnail: FC<{
 
   const [scrollContainerWidth, setScrollContainerWidth] = useState(0)
 
-  const thumbnailHeight = isMobile ? thumbnailSize.mobile : thumbnailSize.desktop
+  const thumbnailHeight = isMobile ? FILM_STRIP.mobile.frame : FILM_STRIP.desktop.frame
+  const stripHeight = isMobile ? FILM_STRIP.mobile.height : FILM_STRIP.desktop.height
 
   // Use tanstack virtual for horizontal scrolling
   const virtualizer = useVirtualizer({
@@ -36,7 +41,7 @@ export const GalleryThumbnail: FC<{
     getScrollElement: () => scrollContainerRef.current,
     estimateSize: (index) => {
       const photo = photos[index]
-      return photo ? thumbnailHeight * photo.aspectRatio : thumbnailHeight
+      return (photo ? thumbnailHeight * photo.aspectRatio : thumbnailHeight) + FILM_STRIP.gap
     },
     horizontal: true,
     overscan: 5,
@@ -83,7 +88,7 @@ export const GalleryThumbnail: FC<{
         let thumbnailLeft = 0
         for (let i = 0; i < currentIndex; i++) {
           const photo = photos[i]
-          const width = thumbnailHeight * photo.aspectRatio
+          const width = thumbnailHeight * photo.aspectRatio + FILM_STRIP.gap
           thumbnailLeft += width
         }
 
@@ -128,7 +133,7 @@ export const GalleryThumbnail: FC<{
 
   return (
     <m.div
-      className="pb-safe z-10 shrink-0 bg-black/35 backdrop-blur-2xl"
+      className="pb-safe relative z-10 shrink-0 bg-black/80 backdrop-blur-2xl"
       initial={disableEntryTransition ? false : { y: 100, opacity: 0 }}
       animate={{
         y: visible ? 0 : 48,
@@ -138,10 +143,16 @@ export const GalleryThumbnail: FC<{
       transition={Spring.presets.smooth}
       style={{ pointerEvents: visible ? 'auto' : 'none' }}
     >
-      <div ref={scrollContainerRef} className="scrollbar-none relative z-10 overflow-x-auto">
+      <div className="pointer-events-none absolute inset-x-0 top-[3px] h-1" style={sprockets} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-[3px] h-1" style={sprockets} />
+      <div
+        ref={scrollContainerRef}
+        className="scrollbar-none relative z-10 overflow-x-auto px-2 pt-3"
+        style={{ height: `${stripHeight}px` }}
+      >
         <div
           style={{
-            height: `${thumbnailHeight}px`,
+            height: `${stripHeight - 12}px`,
             width: `${virtualizer.getTotalSize()}px`,
             position: 'relative',
           }}
@@ -155,24 +166,34 @@ export const GalleryThumbnail: FC<{
               <div
                 key={virtualItem.key}
                 data-index={virtualItem.index}
-                className="absolute top-0"
+                className="absolute top-0 flex flex-col gap-[3px]"
                 style={{
-                  height: `${thumbnailHeight}px`,
                   width: `${thumbnailWidth}px`,
                   transform: `translateX(${virtualItem.start}px)`,
                 }}
               >
+                <span
+                  className={clsxm(
+                    'order-last font-mono text-[10px] leading-3 tracking-wide tabular-nums',
+                    isCurrent ? 'text-accent' : 'text-white/35',
+                  )}
+                  aria-hidden="true"
+                >
+                  {frameNumber(virtualItem.index, photos.length)}
+                  {isCurrent && ' ▸'}
+                </span>
                 {!isMobile ? (
                   <HoverCard openDelay={100} closeDelay={0}>
                     <HoverCardTrigger asChild>
                       <button
                         type="button"
                         className={clsxm(
-                          'contain-intrinsic-size relative h-full w-full overflow-hidden transition-opacity duration-200',
-                          isCurrent
-                            ? 'opacity-100 after:absolute after:inset-0 after:z-10 after:ring-2 after:ring-accent after:ring-inset'
-                            : 'opacity-50 hover:opacity-100',
+                          'contain-intrinsic-size relative w-full overflow-hidden rounded-[1px] transition-opacity duration-200',
+                          isCurrent ? 'opacity-100' : 'opacity-50 hover:opacity-100',
                         )}
+                        style={{ height: `${thumbnailHeight}px` }}
+                        aria-label={`${frameNumber(virtualItem.index, photos.length)} ${photo.title}`}
+                        aria-current={isCurrent ? 'true' : undefined}
                         onClick={() => onIndexChange(virtualItem.index)}
                       >
                         {photo.thumbHash && (
@@ -228,11 +249,12 @@ export const GalleryThumbnail: FC<{
                   <button
                     type="button"
                     className={clsxm(
-                      'contain-intrinsic-size relative h-full w-full overflow-hidden transition-opacity duration-200',
-                      isCurrent
-                        ? 'opacity-100 after:absolute after:inset-0 after:z-10 after:ring-2 after:ring-accent after:ring-inset'
-                        : 'opacity-50',
+                      'contain-intrinsic-size relative w-full overflow-hidden rounded-[1px] transition-opacity duration-200',
+                      isCurrent ? 'opacity-100' : 'opacity-50',
                     )}
+                    style={{ height: `${thumbnailHeight}px` }}
+                    aria-label={`${frameNumber(virtualItem.index, photos.length)} ${photo.title}`}
+                    aria-current={isCurrent ? 'true' : undefined}
                     onClick={() => onIndexChange(virtualItem.index)}
                   >
                     {photo.thumbHash && (

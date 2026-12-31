@@ -36,6 +36,7 @@ import type { PhotoManifest } from '~/types/photo'
 import { ReactionRail } from '../social'
 import { canUsePhotoReactions } from '../social/reaction-availability'
 import { resolvePhotoViewerEntryState, shouldHideCurrentViewerImage } from './entry-animation-state'
+import { FILM_STRIP } from './film-strip'
 import { GalleryThumbnail } from './GalleryThumbnail'
 import { MobilePhotoInspectorSheet } from './MobilePhotoInspectorSheet'
 import { getRenderablePhotoRegions } from './photo-region-bounds'
@@ -59,8 +60,8 @@ interface PhotoViewerProps {
 
 const AFILMORY_VIEWER_FRAME_LAYOUT = {
   desktopSidebarWidthRem: 20,
-  desktopThumbnailStripHeight: 48,
-  mobileThumbnailStripHeight: 48,
+  desktopThumbnailStripHeight: FILM_STRIP.desktop.height,
+  mobileThumbnailStripHeight: FILM_STRIP.mobile.height,
 } as const
 
 export const PhotoViewer = ({
