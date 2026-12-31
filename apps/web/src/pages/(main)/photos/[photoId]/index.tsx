@@ -1,8 +1,10 @@
+import { photoLoader } from '@afilmory/data'
 import { RootPortal, RootPortalProvider } from '@afilmory/ui'
 import clsx from 'clsx'
 import { useAtomValue } from 'jotai'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RemoveScroll } from 'react-remove-scroll'
+import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { isHydrationEnded } from '~/atoms/hydration'
 import { setViewer, viewerAtom } from '~/atoms/viewer'
@@ -11,12 +13,28 @@ import { useContextPhotos, usePhotoViewer } from '~/hooks/usePhotoViewer'
 import { useTitle } from '~/hooks/useTitle'
 import { deriveAccentFromSources } from '~/lib/color'
 import { PhotoViewer } from '~/modules/viewer'
+import { PhotoGone } from '~/modules/viewer/PhotoGone'
+import { resolveViewerTarget, stripFilterParams } from '~/modules/viewer/resolve-viewer-target'
 
 export const Component = () => {
   const photoViewer = usePhotoViewer()
   const viewerState = useAtomValue(viewerAtom)
   const photos = useContextPhotos()
   const [disableEntryTransition] = useState(() => !isHydrationEnded())
+  const { photoId = '' } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const visibleIds = useMemo(() => photos.map(photo => photo.id), [photos])
+  const allIds = useMemo(() => photoLoader.getPhotos().map(photo => photo.id), [])
+  const target = resolveViewerTarget(visibleIds, allIds, photoId)
+
+  // A shared link can point at a photo the URL filters hide: drop the filters and open it.
+  useEffect(() => {
+    if (target !== 'filtered-out') {
+      return
+    }
+    navigate(`/photos/${photoId}${stripFilterParams(location.search)}`, { replace: true })
+  }, [target, photoId, location.search, navigate])
 
   const [ref, setRef] = useState<HTMLElement | null>(null)
   const rootPortalValue = useMemo(
@@ -130,6 +148,14 @@ export const Component = () => {
       isCancelled = true
     }
   }, [photoViewer.currentIndex, photos])
+
+  if (target === 'missing') {
+    return <PhotoGone />
+  }
+
+  if (target === 'filtered-out') {
+    return null
+  }
 
   if (!photos[photoViewer.currentIndex]) {
     return <NotFound />
