@@ -12,6 +12,7 @@ import { deriveAccentFromSources } from '~/lib/color'
 import { convertPhotosToMarkersFromEXIF } from '~/lib/map-utils'
 import type { PhotoManifest } from '~/types/photo'
 
+import { formatPhotoCaption } from '../../viewer/photo-caption'
 import { toIntlLocale } from '../sections/section-title'
 import { OPENING_ORIGINAL_BUDGET, openingOriginalUrl, preferSharpOpening } from './opening-source'
 import { countPlaces, openingPool, summarizeSpan } from './pick-opening'
@@ -75,7 +76,13 @@ const usePhotoAccent = (photo: PhotoManifest | null) => {
   }, [photo])
 }
 
-/** The first screen of the gallery: one photo, full bleed, with what this gallery holds. */
+/** How tall the print hangs: bounded by the viewport height and by the width left beside (or, on phones, around) it. */
+const printHeight = (aspectRatio: number, isMobile: boolean) =>
+  isMobile
+    ? `min(56svh, calc((100vw - 2.5rem) / ${aspectRatio}))`
+    : `min(62svh, 620px, calc((100vw - 32rem) / ${aspectRatio}))`
+
+/** The first screen of the gallery: one photo hung at its own proportions, beside what this gallery holds. */
 export const OpeningFrame = () => {
   const { t, i18n } = useTranslation()
   const isMobile = useMobile()
@@ -85,7 +92,6 @@ export const OpeningFrame = () => {
   const viewer = usePhotoViewer()
   const [loaded, setLoaded] = useState(false)
   const [sharpLoaded, setSharpLoaded] = useState(false)
-  const [element, setElement] = useState<HTMLElement | null>(null)
   usePhotoAccent(photo)
 
   if (!photo) {
@@ -105,6 +111,8 @@ export const OpeningFrame = () => {
     span,
     summary.places > 0 ? t('gallery.opening.places', { count: summary.places }) : null,
   ].filter(Boolean)
+  const caption = formatPhotoCaption(photo, i18n.language)
+  const aspectRatio = photo.aspectRatio || photo.width / photo.height || 1.5
 
   const openPhoto = (event: React.MouseEvent<HTMLElement>) => {
     const index = photos.findIndex(item => item.id === photo.id)
@@ -114,49 +122,54 @@ export const OpeningFrame = () => {
   }
 
   return (
-    <section ref={setElement} className="relative h-svh w-full overflow-hidden" aria-label={siteConfig.name}>
-      <button
-        type="button"
-        className="absolute inset-0 block size-full cursor-zoom-in"
-        onClick={openPhoto}
-        aria-label={photo.title || photo.id}
-        {...getViewerTransitionTriggerProps(photo.id)}
-      >
-        {photo.thumbHash && (
-          <Thumbhash thumbHash={photo.thumbHash} className="absolute inset-0 size-full scale-105 blur-sm" />
-        )}
-        <img
-          src={photo.thumbnailUrl}
-          alt=""
-          decoding="async"
-          onLoad={() => setLoaded(true)}
-          className="absolute inset-0 size-full object-cover transition-[opacity,filter] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:!filter-none"
-          style={{ opacity: loaded ? 1 : 0, filter: loaded ? 'blur(0px)' : 'blur(14px)' }}
+    <section className="relative overflow-hidden" aria-label={siteConfig.name}>
+      {photo.thumbHash && (
+        <Thumbhash
+          thumbHash={photo.thumbHash}
+          className="pointer-events-none absolute inset-0 size-full scale-125 opacity-35 blur-3xl"
         />
-        {sharpSrc && (
+      )}
+      <div className="to-background pointer-events-none absolute inset-0 bg-linear-to-b from-transparent from-50%" />
+      <div className="relative flex flex-col gap-6 px-5 pt-20 pb-4 lg:flex-row lg:items-end lg:gap-14 lg:px-10 lg:pt-24 lg:pb-8">
+        <button
+          type="button"
+          className="relative block shrink-0 cursor-zoom-in self-center overflow-hidden ring-1 ring-white/10 lg:self-auto"
+          style={{ aspectRatio, height: printHeight(aspectRatio, isMobile) }}
+          onClick={openPhoto}
+          aria-label={caption.title || photo.title || photo.id}
+          {...getViewerTransitionTriggerProps(photo.id)}
+        >
+          {photo.thumbHash && <Thumbhash thumbHash={photo.thumbHash} className="absolute inset-0 size-full" />}
           <img
-            src={sharpSrc}
+            src={photo.thumbnailUrl}
             alt=""
             decoding="async"
-            onLoad={() => setSharpLoaded(true)}
-            className="absolute inset-0 size-full object-cover transition-opacity duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
-            style={{ opacity: sharpLoaded ? 1 : 0 }}
+            onLoad={() => setLoaded(true)}
+            className="absolute inset-0 size-full object-cover transition-[opacity,filter] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:!filter-none"
+            style={{ opacity: loaded ? 1 : 0, filter: loaded ? 'blur(0px)' : 'blur(14px)' }}
           />
-        )}
-      </button>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/70 via-black/25 to-transparent" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 px-5 pb-24 lg:px-10 lg:pb-16">
-        <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-5xl">{siteConfig.name}</h1>
-        <p className="text-sm text-white/75 lg:text-base">{facts.join(' · ')}</p>
+          {sharpSrc && (
+            <img
+              src={sharpSrc}
+              alt=""
+              decoding="async"
+              onLoad={() => setSharpLoaded(true)}
+              className="absolute inset-0 size-full object-cover transition-opacity duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
+              style={{ opacity: sharpLoaded ? 1 : 0 }}
+            />
+          )}
+        </button>
+        <div className="flex min-w-0 flex-col gap-2 lg:pb-1">
+          <h1 className="text-text text-3xl font-semibold tracking-tight lg:text-5xl">{siteConfig.name}</h1>
+          <p className="text-text-secondary text-sm tabular-nums lg:text-base">{facts.join(' · ')}</p>
+          {(caption.title || caption.primary) && (
+            <p className="mt-3 flex flex-col text-xs lg:mt-6 lg:text-sm">
+              {caption.title && <span className="text-text">{caption.title}</span>}
+              {caption.primary && <span className="text-text-tertiary">{caption.primary}</span>}
+            </p>
+          )}
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={() => element?.nextElementSibling?.scrollIntoView({ behavior: 'smooth' })}
-        className="absolute right-10 bottom-16 hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-white/80 transition-colors hover:text-white lg:flex"
-      >
-        <i className="i-mingcute-arrow-down-line" aria-hidden="true" />
-        {t('gallery.opening.scroll')}
-      </button>
     </section>
   )
 }

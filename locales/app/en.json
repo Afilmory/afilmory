@@ -416,7 +416,6 @@
   "gallery.map.empty": "None of these photos has a location.",
   "gallery.opening.places_one": "{{count}} place",
   "gallery.opening.places_other": "{{count}} places",
-  "gallery.opening.scroll": "Scroll down",
   "gallery.photos_one": "{{count}} photo",
   "gallery.photos_other": "{{count}} photos",
   "gallery.scale.day": "Day",

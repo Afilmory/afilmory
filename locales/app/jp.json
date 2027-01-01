@@ -385,7 +385,6 @@
   "gallery.map.empty": "これらの写真には位置情報がありません。",
   "gallery.opening.places_one": "{{count}} か所",
   "gallery.opening.places_other": "{{count}} か所",
-  "gallery.opening.scroll": "下へ",
   "gallery.photos_one": "写真{{count}}枚",
   "gallery.photos_other": "写真{{count}}枚",
   "gallery.scale.day": "日",

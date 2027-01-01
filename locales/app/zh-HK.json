@@ -385,7 +385,6 @@
   "gallery.map.empty": "這批相片都沒有地點資訊。",
   "gallery.opening.places_one": "{{count}} 個地點",
   "gallery.opening.places_other": "{{count}} 個地點",
-  "gallery.opening.scroll": "往下看",
   "gallery.photos_one": "{{count}} 張照片",
   "gallery.photos_other": "{{count}} 張照片",
   "gallery.scale.day": "日",

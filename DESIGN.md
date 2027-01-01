@@ -360,7 +360,8 @@ The photos are the page; every control is a floating overlay above them.
 
 The home page reads top to bottom (spec `docs/ryugi/specs/2026-12-31-web-gallery-restructure-design.md`):
 
-1. **Opening frame** (`modules/gallery/opening`) — one top-rated photo, full bleed, with the
+1. **Opening frame** (`modules/gallery/opening`) — one top-rated photo hung uncropped at its own
+   proportions over a wash of its thumbhash (about 60% of the viewport tall), with the
    gallery's name, count, date span and places. While filters are on, the same slot holds the
    **filter title** (`filters/FilterTitle`) instead: what the set is, its size, how to undo it.
 2. **Sections** (`modules/gallery/sections`) — photos grouped by capture day, month or year

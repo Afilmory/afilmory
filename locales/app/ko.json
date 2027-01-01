@@ -385,7 +385,6 @@
   "gallery.map.empty": "이 사진들에는 위치 정보가 없습니다.",
   "gallery.opening.places_one": "{{count}}곳",
   "gallery.opening.places_other": "{{count}}곳",
-  "gallery.opening.scroll": "아래로",
   "gallery.photos_one": "사진 {{count}}장",
   "gallery.photos_other": "사진 {{count}}장",
   "gallery.scale.day": "일",
